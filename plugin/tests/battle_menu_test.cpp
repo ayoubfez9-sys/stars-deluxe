@@ -802,6 +802,23 @@ static void TestBag(void)
     ball.Run(ballMenu, 300);
     CHECK(ball.thrown && ball.usedItem == 3);
 
+    // A ball far down a full pocket (25 balls, the 19th): its page is reached one ▶ at a time,
+    // more steps than other goals get (iPad, beta.17: stopped at the 17th, "didn't answer").
+    FakeGame far;
+    BattleMenu farMenu;
+    far.snap.menu = GameMenu::Bag;
+    far.Pocket(BattlePocketBalls);
+    far.snap.bagItemCount = 25;
+    for (u8 i = 0; i < 25; i++)
+        far.snap.bagItems[i] = { (u16)(i == 18 ? 6 : 100 + i), 99, i == 18 ? "Net Ball" : "Ball" };
+    far.Frame(farMenu);
+    for (int i = 0; i < 18; i++)
+        far.Frame(farMenu, BattleKeys::DDown);
+    CHECK(farMenu.BagCursor() == 18);
+    far.Frame(farMenu, BattleKeys::A);
+    far.Run(farMenu, 2000);
+    CHECK(far.thrown && far.usedItem == 6 && farMenu.Note().empty());
+
     // Party and PC boxes full: the game ignores Use on a ball, so the Bag
     // says so and taps nothing; other items are used as ever.
     FakeGame full;

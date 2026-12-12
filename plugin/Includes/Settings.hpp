@@ -101,6 +101,7 @@ namespace OneScreen
         char         language[12] = {};             // our menus' language: "" follows the game (Lang.hpp)
         bool         quickReset = true;             // soft reset straight back to Continue (TitleScreen)
         unsigned     shinyOdds = 4096;              // shiny odds per roll: 1 in this (ShinyOdds.hpp)
+        uint8_t      ultraSpace = 0;                // Ultra Space legendaries / UBs: 0 mixed, 1 Ultra Sun only, 2 Ultra Moon only (Encounters)
         bool         instantText = false;
         BattleSpeed  battleMessages = BattleSpeed::Normal;
         BattleSpeed  battleBars = BattleSpeed::Normal;

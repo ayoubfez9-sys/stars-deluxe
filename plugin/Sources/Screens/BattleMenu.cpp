@@ -517,7 +517,9 @@ namespace Screens
     {
         if (m_goal == Goal::None)
             return;
-        if (++m_goalFrames > GoalFrames || m_goalSteps > GoalSteps)
+        // Use reaches its item's page one "next" tap at a time: a step (and its time) per item.
+        const u32 items = m_goal == Goal::Use ? snap.bagItemCount : 0;
+        if (++m_goalFrames > GoalFrames + items * ItemStepFrames || m_goalSteps > GoalSteps + items)
         {
             EndGoal("The game didn't answer, try again");
             return;

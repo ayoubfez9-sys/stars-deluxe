@@ -1,3 +1,4 @@
+#include "LinkCable.hpp"
 #include "Screens/Dialogue.hpp"
 #include "Screens/BattleTree.hpp"
 #include "Screens/Notice.hpp"
@@ -853,6 +854,7 @@ namespace OneScreen
         drew |= PlaceBannerOnScreen(screen);
         drew |= TitleScreenOnScreen(screen);
         drew |= NoticeOnScreen(screen);
+        drew |= LinkCableOnScreen(screen);
         drew |= FieldChoiceOnScreen(screen);
         drew |= ShopOnScreen(screen);
         drew |= SellOnScreen(screen);

@@ -1,5 +1,7 @@
 #include "Widescreen.hpp"
 #include "BattleWidescreen.hpp"
+#include "ReadablePages.hpp"
+#include "PaneHideMemo.hpp"
 #include "SidePanels.hpp"
 #include "Game.hpp"
 #include "PcAnywhere.hpp"
@@ -33,6 +35,11 @@ namespace OneScreen
     static u32 s_sceneManager = 0;
     static volatile float s_aspect = 0.0f;
     static volatile u32 s_rewritten = 0;
+    // Diagnostics: projections the widescreen rule leaves alone (not the
+    // 400x240 top aspect). Fixed slots, no allocation on the game thread.
+    struct SkippedAspect { volatile float aspect, fovy; volatile u32 count; };
+    static SkippedAspect s_skipped[8];
+    static volatile u32 s_perspectiveCalls = 0, s_skippedOther = 0;
     static volatile u32 s_culled = 0;
     static volatile u32 s_hudRoots = 0, s_hudFits = 0;
     static volatile float s_lastHudFit = 1.f;
@@ -66,6 +73,7 @@ namespace OneScreen
     static volatile unsigned s_hideCount = 0;                // slots in use, across the groups
     static unsigned s_groupCount[HideGroups] = {};
     static volatile u32 s_hidden = 0;
+    static volatile u32 s_hideGeneration = 0;    // bumped after each change (PaneHideMemo's key)
 
     void SetHiddenPanes(const char *const *names, unsigned count, unsigned group)
     {
@@ -84,6 +92,8 @@ namespace OneScreen
         }
         s_groupCount[group] = count;
         s_hideCount = s_groupCount[0] || s_groupCount[1] ? HideGroups * HideMax : 0;
+        __sync_synchronize();
+        s_hideGeneration = s_hideGeneration + 1;   // answers worked out before (or during) this are stale
     }
 
     // Debug: every pane visited in one frame (the "panes" command), to find names.
@@ -1573,10 +1583,21 @@ namespace OneScreen
                                 float aspect, float near, float far)
     {
         const float active = s_aspect;
+        s_perspectiveCalls++;
         if (active != 0.0f && TopPerspective(aspect))
         {
             aspect = PerspectiveAspect(aspect, active);
             s_rewritten++;
+        }
+        else if (active != 0.0f)
+        {
+            unsigned i = 0;
+            for (; i < 8; i++)
+            {
+                if (s_skipped[i].count == 0) { s_skipped[i].aspect = aspect; s_skipped[i].fovy = fovy; s_skipped[i].count = 1; break; }
+                if (std::fabs(s_skipped[i].aspect - aspect) < 0.0005f) { s_skipped[i].fovy = fovy; s_skipped[i].count++; break; }
+            }
+            if (i == 8) s_skippedOther++;
         }
         HookContext::GetCurrent().OriginalFunction<void>(out, pivot, fovy, aspect, near, far);
     }
@@ -2940,22 +2961,28 @@ namespace OneScreen
         {
             // This pane or an ancestor (children are laid out before their parent returns,
             // so each pane checks its own chain; the layouts are at most a few levels deep).
-            const u8 *at = pane;
-            bool hide = false;
-            for (int depth = 0; depth < 6 && at != nullptr && !hide; depth++)
-            {
-                if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
-                const char *name = reinterpret_cast<const char *>(at + PaneName);
-                for (unsigned i = 0; i < n && !hide; i++)
-                {
-                    const char *want = s_hide[i];
-                    if (want[0] == 0) continue;
-                    unsigned k = 0;
-                    while (want[k] != 0 && k < 23 && name[k] == want[k]) k++;
-                    hide = want[k] == 0 && k > 0;
-                }
-                at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
-            }
+            static ReadablePages s_readable;
+            static PaneHideMemo s_hideMemo;
+            // Both only grow, so this changes with either: a new frame or a new list.
+            const u32 key = s_tick + s_hideGeneration * 0x10000u;
+            const bool hide = s_hideMemo.Hidden((u32)pane, key,
+                [](u32 at) -> u32 {
+                    const u32 up = *reinterpret_cast<const u32 *>(at + 0xC);
+                    return up != 0 && s_readable.Readable(up + PaneName + 23, s_tick,
+                        [](u32 a) { return Process::CheckAddress(a, MEMPERM_READ); }) ? up : 0;
+                },
+                [n](u32 at) {
+                    const char *name = reinterpret_cast<const char *>(at + PaneName);
+                    for (unsigned i = 0; i < n; i++)
+                    {
+                        const char *want = s_hide[i];
+                        if (want[0] == 0) continue;
+                        unsigned k = 0;
+                        while (want[k] != 0 && k < 23 && name[k] == want[k]) k++;
+                        if (want[k] == 0 && k > 0) return true;
+                    }
+                    return false;
+                });
             if (hide)
             {
                 pane[0x46] = 0;
@@ -3064,8 +3091,14 @@ namespace OneScreen
 
     std::string DescribeWidescreenAspect(void)
     {
-        return Utils::Format("widescreen: aspect %.7g; rewritten %lu since boot; culled %lu panes since boot; battle HUD roots %lu fits %lu last %.4f",
-                             (double)s_aspect, s_rewritten, s_culled, s_hudRoots, s_hudFits, (double)s_lastHudFit);
+        std::string report = Utils::Format("widescreen: aspect %.7g; rewritten %lu of %lu since boot; culled %lu panes since boot; battle HUD roots %lu fits %lu last %.4f",
+                             (double)s_aspect, s_rewritten, s_perspectiveCalls, s_culled, s_hudRoots, s_hudFits, (double)s_lastHudFit);
+        for (const SkippedAspect &k : s_skipped)
+            if (k.count != 0)
+                report += Utils::Format("\nwidescreen: left alone aspect %.5f fovy %.4f x%lu", (double)k.aspect, (double)k.fovy, (unsigned long)k.count);
+        if (s_skippedOther != 0)
+            report += Utils::Format("\nwidescreen: left alone, other aspects x%lu", (unsigned long)s_skippedOther);
+        return report;
     }
 
     std::string SetWidescreenAspect(float aspect)

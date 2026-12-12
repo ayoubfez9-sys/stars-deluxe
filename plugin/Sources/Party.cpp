@@ -1,3 +1,4 @@
+#include "LinkCable.hpp"
 #include "Party.hpp"
 
 #include <cstring>
@@ -267,6 +268,8 @@ namespace OneScreen
 
     std::string ItemName(u16 item)
     {
+        if (item == LinkCableItem)
+            return LinkCableName();
         for (u32 i = 0; i < 8; i++)
         {
             const u32 slot = MsgCacheTable + i * 0x10;

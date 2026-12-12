@@ -313,3 +313,5 @@ Thank you to the beta testers in the Stars Deluxe Discord: your reports, clips a
 behind many of the fixes in every release.
 
 - **HXW (Waysel07)**, for creating the Windows version and every Windows fix since.
+- **Dowflamingow**, for the French translation of the menus.
+- **Duet**, for the Spanish, German, Italian and Brazilian Portuguese menu translations.

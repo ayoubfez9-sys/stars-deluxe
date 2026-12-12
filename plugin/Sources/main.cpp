@@ -52,6 +52,8 @@
 #include "UI/ScreenBuffer.hpp"
 #include "Settings.hpp"
 #include "ShinyOdds.hpp"
+#include "LinkCable.hpp"
+#include "Encounters.hpp"
 #include "SettingsFile.hpp"
 #include "Shot.hpp"
 #include "UI/Device.hpp"
@@ -508,6 +510,10 @@ namespace CTRPluginFramework
     //   party | bag   (log the party / the bag pockets, docs/RE3-party-bag.md)
     //   box [N]   (log PC box N, default the one on screen, and the Box screen, docs/RE6-boxes.md)
     //   memmap | dump ADDR SIZE NAME   (readable blocks; raw memory to /usum-dump-NAME.bin)
+    //   uspace [test FROM TO | list SPECIES]   (Ultra Space static encounter table; Encounters.cpp)
+    //   encounters [force|normal|moon|sun|test SPECIES FORM]   (Ultra Moon exclusives 50/50, rare SOS answers 1%; force: test
+    //     only, every swap and rare answer; Encounters.cpp)
+    //   linkcable [give]   (give: test only, one into the Bag. The Link Cable: hooks, records, evolutions, kept, pocket, Mart; LinkCable.cpp)
     //   auto on | auto off   (panel follows the scene, or stays as set)
     //   perf on | perf off | perf   (panel and uidemo timing; perf logs and restarts the window)
     //   uidemo off|on|shade|direct | uifont   (UI layer test menu; system font info)
@@ -674,6 +680,7 @@ namespace CTRPluginFramework
     static MenuEntry *s_speedEntry = nullptr;
 
     static MenuEntry *s_shinyEntry = nullptr;
+    static MenuEntry *s_uspaceEntry = nullptr;
     static MenuEntry *s_quickEntry = nullptr;
     static MenuEntry *s_bottomEntry = nullptr;
     static MenuEntry *s_panelEntry = nullptr, *s_resetNowEntry = nullptr, *s_pcEntry = nullptr, *s_photoEntry = nullptr,
@@ -1130,7 +1137,7 @@ namespace CTRPluginFramework
         {
             RefreshMenuNames();
             for (MenuEntry *e : { s_panelEntry, s_bottomEntry, s_autoEntry, s_layoutEntry, s_partyBarEntry, s_battleSizeEntry, s_textEntry,
-                                  s_resetNowEntry, s_quickEntry, s_shinyEntry, s_speedEntry, s_pcEntry, s_photoEntry, s_saveEntry,
+                                  s_resetNowEntry, s_quickEntry, s_shinyEntry, s_uspaceEntry, s_speedEntry, s_pcEntry, s_photoEntry, s_saveEntry,
                                   s_viewEntry, s_reloadEntry })
                 if (e != nullptr)
                     WriteLog("menu: " + e->Name(), false);
@@ -1485,6 +1492,36 @@ namespace CTRPluginFramework
         }
         else if (line == "shinyodds")
             WriteLog(OneScreen::ShinyOddsStatus(), false);
+        else if (line == "encounters")
+            WriteLog(OneScreen::EncountersStatus(), false);
+        else if (line == "encounters moon" || line == "encounters sun")
+        {
+            OneScreen::EncountersMoon(line == "encounters moon");
+            WriteLog(OneScreen::EncountersStatus(), false);
+        }
+        else if (std::sscanf(line.c_str(), "encounters test %u %u", &a, &b) == 2)
+        {
+            OneScreen::EncountersTest((u16)a, (u16)b);
+            WriteLog(OneScreen::EncountersStatus(), false);
+        }
+        else if (line == "uspace")
+            WriteLog(OneScreen::UltraSpaceStatus(), false);
+        else if (std::sscanf(line.c_str(), "uspace test %u %u", &a, &b) == 2)
+        {
+            OneScreen::UltraSpaceTest((u16)a, (u16)b);
+            WriteLog(OneScreen::UltraSpaceStatus(), false);
+        }
+        else if (std::sscanf(line.c_str(), "uspace list %u", &a) == 1)
+            WriteLog(OneScreen::UltraSpaceList((u16)a), false);
+        else if (line == "encounters force" || line == "encounters normal")
+        {
+            OneScreen::EncountersForce(line == "encounters force");
+            WriteLog(OneScreen::EncountersStatus(), false);
+        }
+        else if (line == "linkcable")
+            WriteLog(OneScreen::LinkCableStatus(), false);
+        else if (line == "linkcable give")
+            WriteLog(OneScreen::LinkCableGive(), false);
         else if (line == "menusize medium" || line == "menusize small" || line == "menusize minimal")
             OptionsMenuSize(line == "menusize small" ? OneScreen::MenuSize::Small
                             : line == "menusize minimal" ? OneScreen::MenuSize::Minimal : OneScreen::MenuSize::Medium);
@@ -1702,6 +1739,16 @@ namespace CTRPluginFramework
         ProfMark("FastTextFrame");
         if (!speedLog.empty())
             WriteLog(speedLog, false);
+
+        const std::string linkLog = OneScreen::LinkCableFrame(s_game->offsets.sceneManager);
+        ProfMark("LinkCableFrame");
+        if (!linkLog.empty())
+            WriteLog(linkLog, false);
+
+        const std::string encLog = OneScreen::EncountersFrame();
+        ProfMark("EncountersFrame");
+        if (!encLog.empty())
+            WriteLog(encLog, false);
 
         const std::string battleWideLog = OneScreen::BattleWidescreenFrame(s_game->offsets.sceneManager);
         ProfMark("BattleWidescreenFrame");
@@ -1926,6 +1973,25 @@ namespace CTRPluginFramework
                     WriteLog(Utils::Format("cosmoem: 0x4AE3F4 reads %08lX, left alone", (unsigned long)word), false);
                 s_lunalaApplied = true;
             }
+            // Stars Deluxe (owner, 11 Dec): Inkay evolves at level 30 without the system held upside
+            // down, which no emulator, Mac, PC or the Thor can do. The level-up check's jump table
+            // (v1.2 0x4ADFB8, one word per evolution method) sends method 28, "level up upside
+            // down", to "ldrsb r0, [r5, #8]" (the upside-down flag) at 0x4AE288; point it at the
+            // "evolves" exit 0x4AE448 instead. The entry's level (30) is checked before the table,
+            // and only Inkay uses method 28.
+            static bool s_inkayApplied = false;
+            if (!s_inkayApplied)
+            {
+                u32 word = 0;
+                if (Process::Read32(0x4AE028, word) && word == 0x004AE288)
+                {
+                    Process::Patch(0x4AE028, 0x004AE448);
+                    WriteLog("inkay: evolves at 30 without upside-down (0x4AE028 -> 0x4AE448)", false);
+                }
+                else
+                    WriteLog(Utils::Format("inkay: 0x4AE028 reads %08lX, left alone", (unsigned long)word), false);
+                s_inkayApplied = true;
+            }
             // Quick reset: L + R held (the start of the game's soft reset) leaves a note with the time on
             // the SD card; the plugin that starts after the reset finds it (TitleScreenQuickReset).
             {
@@ -1951,6 +2017,7 @@ namespace CTRPluginFramework
             }
             // Stars Deluxe (owner, 4 Dec): shiny odds from the settings, the old lock gone (ShinyOdds).
             OneScreen::ShinyOddsSet(OneScreen::GetSettings().shinyOdds);
+            OneScreen::UltraSpaceSetMode(OneScreen::GetSettings().ultraSpace);
             {
                 // The Shiny Charm (key item 632), checked about once a second.
                 static u32 s_charmTick = 0;
@@ -2121,6 +2188,13 @@ namespace CTRPluginFramework
                                           Utils::Format("1/%u", OneScreen::GetSettings().shinyOdds));
         note(s_shinyEntry, TR("stars.shiny.note", "Shiny odds per roll: 1/8192, 1/4096 (the game's), 1/2048, 1/1365 (the Shiny Charm's), 1/1024, 1/512. "
                                                   "The Shiny Charm and SOS chains still add their rolls.", "Stars menu description. Max 200"));
+        if (s_uspaceEntry != nullptr)
+            s_uspaceEntry->Name() = Titled(TR("stars.ultra_space.name", "Ultra Space: {value}", "Stars menu entry; {value} is Mixed/Ultra Sun only/Ultra Moon only. Max 34"),
+                OneScreen::GetSettings().ultraSpace == 1 ? TR("stars.ultra_space.sun", "Ultra Sun only", "Stars menu value: Ultra Space has only Ultra Sun's legendaries and Ultra Beasts. Max 16")
+                : OneScreen::GetSettings().ultraSpace == 2 ? TR("stars.ultra_space.moon", "Ultra Moon only", "Stars menu value: Ultra Space has Ultra Moon's legendaries and Ultra Beasts. Max 16")
+                                                           : TR("stars.ultra_space.mixed", "Mixed", "Stars menu value: Ultra Space has both versions' legendaries, half and half. Max 16"));
+        note(s_uspaceEntry, TR("stars.ultra_space.note", "Ultra Wormhole legendaries and Ultra Beasts: Mixed (Ultra Sun's or Ultra Moon's, half and half), "
+                                                         "Ultra Sun only, or Ultra Moon only (Ultra Sun's once you've caught Ultra Moon's).", "Stars menu description. Max 200"));
         if (s_quickEntry != nullptr)
             s_quickEntry->Name() = Titled(TR("stars.quick_reset.name", "Quick reset: {value}", "Stars menu entry; {value} is on/off. Max 30"),
                                           OnOff(OneScreen::GetSettings().quickReset));
@@ -2311,6 +2385,20 @@ namespace CTRPluginFramework
             s_shinyEntry->Name() = Utils::Format("Shiny odds: 1/%u", settings.shinyOdds);
     }
 
+    static void CycleUltraSpace(MenuEntry *entry)
+    {
+        (void)entry;
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        settings.ultraSpace = (uint8_t)((settings.ultraSpace + 1) % 3);
+        OneScreen::SetSettings(settings);
+        OneScreen::UltraSpaceSetMode(settings.ultraSpace);
+        std::string text;
+        static const char *const Values[3] = { "mixed", "sun", "moon" };
+        SaveSetting("display", "ultra_space", Values[settings.ultraSpace], text);
+        WriteLog(std::string("ultra space: ") + Values[settings.ultraSpace], false);
+        RefreshMenuNames();
+    }
+
     static void ToggleBattleSize(MenuEntry *entry)
     {
         const OneScreen::BattleSize now = OneScreen::GetSettings().battleSize;
@@ -2433,6 +2521,9 @@ namespace CTRPluginFramework
         s_shinyEntry = new MenuEntry("Shiny odds", nullptr, CycleShinyOdds,
                                      "Shiny odds per roll: 1/8192, 1/4096 (the game's), 1/2048, 1/1365 (the Shiny Charm's), 1/1024, 1/512. The Shiny Charm and SOS chains still add their rolls.");
         menu += s_shinyEntry;
+        s_uspaceEntry = new MenuEntry("Ultra Space", nullptr, CycleUltraSpace,
+                                      "Ultra Wormhole legendaries and Ultra Beasts: Mixed, Ultra Sun only, or Ultra Moon only.");
+        menu += s_uspaceEntry;
         s_speedEntry = new MenuEntry("Battle speed", nullptr, CycleBattleSpeed,
             "Cycle Normal, Fast, Instant for message waits and HP/EXP bars. Saved to usum-onescreen.ini.");
         menu += s_speedEntry;
@@ -2561,9 +2652,17 @@ namespace CTRPluginFramework
             WriteLog(quick ? "quick reset: on (back to Continue)" : "quick reset: note too old, normal title", false);
         }
 
+        std::string linkReport;
+        OneScreen::StartLinkCable(linkReport);
+        WriteLog(linkReport, false);
+        std::string encReport;
+        OneScreen::StartEncounters(encReport);
+        WriteLog(encReport, false);
+
         std::string shinyReport;
         OneScreen::StartShinyOdds(shinyReport);
         OneScreen::ShinyOddsSet(OneScreen::GetSettings().shinyOdds);
+        OneScreen::UltraSpaceSetMode(OneScreen::GetSettings().ultraSpace);
         WriteLog(shinyReport, false);
 
         PluginMenu *menu = new PluginMenu("Stars Deluxe", 0, 1, 0,

@@ -29,6 +29,12 @@ found the bugs, sent clips, screenshots and logs, and told us what felt off. Man
 much of the polish in every release started with one of your reports. Stars Deluxe is better
 because of you.
 
+Menu translations: French by Dowflamingow; Spanish, German, Italian and Brazilian Portuguese
+by Duet.
+
+Code contributions: goldn (battle fixes, the Z-Move text and the panel flash),
+Dowflamingow (the desktop text fallback), and HXW (the Windows port).
+
 ## Licence
 
 The plugin and the tools are under the GNU GPL v3 (`LICENSE`; the plugin builds on USUM One

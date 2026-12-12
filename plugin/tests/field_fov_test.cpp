@@ -60,6 +60,8 @@ int main()
     assert(PerspectiveAspect(4.0f/3.0f, 21.0f/9.0f) == 4.0f/3.0f);
     assert(!TopPerspective(stock + 0.002f));
     assert(TopPerspective(stock + 0.0009f));
+    assert(TopPerspective(1.67f));   // battle send-out / ball close-up cameras
+    assert(!TopPerspective(1.672f));
     assert(FieldFovY(2.5f, 1.5f, stock) == 2.5f);
     assert(FieldFovY(-1, 1.5f, stock) == -1);
     assert(FieldFovY(0, 1.5f, stock) == 0);

@@ -16,9 +16,12 @@ namespace OneScreen
             && !world.actionRunning && !world.pending;
     }
 
+    // The top screen's 400x240. Some battle cut cameras (the send-out and the ball close-up)
+    // build theirs with a rounded 1.67; left alone, they showed squeezed-then-stretched for a
+    // moment on every platform (37goopendousbusy, brokenfate921).
     inline bool TopPerspective(float aspect)
     {
-        return std::fabs(aspect - 400.0f / 240.0f) <= 0.001f;
+        return std::fabs(aspect - 400.0f / 240.0f) <= 0.001f || std::fabs(aspect - 1.67f) <= 0.0005f;
     }
 
     inline float FieldFovY(float fovy, float scale, float incomingAspect)

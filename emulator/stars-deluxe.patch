@@ -62293,7 +62293,7 @@ index 0000000..af22256
 +        if (game_font->DrawFit(p, string, visible, x, y, w, h, display_scale, colour))
 +            return;
 +    }
-+    // Fallback: Nunito (or a system sans), fitted to the measured width.
++    // Fallback: Nunito (or a system sans), shrunk evenly to the measured width when too wide.
 +    QFont qf(QStringLiteral("Nunito"));
 +    qf.setWeight(font == FONT_GAME ? QFont::ExtraBold : QFont::Bold);
 +    qf.setPixelSize(std::max(1, static_cast<int>(h * (font == FONT_GAME ? 0.84f : 1.0f))));
@@ -62303,15 +62303,15 @@ index 0000000..af22256
 +    const qreal natural = fm.horizontalAdvance(all);
 +    qreal k = 1.0;
 +    if (natural > 0 && !count_to)
-+        k = std::clamp(w / natural, 0.6, 1.25);
++        k = std::min<qreal>(1.0, w / natural);   // never stretched: shrunk evenly when too wide
 +    const qreal drawn = natural * k;
 +    const qreal left = (font_byte & FONT_LEFT) ? x : (font_byte & FONT_RIGHT) ? x + w - drawn : x + (w - drawn) / 2;
-+    const qreal baseline = y + (h - (fm.ascent() + fm.descent())) / 2 + fm.ascent();
++    const qreal baseline = y + (h - (fm.ascent() + fm.descent()) * k) / 2 + fm.ascent() * k;
 +    QPainterPath path;
 +    path.addText(0, 0, qf, shown);
 +    p.save();
 +    p.translate(left, baseline);
-+    p.scale(k, 1.0);
++    p.scale(k, k);
 +    if (outline.alpha() != 0) {
 +        QPen pen(outline, 2.0 / k);
 +        pen.setJoinStyle(Qt::RoundJoin);

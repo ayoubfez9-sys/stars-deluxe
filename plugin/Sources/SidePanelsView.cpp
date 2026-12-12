@@ -17,7 +17,7 @@ namespace OneScreen
     bool SidePanelsBattleProjection(float squeeze, SidePanelMode mode, float aspect, unsigned pivot)
     {
         return std::isfinite(squeeze) && squeeze > 1.f && SidePanelsInclude(mode, true)
-            && std::fabs(aspect - 400.f/240.f) <= .001f && (pivot == 0 || pivot == 4);
+            && (std::fabs(aspect - 400.f/240.f) <= .001f || std::fabs(aspect - 1.67f) <= .0005f) && (pivot == 0 || pivot == 4);
     }
 
     void SidePanelsScaleProjection(float *matrix, float squeeze)

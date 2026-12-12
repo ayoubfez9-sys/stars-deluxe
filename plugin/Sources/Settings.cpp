@@ -444,6 +444,14 @@ namespace OneScreen
                 return "bad shiny_odds '" + value + "' (use 256 to 16384, e.g. 4096, 1024, charm)";
             s.shinyOdds = n;
         }
+        else if (k == "ultra_space")
+        {
+            const std::string v = Squash(value);
+            if (v == "mixed" || v == "both") s.ultraSpace = 0;
+            else if (v == "sun" || v == "ultrasun" || v == "ultrasunonly" || v == "sunonly") s.ultraSpace = 1;
+            else if (v == "moon" || v == "ultramoon" || v == "ultramoononly" || v == "moononly") s.ultraSpace = 2;
+            else return "bad ultra_space '" + value + "' (use mixed, sun or moon)";
+        }
         else if (k == "crystal_onix")
         {
             const std::string v = Squash(value);
@@ -625,6 +633,10 @@ namespace OneScreen
             "; (the Shiny Charm's), 1024 or 512 more often. The Shiny Charm and SOS chains still add\n"
             "; their extra rolls. The Select menu's \"Shiny odds\" entry changes it and saves it here.\n"
             "shiny_odds = 4096\n"
+            "; Ultra Space legendaries and Ultra Beasts: mixed (each den or Ultra Beast is Ultra Sun's or\n"
+            "; Ultra Moon's, half and half), sun (only Ultra Sun's, as in the game) or moon (Ultra Moon's\n"
+            "; whenever you haven't caught it yet). The Select menu's \"Ultra Space\" entry saves it here.\n"
+            "ultra_space = mixed\n"
             "; Quick reset: after a soft reset (L + R + Start) the game goes straight back to your\n"
             "; save (opening, title and Continue pressed for you; hold B to stop it): on or off.\n"
             "quick_reset = on\n"

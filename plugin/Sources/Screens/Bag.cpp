@@ -14,6 +14,7 @@
 #include <set>
 
 #include "Actions.hpp"
+#include "LinkCable.hpp"
 #include "AutoPanel.hpp"
 #include "Buttons.hpp"
 #include "Framebuffer.hpp"
@@ -362,6 +363,8 @@ namespace OneScreen
         auto it = s_descriptions.find(item);
         if (it != s_descriptions.end())
             return it->second;
+        if (item == LinkCableItem)
+            return s_descriptions.emplace(item, LinkCableDescription()).first->second;
         const BagAssets *assets = Assets();
         std::string text;
         if (assets != nullptr && s_romfs != 0)
@@ -394,6 +397,8 @@ namespace OneScreen
 
     static const UI::Image *IconFor(u16 item)
     {
+        if (item == LinkCableItem)
+            return &LinkCableImage();
         const u16 icon = IconIndex(item);
         auto it = s_icons.find(icon);
         return it != s_icons.end() ? &it->second : nullptr;

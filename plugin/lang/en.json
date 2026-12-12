@@ -1,4 +1,28 @@
 {
+  "linkcable.clamperl": {
+    "text": "What will Clamperl become?",
+    "note": "Clamperl choice card title. Max 32"
+  },
+  "linkcable.description": {
+    "text": "A cable that links game systems. Pokémon that\nevolve when traded evolve when it is used on\nthem. It never wears out.",
+    "note": "Item description in the Bag and the Poké Mart. Three lines, about 48 characters each, split with \\n"
+  },
+  "linkcable.gorebyss": {
+    "text": "Gorebyss",
+    "note": "Pokémon name on the choice button"
+  },
+  "linkcable.huntail": {
+    "text": "Huntail",
+    "note": "Pokémon name on the choice button"
+  },
+  "linkcable.name": {
+    "text": "Link Cable",
+    "note": "Item name. Max 16"
+  },
+  "linkcable.plural": {
+    "text": "Link Cables",
+    "note": "Item name, plural (\"2 Link Cables\"). Max 16"
+  },
   "notice.photo_memory": {
     "text": "Photo mode: not enough memory for the frozen frame",
     "note": "Notice when photo mode has no memory. Max 64"
@@ -434,6 +458,26 @@
   "stars.shiny.note": {
     "text": "Shiny odds per roll: 1/8192, 1/4096 (the game's), 1/2048, 1/1365 (the Shiny Charm's), 1/1024, 1/512. The Shiny Charm and SOS chains still add their rolls.",
     "note": "Stars menu description. Max 200"
+  },
+  "stars.ultra_space.mixed": {
+    "text": "Mixed",
+    "note": "Stars menu value: Ultra Space has both versions' legendaries, half and half. Max 16"
+  },
+  "stars.ultra_space.moon": {
+    "text": "Ultra Moon only",
+    "note": "Stars menu value: Ultra Space has Ultra Moon's legendaries and Ultra Beasts. Max 16"
+  },
+  "stars.ultra_space.name": {
+    "text": "Ultra Space: {value}",
+    "note": "Stars menu entry; {value} is Mixed/Ultra Sun only/Ultra Moon only. Max 34"
+  },
+  "stars.ultra_space.note": {
+    "text": "Ultra Wormhole legendaries and Ultra Beasts: Mixed (Ultra Sun's or Ultra Moon's, half and half), Ultra Sun only, or Ultra Moon only (Ultra Sun's once you've caught Ultra Moon's).",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.ultra_space.sun": {
+    "text": "Ultra Sun only",
+    "note": "Stars menu value: Ultra Space has only Ultra Sun's legendaries and Ultra Beasts. Max 16"
   },
   "stars.value.off": {
     "text": "off",

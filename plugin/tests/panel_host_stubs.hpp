@@ -89,6 +89,7 @@ namespace OneScreen
     static bool ShopOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool SellOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool KisekaeOnScreen(const CTRPluginFramework::Screen &) { return false; }
+    static bool LinkCableOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool BattleTreeOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool BoxDetailsOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool DexEntryOnScreen(const CTRPluginFramework::Screen &) { return false; }

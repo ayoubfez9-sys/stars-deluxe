@@ -6,6 +6,67 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.18]
+
+### Added
+
+- The Link Cable, a new item at every Poké Mart counter for ₽2,000. Use it on a Pokémon that
+  evolves by trade (Kadabra, Machoke, Graveler, Haunter, Boldore, Gurdurr, Phantump, Pumpkaboo,
+  and the ones that need a held item, like Onix or Scyther) and it evolves on the spot, with no
+  second system and no held item. It never wears out. Karrablast and Shelmet evolve on their
+  own. Clamperl holding a Deep Sea Tooth or Scale becomes Huntail or Gorebyss; otherwise you
+  choose. Forms are kept (Alolan Golem, Gourgeist sizes). Inkay can also evolve with it.
+- Inkay evolves at level 30 without turning the system upside down.
+- Ultra Moon's wild Pokémon in Ultra Sun: wherever Ultra Sun has one of its own exclusives, the
+  Ultra Moon counterpart now turns up half the time, in the grass and in SOS calls: Alolan
+  Sandshrew and Sandslash, Electrike and Manectric, Baltoy and Claydol, Petilil and Lilligant,
+  Blue-Striped Basculin, Vullaby and Mandibuzz, Skrelp and Dragalge, Oranguru and Drampa.
+- Rare SOS calls: 1 time in 100, a called ally comes as its final form: Alakazam (Abra,
+  Kadabra), Machamp (Machoke), Alolan Golem (Alolan Graveler), Gengar (Haunter), Gigalith
+  (Boldore), Conkeldurr (Timburr, Gurdurr), Trevenant (Phantump), Gourgeist (Pumpkaboo).
+- New wild Pokémon: Kadabra next to Abra (Lv. 16 and up), Timburr next to Machop on Ten Carat
+  Hill, Gurdurr next to Machoke in Vast Poni Canyon, and Pumpkaboo, in all four sizes, next to
+  Gastly in Hau'oli Cemetery and on Memorial Hill.
+- Ultra Moon's Fossils: the Fossil seller in Olivia's house in Konikoni City takes turns, with
+  Ultra Sun's Fossils on one visit and Ultra Moon's (Armor, Plume, Dome, Root, Sail) on the next.
+- Ultra Moon's legendaries and Ultra Beasts in Ultra Space: half the time, an Ultra Wormhole den
+  holds the Ultra Moon partner of Ultra Sun's legendary: Lugia (for Ho-Oh), Entei (Raikou),
+  Latias (Latios), Kyogre (Groudon), Palkia (Dialga), Regigigas (Heatran), Thundurus
+  (Tornadus), Zekrom (Reshiram) and Yveltal (Xerneas), with its own moves. A partner you've
+  already caught never shows up again, and catching one doesn't use up Ultra Sun's: it keeps
+  coming until you have both. In the Ultra Beast worlds, Pheromosa turns up half the time instead
+  of Buzzwole, Celesteela instead of Kartana, and now and then (1 in 20) Stakataka. All of them
+  roll for shininess with your Shiny Odds setting and the Shiny Charm, like every other Pokémon.
+  A new Stars menu setting, Ultra Space, picks Mixed (the default), Ultra Sun only (as in the
+  original game, for shiny hunting by soft reset) or Ultra Moon only (falls back to Ultra Sun's
+  legendary once you've caught Ultra Moon's).
+- Note for PKHeX users: Pokémon from these new encounters (Ultra Moon exclusives and
+  legendaries, the new wild and SOS Pokémon) show as illegal in PKHeX, as with any ROM hack that changes where
+  Pokémon are found, and Pokémon Bank or HOME may refuse them. Pokémon evolved with the Link
+  Cable stay legal.
+
+### Changed
+
+- French translation by Dowflamingow: the French menus (X menu, Options, the Stars menu, notices) now use Dowflamingow's wording, with the game's own French words. A few texts newer than their translation keep the earlier French for now.
+
+### Fixed
+
+- Battles: when a Pokémon was sent out, and in the close-up on a thrown Poké Ball, the picture
+  stretched for a moment and snapped back (37goopendousbusy on Windows, brokenfate921; every
+  platform had it). Those cut-in cameras use a slightly rounded screen shape that the widescreen
+  rule did not recognise; they are now widened like the rest of the battle.
+- Battle Bag: using an item far down a pocket (past about the 15th, e.g. the 19th of 22 Poké Balls)
+  failed with "The game didn't answer, try again". By goldn.
+- Battle Bag: the item page no longer stutters while the HD battle UI hides the game's own panels;
+  most noticeable without JIT (iOS: 1% low 15 → 20 fps, even frame pacing ~30% → ~85%). By goldn.
+- Mac and Windows: where the HD text falls back to the Nunito font (before the game's font is loaded), short words were stretched wide and long ones squeezed. Letters now keep their shape and a text is only shrunk evenly when it is too wide for its box. By Dowflamingow.
+
+### Known issues
+
+- In the Ultra Beast worlds, the Ultra Beast standing on the field before the battle can still
+  look like Ultra Sun's (Buzzwole, Kartana) when it's an Ultra Moon one; the battle is the right
+  Pokémon.
+
 ## [0.1.0-beta.17]
 
 ### Fixed

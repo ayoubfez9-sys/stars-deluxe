@@ -243,7 +243,7 @@ $(OUT)/festival_plaza_test: festival_plaza_test.cpp festival_plaza_samples.hpp .
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) festival_plaza_test.cpp ../Sources/Screens/FestivalPlaza.cpp ../Sources/Screens/NativeScreen.cpp ../Sources/ActionQueue.cpp $(THEME_SRCS) $(UI_SRCS) -o $@
 
-$(OUT)/battle_widescreen_test: battle_widescreen_test.cpp ../Includes/BattleWidescreen.hpp
+$(OUT)/battle_widescreen_test: battle_widescreen_test.cpp ../Includes/BattleWidescreen.hpp ../Includes/ReadablePages.hpp ../Includes/PaneHideMemo.hpp
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) battle_widescreen_test.cpp -o $@
 # MSVC equivalent (Developer Command Prompt, from tests/):

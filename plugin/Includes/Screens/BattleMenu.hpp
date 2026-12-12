@@ -303,6 +303,7 @@ namespace Screens
         static const u32 ListSettleFrames = 24;   // a list that just slid in
         static const u32 GoalFrames = 900;
         static const u32 GoalSteps = 16;
+        static const u32 ItemStepFrames = 40;     // one "next" tap on the item page: 18-frame tap, settling
         // How long a page with a goal running stays up while the game shows
         // no screen between two of its own.
         static const u32 GapFrames = 45;
