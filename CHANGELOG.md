@@ -6,6 +6,23 @@ All notable changes to Stars Deluxe, one section per release
 
 ## [Unreleased]
 
+## [0.1.0-beta.19]
+
+### Fixed
+
+- Title menu: the Continue card no longer opens in the stand-in font and switches to the game's
+  font a second later. It waits (at most 2.5 s) for the game's font, so it appears once, in the
+  right font. Reported by deptthepro (Windows).
+- Title menu: a long play time (999:59) is no longer cut to "999:5…" in the game's font; the
+  numbers' column is as wide as they need.
+- Android, lighter phones: the app's mark that starts them on the game's own 30 fps overworld
+  (smoother on a weaker GPU) was refused by the app's own folder rules, so these phones stayed on
+  60 and could run slow. It's set now; `fps60 = field` set back by hand in `usum-onescreen.ini` is still kept.
+- Android: after the app closed while starting, its log was meant to be kept as
+  `log/azahar_log.crash.txt` for bug reports, but the copy was refused. It's kept now.
+- macOS: Dowflamingow's fix for the stand-in font (letters keep their shape) was missing from the
+  beta.18 Mac app (Windows had it). It's in now.
+
 ## [0.1.0-beta.18]
 
 ### Added

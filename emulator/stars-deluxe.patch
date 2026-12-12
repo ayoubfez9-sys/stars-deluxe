@@ -45259,10 +45259,10 @@ index 06c5ff2..6881d49 100644
              }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
 new file mode 100644
-index 0000000..32491a0
+index 0000000..2c8f6fb
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,83 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Stars Deluxe: "Export logs" in the in-game menu. Puts the files a bug report needs into one zip
 +// in the user folder's reports/ (StarsDeluxe/reports/report-<time>.zip), so a
@@ -45303,7 +45303,9 @@ index 0000000..32491a0
 +            val old = FileUtil.listFiles(dir).firstOrNull { it.filename == "azahar_log.old.txt" } ?: return
 +            val bytes = context.contentResolver.openInputStream(old.uri)?.use { it.readBytes() } ?: return
 +            if (FileUtil.listFiles(dir).none { it.filename == "azahar_log.crash.txt" } &&
-+                !tree.createFile("/log", "azahar_log.crash.txt")
++                // "/log/": the tree only resolves paths on its whitelist, which has the folder
++                // with its slash ("/log" was refused, so no crash log was ever kept; _kaiser_r).
++                !tree.createFile("/log/", "azahar_log.crash.txt")
 +            ) return
 +            context.contentResolver.openOutputStream(tree.getUri("/log/azahar_log.crash.txt"), "wt")
 +                ?.use { it.write(bytes) }
@@ -46631,10 +46633,10 @@ index 0000000..ad4be05
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
 new file mode 100644
-index 0000000..4c84e99
+index 0000000..4dd79c6
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,114 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Stars Deluxe: the app carries the Stars Deluxe plugin (assets/plugin/usum-onescreen.3gx, put
 +// there by tools/package.sh) and installs it into the user folder's
@@ -46649,6 +46651,7 @@ index 0000000..4c84e99
 +
 +import android.content.Context
 +import org.citra.citra_emu.CitraApplication
++import org.citra.citra_emu.utils.FileUtil
 +import java.security.MessageDigest
 +
 +object StarsPlugin {
@@ -46724,11 +46727,16 @@ index 0000000..4c84e99
 +
 +    /** A lighter GPU: leaves /sdmc/stars-light-device, so the plugin's first settings file has
 +     *  fps60 off (the plugin writes its defaults only when the file is missing). */
++    // Through the folder's own URI: the tree's path lookups (exists, createFile) only take
++    // whitelisted folders, and /sdmc isn't one, so every light phone was refused ("forbidden
++    // path") and kept fps60 on (gard3voir's Snapdragon 695 log, 12 Dec).
 +    private fun markLightDevice(): String = try {
 +        val tree = CitraApplication.documentsTree
++        val sdmc = if (org.citra.citra_emu.utils.GraphicsUtil.isLightGpu) tree.folderUriHelper("/sdmc", true) else null
 +        if (!org.citra.citra_emu.utils.GraphicsUtil.isLightGpu) "full-power device"
-+        else if (tree.exists("/sdmc/stars-light-device")) "light device (marked)"
-+        else if (tree.createFile("/sdmc", "stars-light-device")) "light device: marked for fps60 off"
++        else if (sdmc == null) "light device: no sdmc folder"
++        else if (FileUtil.listFiles(sdmc).any { it.filename == "stars-light-device" }) "light device (marked)"
++        else if (FileUtil.createFile(sdmc.toString(), "stars-light-device") != null) "light device: marked for fps60 off"
 +        else "light device: can't mark"
 +    } catch (e: Exception) {
 +        "light device mark failed: ${e.message}"
@@ -60321,7 +60329,7 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..af22256
+index 0000000..2c546c7
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
 @@ -0,0 +1,1995 @@

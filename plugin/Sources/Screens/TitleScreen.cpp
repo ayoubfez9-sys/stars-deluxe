@@ -2,6 +2,7 @@
 
 #include "Buttons.hpp"
 #include "Cursor.hpp"
+#include "UI/Assets.hpp"
 #include "UI/Device.hpp"
 #include "UI/Layer.hpp"
 #include "UI/Record.hpp"
@@ -43,6 +44,11 @@ namespace OneScreen
     static bool s_debugNoMenu = false;
     static volatile u32 s_menuDraws = 0, s_menuRecords = 0;
     static bool s_menuDirty = false;
+    // The card waits (at most FontWaitMs) for the game's font while it is still loading, so it
+    // doesn't open in the stand-in font and change a moment later (deptthepro, Windows).
+    static volatile bool s_menuWaitFont = false;
+    static u64 s_menuSince = 0;
+    static constexpr u64 FontWaitMs = 2500;
     static UI::Layer s_menuLayer;
     static constexpr UI::Rect MenuArea = { 50, 92, 300, 140 };
     static constexpr UI::Rect Area = { 0, 0, 400, 240 };
@@ -171,6 +177,7 @@ namespace OneScreen
         {
             s_active = s_leaving = false;
             s_show = s_showMenu = s_showLeaving = s_showCard = false;
+            s_menuSince = 0;
             return;
         }
 
@@ -198,8 +205,14 @@ namespace OneScreen
                 int cursor = s_menuCursor;
                 if (now.cursorFresh)
                     cursor = now.cursorY > -20.f ? 0 : (now.cursorY > -84.f ? 1 : 2);
+                if (s_menuSince == 0)
+                    s_menuSince = NowMs();
+                const UI::AssetsState assets = UI::AssetsStatus();
+                const bool wait = (assets == UI::AssetsState::NotStarted || assets == UI::AssetsState::Loading)
+                                  && !UI::Theme::UsingGameFont() && NowMs() - s_menuSince < FontWaitMs;
                 if (have && !s_lock.TryLock())   // CTRPF: TryLock() returns false when it got the lock
                 {
+                    if (wait != s_menuWaitFont) { s_menuWaitFont = wait; s_menuDirty = true; }
                     static bool s_hadFont = false;
                     const bool font = UI::Theme::UsingGameFont();
                     if (font != s_hadFont) { s_hadFont = font; s_menuDirty = true; }
@@ -217,7 +230,7 @@ namespace OneScreen
                 s_show = have;
                 s_showMenu = have;
                 s_showLeaving = false;
-                MenuTaps(have, now, cursor);
+                MenuTaps(have && !s_menuWaitFont, now, cursor);
                 s_tapsRan = true;
                 return;
             }
@@ -258,6 +271,7 @@ namespace OneScreen
         s_showCard = card;
         s_showLeaving = s_leaving && !card;
         s_showMenu = false;
+        s_menuSince = 0;
     }
 
     static std::string Trim(const std::string &t)
@@ -345,8 +359,15 @@ namespace OneScreen
             // The labels in the game's own words (its language); the values right-aligned after
             // them. No Pokédex yet (a new save): only the play time, centred on the card.
             key.fit = true;
-            const s32 kx = card.x + 152, vw = 36, vx = card.Right() - 14 - vw, kw = vx - 4 - kx;
+            // The values' column is as wide as the longer value needs (a 999:59 play time cut to
+            // "999:5..." in the game's font), at least 36.
             const bool dex = !Trim(m.dex).empty();
+            const std::string time = Trim(m.hours) + ":" + Trim(m.minutes);
+            s32 vw = T::MeasureText(time, T::TextSize::Small) + 2;
+            if (dex && T::MeasureText(Trim(m.dex), T::TextSize::Small) + 2 > vw)
+                vw = T::MeasureText(Trim(m.dex), T::TextSize::Small) + 2;
+            if (vw < 36) vw = 36;
+            const s32 kx = card.x + 152, vx = card.Right() - 14 - vw, kw = vx - 4 - kx;
             const s32 timeY = dex ? card.y + 32 : card.y + 22;
             if (dex)
             {
@@ -354,7 +375,7 @@ namespace OneScreen
                 T::DrawText(canvas, Trim(m.dex), UI::Rect{ vx, card.y + 13, vw, 14 }, value);
             }
             T::DrawText(canvas, Label(m.timeLabel, "Time"), UI::Rect{ kx, timeY, kw, 14 }, key);
-            T::DrawText(canvas, Trim(m.hours) + ":" + Trim(m.minutes), UI::Rect{ vx, timeY, vw, 14 }, value);
+            T::DrawText(canvas, time, UI::Rect{ vx, timeY, vw, 14 }, value);
             if (s_menuCursor == 0)
                 Selected(canvas, card, 12);
             y += 58 + 8;
@@ -422,7 +443,7 @@ namespace OneScreen
             drawnMenu = s_showMenu;
         }
         s_layer.Present(fb);
-        if (!s_showMenu)
+        if (!s_showMenu || s_menuWaitFont)
             s_menuLayer.Hide();
         else if (!s_lock.TryLock())
         {
