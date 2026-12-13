@@ -64,6 +64,21 @@ inline bool ProbeBattleBurst(const BattlePowerPixel *pixels) {
     }
     return score >= 10;
 }
+// The same points by shape, not exact colour: a bright grey outline (every channel 170+, within
+// 32 of each other) and a near-black inside (every channel 50 or less), 10 of 12. kichou_7 (beta.19,
+// Windows, 13 Dec): the outline read about 210-238 there, so the exact probe missed the button.
+// Only used while the player's battler is Necrozma (BattleScreen.cpp), so it can be loose.
+inline bool ProbeBattleBurstLoose(const BattlePowerPixel *pixels) {
+    if (!pixels) return false;
+    unsigned score = 0;
+    for (unsigned i = 0; i < 12; ++i) {
+        const auto &a = pixels[i];
+        const int lo = a.r < a.g ? (a.r < a.b ? a.r : a.b) : (a.g < a.b ? a.g : a.b);
+        const int hi = a.r > a.g ? (a.r > a.b ? a.r : a.b) : (a.g > a.b ? a.g : a.b);
+        score += i < 6 ? (lo >= 170 && hi - lo <= 32) : (hi <= 50);
+    }
+    return score >= 10;
+}
 // Gold Z bars retain their original row (centres y41/95/145/195).
 // Sample below move names, away from the type/effectiveness plates.
 inline constexpr BattlePowerPoint BattleZPoints[4][3] = {

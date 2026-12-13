@@ -35,6 +35,7 @@ namespace OneScreen
     };
 
     const BagTab &BagTabAt(int tab);
+    const char *BagTabLabel(int tab);   // the label in the player's language
     int BagTabFind(const std::string &name);    // -1 if unknown
 
     // Entries of the game's item menu (and its Yes/No question), as the game

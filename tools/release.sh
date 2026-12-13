@@ -51,6 +51,10 @@ CMAKE=.local/buildtools/lib/python3.9/site-packages/cmake/data/bin/cmake
 python3 -I tools/lang-extract.py --check || die "plugin/lang/en.json is out of date: run tools/lang-extract.py and commit it"
 echo "release: plugin"
 tools/build-plugin.sh > .local/release-plugin.log 2>&1 || die "plugin build failed (.local/release-plugin.log)"
+# The devkitARM VM (2 GB) isn't needed for the APK and Mac app: stop it before the NDK link (8 GB
+# Mac). package.sh starts it again for its own plugin build, and it's stopped again at the end.
+stop_vm() { (export PATH="$R/.local/lima/bin:$PATH" LIMA_HOME="$R/.local/lima/home"; limactl stop dkp >/dev/null 2>&1 || true); }
+stop_vm
 cp plugin/usum-onescreen.3gx "$AZ/src/android/app/src/main/assets/plugin/usum-onescreen.3gx"
 # The menu translations (but en.json: English is built in), installed by StarsPlugin.kt.
 rm -rf "$AZ/src/android/app/src/main/assets/lang"; mkdir -p "$AZ/src/android/app/src/main/assets/lang"
@@ -66,6 +70,7 @@ PATH="$R/.local/buildtools/bin:$PATH" $CMAKE --build .local/azahar-mac-build --t
 echo "release: packages"
 if [ "$DRY_RUN" = 1 ]; then ALLOW_DEBUG_SIGNED=1 tools/package.sh "$V"; else tools/package.sh "$V"; fi
 tools/package-mac.sh "$V"
+stop_vm
 
 # The files people download, named as in docs/BETA-CHECKLIST.md.
 REL="dist/release-$V"; rm -rf "$REL"; mkdir -p "$REL"

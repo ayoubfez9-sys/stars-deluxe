@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "ActionQueue.hpp"
+#include "Lang.hpp"
 #include "Screens/PartyMenu.hpp"
 
 namespace OneScreen
@@ -238,10 +239,15 @@ namespace Screens
 
     const char *BattlePocketName(u8 pocket)
     {
-        static const char *const names[] = {
-            "Rotom Powers", "HP/PP Restore", "Status Restore", "Pok\xC3\xA9 Balls", "Battle Items",
-        };
-        return pocket < BattlePocketCount ? names[pocket] : "?";
+        switch (pocket)
+        {
+            case 0: return TR("battle_bag.pocket.rotom_powers", "Rotom Powers", "Battle Bag pocket name. Max 16");
+            case 1: return TR("battle_bag.pocket.hp_pp", "HP/PP Restore", "Battle Bag pocket name. Max 16");
+            case 2: return TR("battle_bag.pocket.status", "Status Restore", "Battle Bag pocket name. Max 16");
+            case 3: return TR("battle_bag.pocket.balls", "Pok\xC3\xA9 Balls", "Battle Bag pocket name. Max 16");
+            case 4: return TR("battle_bag.pocket.battle_items", "Battle Items", "Battle Bag pocket name. Max 16");
+        }
+        return "?";
     }
 
     const char *BattlePocketButton(u8 pocket)

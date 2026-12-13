@@ -11,6 +11,7 @@
 #include "UI/Layout.hpp"
 #include "UI/Text.hpp"
 #include "UI/Theme.hpp"
+#include "Lang.hpp"
 
 namespace OneScreen
 {
@@ -38,6 +39,24 @@ namespace OneScreen
             { "z_crystals",   "Z-Crystals",   "bag.pocket_z_crystals",   "Bag_Icon_01a", "Bag_Icon_01a_2" },
         };
         return tabs[tab < 0 || tab >= BagTabCount ? 0 : tab];
+    }
+
+    // The pocket's name in the player's language (peperegnasburando, beta.19: the header pill
+    // said "Medicine" in an Italian game). Falls back to the table's English.
+    const char *BagTabLabel(int tab)
+    {
+        switch (tab < 0 || tab >= BagTabCount ? 0 : tab)
+        {
+            case 0: return TR("bag.pocket.rotom_powers", "Rotom Powers", "HD Bag pocket name, in its header pill. Max 14");
+            case 1: return TR("bag.pocket.medicine", "Medicine", "HD Bag pocket name, in its header pill. Max 14");
+            case 2: return TR("bag.pocket.items", "Items", "HD Bag pocket name, in its header pill. Max 14");
+            case 3: return TR("bag.pocket.tms", "TMs", "HD Bag pocket name, in its header pill. Max 14");
+            case 4: return TR("bag.pocket.berries", "Berries", "HD Bag pocket name, in its header pill. Max 14");
+            case 5: return TR("bag.pocket.key_items", "Key Items", "HD Bag pocket name, in its header pill. Max 14");
+            case 6: return TR("bag.pocket.free_space", "Free Space", "HD Bag pocket name, in its header pill. Max 14");
+            case 7: return TR("bag.pocket.z_crystals", "Z-Crystals", "HD Bag pocket name, in its header pill. Max 14");
+        }
+        return BagTabAt(tab).label;
     }
 
     int BagTabFind(const std::string &name)
@@ -1164,7 +1183,7 @@ namespace OneScreen
         }
         else
         {
-            heading = view.tab >= 0 ? std::string("Nothing in ") + BagTabAt(view.tab).label : "";
+            heading = view.tab >= 0 ? Lang::Fill(TR("bag.pocket_empty", "Nothing in {pocket}", "HD Bag heading when a pocket is empty; {pocket} is its name. Max 28"), { { "pocket", BagTabLabel(view.tab) } }) : "";
             detail.clear();
         }
         if (detail.empty() && haveItem && !showCount)
@@ -1221,7 +1240,7 @@ namespace OneScreen
         tab.align = UI::Align::Center;
         const int shown = view.wantTab >= 0 ? view.wantTab : view.tab;
         if (shown >= 0)
-            T::DrawText(canvas, BagTabAt(shown).label, UI::Inset(PocketTab, 4, 1, 4, 1), tab);
+            T::DrawText(canvas, BagTabLabel(shown), UI::Inset(PocketTab, 4, 1, 4, 1), tab);
     }
 
     static void DrawList(UI::Canvas &canvas, const BagView &view)

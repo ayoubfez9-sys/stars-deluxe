@@ -208,6 +208,8 @@ namespace Theme
     // time sets it (around a screen's Draw); nullptr stops.
     struct PromptHit { Rect r; Button button; };
     void CapturePrompts(std::vector<PromptHit> *sink);
+    // A clickable area that acts as `button` (a chip drawn without DrawButtonPrompt).
+    void AddPromptHit(const Rect &area, Button button);
     // The prompt under (x, y), with a few pixels of slack; false if none.
     bool HitPrompt(const std::vector<PromptHit> &hits, s32 x, s32 y, Button &out);
     s32 PromptWidth(Button button, const std::string &label);

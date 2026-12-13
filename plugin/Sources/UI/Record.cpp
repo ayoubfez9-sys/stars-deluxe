@@ -71,6 +71,14 @@ namespace Record
     static uint32_t s_fontInfo = 0;
     void SetFontInfo(uint32_t address) { s_fontInfo = address; }
 
+    static volatile uint32_t s_newLayers = 0;
+    static Rect s_newArea = {};
+    uint32_t NewLayerCount(Rect *area)
+    {
+        if (area != nullptr) *area = s_newArea;
+        return s_newLayers;
+    }
+
     int Begin(const void *owner, const Rect &area, int32_t radius)
     {
         int slot = -1;
@@ -81,6 +89,12 @@ namespace Record
                 if (s_owner[i] == nullptr) { slot = (int)i; break; }
         if (slot < 0)
             return -1;
+        if (s_owner[slot] != owner)
+        {
+            // A layer that wasn't up: counted for the "latency" probe (press -> first HD frame).
+            s_newLayers++;
+            s_newArea = area;
+        }
         s_owner[slot] = owner;
         Slot &s = s_block.slot[slot];
         s.flags = SlotBuilding;

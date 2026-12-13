@@ -244,6 +244,20 @@ namespace OneScreen
                 found = i;
                 break;
             }
+        // The copy may be from before an evolution (another species): the encryption constant
+        // alone, if exactly one party member has it.
+        if (found < 0 && learner.form != Pk7Form::Invalid && learner.encryptionConstant != 0)
+        {
+            int matches = 0;
+            for (u8 i = 0; i < party.count; i++)
+                if (party.slots[i].mon.encryptionConstant == learner.encryptionConstant)
+                {
+                    found = i;
+                    matches++;
+                }
+            if (matches != 1)
+                found = -1;
+        }
         log.push_back(Utils::Format("move-learn: %s param count %lu, entry %lu: %s, party %d (slot byte %u)",
                                     read.field ? "field" : "battle", (unsigned long)count, (unsigned long)at,
                                     learner.form != Pk7Form::Invalid ? SpeciesName(learner.species).c_str() : "?",
@@ -259,6 +273,9 @@ namespace OneScreen
         static u16 lastMove = 0;
         static u8 lastLearner = 0xFF;   // the slot the snapshot is about
         static u32 lastParam = 0;       // the forget screen's param last resolved
+        // The battle's question names the learner from its own message: the most reliable read.
+        static u8 askLearner = 0xFF;
+        static u16 askMove = 0;
         s_snap.stage = read.stage;
         if (read.stage == Screens::LearnStage::None)
         {
@@ -266,12 +283,22 @@ namespace OneScreen
             lastMove = 0;
             lastLearner = 0xFF;
             lastParam = 0;
+            askLearner = 0xFF;
+            askMove = 0;
             return;
+        }
+        if (read.stage == Screens::LearnStage::Ask)
+        {
+            askLearner = read.pokeId;
+            askMove = read.newMove;
         }
         // Who learns: the Ask question names it (battle); the forget screen by its PokemonParam,
         // the slot byte only if that finds nothing (see LearnerSlot).
         u8 learner = read.pokeId;
         bool sure = read.stage == Screens::LearnStage::Ask;
+        // In battle the question's id is a battle-team index (the record's +0x19), which isn't
+        // the field-party slot once the order changed (a switch); LearnerSlot gives a field slot.
+        bool fieldSlot = read.field;
         if (read.stage != Screens::LearnStage::Ask && read.monParam != 0)
         {
             static int s_paramSlot = -1;
@@ -284,7 +311,24 @@ namespace OneScreen
             {
                 learner = (u8)s_paramSlot;
                 sure = true;
+                fieldSlot = true;
             }
+        }
+        // In battle the question came first and named the learner: keep it. The forget screen's
+        // copy pointed at the Pokemon in battle instead (tester, beta.19: Pichu's moves while
+        // Malamar learned Psywave, likely through the EXP Share).
+        if (!read.field && read.stage != Screens::LearnStage::Ask && askMove == read.newMove && askLearner < 6)
+        {
+            static u16 s_loggedMove = 0;
+            if (learner != askLearner && s_loggedMove != read.newMove)
+            {
+                s_loggedMove = read.newMove;
+                log.push_back(Utils::Format("move-learn: forget screen points at party %u, the question named %u: kept %u",
+                                            learner, askLearner, askLearner));
+            }
+            learner = askLearner;
+            sure = true;
+            fieldSlot = false;
         }
         // One learning (question, list, confirmation) is about one Pokémon: keep it until the
         // stage goes back to None. In battle the id read at the confirmation step pointed at
@@ -331,27 +375,48 @@ namespace OneScreen
         else
         {
             const BattleState state = ReadBattle(sceneManager);
+            // A field slot is found in the battle team by its encryption constant (fixed for
+            // life): its battle-team index differs after a switch (tester, beta.19: Pichu, sent
+            // out, shown while Malamar in party slot 1 learned Psywave).
+            u32 wantEc = 0;
+            if (fieldSlot)
+            {
+                const PartyState party = ReadParty(sceneManager);
+                if (party.valid && learner < party.count && party.slots[learner].mon.form != Pk7Form::Invalid)
+                    wantEc = party.slots[learner].mon.encryptionConstant;
+            }
+            for (int pass = 0; pass < 2 && snap.monName.empty(); pass++)
+            {
+            // Pass 2: the id as a battle-team index, if the constant found no one.
+            if (pass == 1)
+            {
+                if (!fieldSlot)
+                    break;
+                fieldSlot = false;
+            }
             for (u32 slot = 0; slot < 6 && slot < state.partyCount[0]; slot++)
             {
                 const BattleMon &mon = state.party[slot];
-                if (mon.address == 0 || Read8(mon.address + MonPokeId) != learner)
+                if (mon.address == 0)
+                    continue;
+                const Pk7 param = mon.pokemonParam != 0 ? ReadPokemonParam(mon.pokemonParam) : Pk7();
+                if (fieldSlot ? (wantEc == 0 || param.form == Pk7Form::Invalid || param.encryptionConstant != wantEc)
+                              : Read8(mon.address + MonPokeId) != learner)
                     continue;
                 snap.monName = SpeciesName(mon.species);
                 snap.level = mon.level;
-                // Its nickname, as the battle's own messages say it.
+                // Its nickname, as the battle's own messages say it (its own PokemonParam).
+                if (param.form != Pk7Form::Invalid && param.species == mon.species)
                 {
-                    const PartyState party = ReadParty(sceneManager);
-                    if (party.valid && learner < party.count)
-                    {
-                        const std::string nick = BoxMonLabel(party.slots[learner].mon);
-                        if (!nick.empty() && party.slots[learner].mon.species == mon.species)
-                            snap.monName = nick;
-                    }
+                    const std::string nick = BoxMonLabel(param);
+                    if (!nick.empty())
+                        snap.monName = nick;
                 }
                 for (u8 i = 0; i < 4 && mon.moves[i] != 0; i++)
                     snap.moves[snap.moveCount++] = MakeMove(MoveName(state, mon.moves[i]), mon.moves[i], mon.pp[i],
                                                             mon.maxPp[i]);
                 break;
+            }
             }
             newName = MoveName(state, read.newMove);
         }

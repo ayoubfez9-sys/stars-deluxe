@@ -780,6 +780,11 @@ namespace OneScreen
         return mode == PartyBarMode::Always ? "always" : mode == PartyBarMode::Off ? "off" : "menu";
     }
 
+    bool SceneListed(const Settings &settings, const std::string &scene)
+    {
+        return FindScene(settings, scene) != nullptr;
+    }
+
     SceneMode ModeForScene(const Settings &settings, const std::string &scene, bool xmenuOpen)
     {
         const SceneMode *mode = nullptr;

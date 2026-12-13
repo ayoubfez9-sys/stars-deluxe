@@ -385,7 +385,11 @@ namespace OneScreen
     {
         static bool s_was = false;
         static u32 s_pendingA = 0;
-        const bool flag = UI::Record::HostActive() && UI::Record::HostTapsOnPicture();
+        // The game's own bottom screen shown large (L + R twice): clicks and the cursor's ZL tap go
+        // to it, as in the Pokedex. kichou_7 (beta.19, 13 Dec) could not press the game's Ultra
+        // Burst button there, nor with the cursor, because battle hid every tap from the game.
+        const bool flag = UI::Record::HostActive() && UI::Record::HostTapsOnPicture()
+                          && GetPanelMode() != PanelMode::Full;
         const bool diamond = flag && inBattle && bar && !description
                              && (page == Screens::BattlePage::Command || page == Screens::BattlePage::Moves);
         const bool party = flag && inBattle && bar && page == Screens::BattlePage::Party;
@@ -724,15 +728,16 @@ namespace OneScreen
         if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, card.y + 21))
             barX += pk + 4;
         T::DrawHpBar(canvas, UI::Rect{ barX, card.y + 25, right - barX, 6 }, plate.hp, plate.maxHp, HpTag, HpMs);
-        // EXP: a thin lagoon line under the HP bar, filling as the game's own gauge does.
+        // EXP: a bright line under the HP bar, filling as the game's own gauge does (3 px: the
+        // 2 px line was hard to see, tester .tosenn).
         if (plate.exp >= 0 && plate.level < 100)
         {
-            const UI::Rect track = { barX, card.y + 32, right - barX - 62, 2 };
-            canvas.FillRect(track, UI::Rgb(0x05, 0x0C, 0x18, 0xD0));
+            const UI::Rect track = { barX, card.y + 32, right - barX - 62, 3 };
+            canvas.FillRect(track, UI::Rgb(0x05, 0x0C, 0x18, 0xE0));
             // Tagged: the bar fills smoothly as EXP comes in (the game fills it over a
             // second or so; this glides between the steps it reads).
             canvas.Tag(ExpTag, 400);
-            canvas.FillRect(UI::Rect{ track.x, track.y, std::max<s32>(1, track.w * plate.exp / 1000), track.h }, T::Lagoon);
+            canvas.FillRect(UI::Rect{ track.x, track.y, std::max<s32>(1, track.w * plate.exp / 1000), track.h }, UI::Rgb(0x3C, 0xC8, 0xFF));
         }
         T::TextStyle hp = name;
         hp.align = UI::Align::Right;
@@ -1502,6 +1507,8 @@ namespace OneScreen
                 state.choosing = 1;
             }
         }
+        // Ultra Burst's loose button probe counts only for Necrozma (Windows, 13 Dec).
+        ActionSetBurstAllowed(state.player.species == 800);
         const u32 probes = ActionProbeFlags();
         if (state.menu == BattleMenu::Moves) {
             snap.zSlots = (u8)((probes & WorldBattleZSlotMask) >> 12);

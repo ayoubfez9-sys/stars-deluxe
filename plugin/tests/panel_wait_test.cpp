@@ -47,6 +47,13 @@ int main()
     page.Closed();
     CHECK(page.Show(true, true));
 
+    // A scene the [scenes] list doesn't name waits longer (cut-scene flashes).
+    PanelWait unlisted;
+    unlisted.delay = PanelWait::UnlistedDelay;
+    CHECK(FramesToShow(unlisted, true, PanelWait::UnlistedDelay - 1) == -1);
+    unlisted.Reset();
+    CHECK(FramesToShow(unlisted, true) == PanelWait::UnlistedDelay);
+
     if (s_failures == 0)
         std::printf("panel_wait_test: all passed\n");
     return s_failures == 0 ? 0 : 1;

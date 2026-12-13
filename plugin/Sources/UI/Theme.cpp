@@ -819,6 +819,12 @@ namespace Theme
         return false;
     }
 
+    void AddPromptHit(const Rect &area, Button button)
+    {
+        if (s_promptSink != nullptr && s_promptSink->size() < 16)
+            s_promptSink->push_back(PromptHit{ area, button });
+    }
+
     s32 DrawButtonPrompt(Canvas &canvas, s32 x, s32 y, Button button, const std::string &label)
     {
         const s32 w = PromptWidth(button, label);

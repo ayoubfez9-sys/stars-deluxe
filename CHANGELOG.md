@@ -4,7 +4,38 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
-## [Unreleased]
+## [0.1.0-beta.20]
+
+### Fixed
+
+- Ultra Burst: the HD move list didn't always offer "R Ultra Burst" for Necrozma (Dusk Mane or
+  Dawn Wings holding Ultranecrozium Z), and with the game's own bottom screen shown large
+  (L + R twice) a click or the cursor's ZL tap on its Ultra Burst button did nothing, so there was
+  no way to Ultra Burst. The button is now recognised by its shape too, and with the bottom screen
+  shown large, clicks and taps reach the game's own buttons in battle. A click anywhere on the
+  "Mega Evolve", "Z-Power" or "Ultra Burst" chip now works as R (before, only its small R button
+  did). Reported by kichou_7 (Windows).
+- Forgetting a move to learn a new one in battle could list the moves of a different Pokémon in
+  the party. It now always shows the Pokémon that is learning. Reported by satoshimarius.
+- HD text (menus, battle, messages) looked soft and slightly wobbly at full-screen sizes on PC,
+  Mac and Android. Letters now sit on whole screen pixels. Reported by talent.within.
+- A black box could flash up for a moment in cut-scenes such as the Z-Crystal scene. The
+  bottom-screen fallback panel now waits a little longer in scenes it doesn't know. Reported by
+  brokenfate921.
+- The EXP line under your HP bar in battle is thicker and brighter, so it's easier to see.
+  Suggested by .tosenn.
+- The HD Bag's and battle Bag's pocket names can now be translated (they stayed in English in
+  other languages). The translations come with the next language update. Reported by
+  peperegnasburando.
+- Android: installing a CIA that isn't the Ultra Sun v1.2 update (most often the game itself)
+  ended with no word, and the game then ran as v1.0 to a black screen. The app now says the
+  update still isn't there and how to tell it apart (about 67 MB). Reported by gard3voir and
+  _kaiser_r.
+- An installed v1.2 update the emulator can't read (still encrypted inside, or not a 3DS program,
+  though it installed at the right size) was skipped without a word, so the game ran as v1.0 to
+  a black screen. The emulator's log now says so, and on Android the app tells you and doesn't
+  start into v1.0. Each CIA install is also logged with its file name and size. Reported by
+  gard3voir.
 
 ## [0.1.0-beta.19]
 

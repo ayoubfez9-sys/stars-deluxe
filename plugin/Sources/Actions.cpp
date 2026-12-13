@@ -94,6 +94,9 @@ namespace OneScreen
     static volatile u32 s_powerFrame = 0;
     static volatile u8 s_zSlotsSeen = 0;
     static BattlePowerPixel s_powerPixels[16];
+    static BattlePowerPixel s_burstPixels[12];
+    static volatile bool s_burstLoose = false;   // the loose Ultra Burst shape, last frame
+    static volatile bool s_burstAllowed = false; // the player's battler is Necrozma (BattleScreen)
     static volatile bool s_partyListSeen = false;
     static volatile bool s_page2Seen = false;
 
@@ -463,11 +466,14 @@ namespace OneScreen
             DecodePixel(fb.origin + BattleBurstPoints[i].x * fb.stepX + BattleBurstPoints[i].y * fb.stepY, fb.format,
                         burst[i].r, burst[i].g, burst[i].b);
         BattlePower probed = ProbeBattlePower(pixels, candidate);
-        if (probed == BattlePower::None && ProbeBattleBurst(burst))
+        // The loose shape (BattleRules.hpp) only while Necrozma is the player's battler.
+        if (probed == BattlePower::None && (ProbeBattleBurst(burst) || (s_burstAllowed && ProbeBattleBurstLoose(burst))))
             probed = BattlePower::Burst;
         const BattlePower power = probed == BattlePower::None && candidate == BattlePower::Z && s_frames - zClear < 30
                                   ? BattlePower::Z : probed;
         for (unsigned i = 0; i < 16; ++i) s_powerPixels[i] = pixels[i];
+        for (unsigned i = 0; i < 12; ++i) s_burstPixels[i] = burst[i];
+        s_burstLoose = ProbeBattleBurstLoose(burst);
         static unsigned count = 0;
         count = power == candidate ? (count < 3 ? count + 1 : 3) : 1;
         candidate = power;
@@ -538,7 +544,15 @@ namespace OneScreen
                                         (unsigned)s_powerSeen, BattleZScore(s_powerPixels), s_frames - s_powerFrame);
         for (unsigned i = 0; i < 16; ++i)
             out += Utils::Format(" %u,%u,%u", s_powerPixels[i].r, s_powerPixels[i].g, s_powerPixels[i].b);
+        out += Utils::Format(" | burst%s%s", s_burstLoose ? " (shape ok)" : "", s_burstAllowed ? " (necrozma)" : "");
+        for (unsigned i = 0; i < 12; ++i)
+            out += Utils::Format(" %u,%u,%u", s_burstPixels[i].r, s_burstPixels[i].g, s_burstPixels[i].b);
         return out;
+    }
+
+    void ActionSetBurstAllowed(bool necrozma)   // the loose Ultra Burst probe counts only then
+    {
+        s_burstAllowed = necrozma;
     }
 
     bool ActionPowerIsBurst(void)   // the Mega flag is Ultra Burst's button

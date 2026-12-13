@@ -164,6 +164,8 @@ namespace OneScreen
 
     // Mode for `scene`; `xmenuOpen` selects FieldRo.xmenu inside FieldRo.
     SceneMode ModeForScene(const Settings &settings, const std::string &scene, bool xmenuOpen);
+    // True if the [scenes] list names this scene (not just the "default" fallback).
+    bool SceneListed(const Settings &settings, const std::string &scene);
 
     // Up, down, left, right key bits for the cursor source.
     void CursorKeys(CursorSource source, uint32_t &up, uint32_t &down, uint32_t &left, uint32_t &right);

@@ -44885,10 +44885,10 @@ index b2ae300..f028f7c 100644
                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt
 new file mode 100644
-index 0000000..af8041d
+index 0000000..03042ef
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt
-@@ -0,0 +1,355 @@
+@@ -0,0 +1,370 @@
 +// Copyright 2026 Stars Deluxe
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -44897,6 +44897,7 @@ index 0000000..af8041d
 +
 +import android.graphics.Bitmap
 +import android.graphics.Canvas
++import android.graphics.Matrix
 +import android.graphics.Paint
 +import android.graphics.RectF
 +import java.nio.ByteBuffer
@@ -44946,6 +44947,8 @@ index 0000000..af8041d
 +            size > GLYPH_CACHE_SIZE
 +    }
 +    private val dst = RectF()
++    private val snapMatrix = Matrix()
++    private val snapValues = FloatArray(9)
 +
 +    /** Loads the FontInfo at `at` (plugin memory). False if it isn't one. */
 +    fun load(at: Int): Boolean {
@@ -45188,7 +45191,19 @@ index 0000000..af8041d
 +        val bmp = if (runs.containsKey(key)) runs[key] else renderRun(key, text, visible, s, k, display, round)
 +        if (bmp != null) {
 +            val off = runOffset[key] ?: 0f
-+            dst.set(x + off, y, x + off + bmp.width / display, y + bmp.height / display)
++            // Whole device pixels: at a fractional spot every letter is resampled, which looked
++            // soft and uneven ("wobbly", tester talent.within).
++            var ax = x + off
++            var ay = y
++            @Suppress("DEPRECATION") canvas.getMatrix(snapMatrix)
++            snapMatrix.getValues(snapValues)
++            val sx = snapValues[Matrix.MSCALE_X]
++            val sy = snapValues[Matrix.MSCALE_Y]
++            if (snapValues[Matrix.MSKEW_X] == 0f && snapValues[Matrix.MSKEW_Y] == 0f && sx != 0f && sy != 0f) {
++                ax = (Math.round(ax * sx + snapValues[Matrix.MTRANS_X]) - snapValues[Matrix.MTRANS_X]) / sx
++                ay = (Math.round(ay * sy + snapValues[Matrix.MTRANS_Y]) - snapValues[Matrix.MTRANS_Y]) / sy
++            }
++            dst.set(ax, ay, ax + bmp.width / display, ay + bmp.height / display)
 +            canvas.drawBitmap(bmp, null, dst, paint)
 +        }
 +        return true
@@ -45228,7 +45243,7 @@ index 0000000..af8041d
 +        val p = Paint(Paint.FILTER_BITMAP_FLAG)
 +        val r = RectF()
 +        for ((b, l) in glyphsAt) {
-+            val gx = (l - minX) * display
++            val gx = Math.round((l - minX) * display).toFloat()   // each letter on whole pixels
 +            r.set(gx, 0f, gx + b.width * k, b.height.toFloat())
 +            c.drawBitmap(b, null, r, p)
 +        }
@@ -47641,7 +47656,7 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..44bb1da 100644
+index c16b95e..5ab06c7 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -4,6 +4,8 @@
@@ -47661,7 +47676,7 @@ index c16b95e..44bb1da 100644
  import androidx.work.WorkManager
  import com.google.android.material.color.MaterialColors
  import com.google.android.material.navigation.NavigationBarView
-@@ -75,11 +78,24 @@ class MainActivity :
+@@ -75,11 +78,25 @@ class MainActivity :
  
      private val homeViewModel: HomeViewModel by viewModels()
      private val gamesViewModel: GamesViewModel by viewModels()
@@ -47680,13 +47695,14 @@ index c16b95e..44bb1da 100644
 +            "00000000000000000000000000000000/title/0004000e/001b5000/content"
 +        // Set once the cold-start auto-start has run; a new app process starts it again.
 +        private var starsAutoStartTried = false
++        private var starsUnreadableShown = false
 +        // Set before an auto-start, cleared once the game has run 20 s or closes normally.
 +        const val STARS_AUTOSTART_PENDING = "StarsDeluxe_AutoStartPending"
 +        private const val STARS_LIGHT_DEFAULTS = "StarsDeluxe_LightDefaultsApplied"
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +209,107 @@ class MainActivity :
+@@ -193,6 +210,107 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47728,7 +47744,7 @@ index c16b95e..44bb1da 100644
 +                                            "[Stars Deluxe] v1.2 update incomplete (${names.joinToString()}): not starting"
 +                                        )
 +                                    }
-+                                    complete
++                                    complete && starsUpdateReadable(names)
 +                                }
 +                            } catch (e: Exception) {
 +                                true
@@ -47794,7 +47810,7 @@ index c16b95e..44bb1da 100644
          }
  
          setInsets()
-@@ -455,6 +572,77 @@ class MainActivity :
+@@ -455,6 +573,148 @@ class MainActivity :
                  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                  .build()
          )
@@ -47855,8 +47871,79 @@ index c16b95e..44bb1da 100644
 +        }
 +    }
 +
++    // Stars Deluxe: the update's program must be a readable, decrypted 3DS program ("NCCH" header
++    // with the no-crypto flag), or the emulator skips it without a word and the game runs as v1.0
++    // to a black screen. A tester's update had the right size and place but couldn't be read (12
++    // Dec). Says so once per app start; a file that can't be checked counts as fine.
++    private fun starsUpdateReadable(names: List<String>): Boolean {
++        val app = names.firstOrNull { it.endsWith(".app", true) } ?: return true
++        val header = try {
++            val uri = CitraApplication.documentsTree.getUri("$STARS_UPDATE_DIR/$app")
++            contentResolver.openInputStream(uri)?.use { input ->
++                val bytes = ByteArray(0x200)
++                var read = 0
++                while (read < bytes.size) {
++                    val n = input.read(bytes, read, bytes.size - read)
++                    if (n < 0) break
++                    read += n
++                }
++                if (read == bytes.size) bytes else null
++            }
++        } catch (e: Exception) {
++            null
++        } ?: return true
++        val ncch = header[0x100] == 'N'.code.toByte() && header[0x101] == 'C'.code.toByte() &&
++            header[0x102] == 'C'.code.toByte() && header[0x103] == 'H'.code.toByte()
++        val decrypted = (header[0x18F].toInt() and 0x4) != 0
++        if (ncch && decrypted) return true
++        org.citra.citra_emu.utils.Log.warning(
++            "[Stars Deluxe] v1.2 update can't be read (${if (ncch) "encrypted" else "not a 3DS program"}): $app"
++        )
++        if (!starsUnreadableShown) {
++            starsUnreadableShown = true
++            com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++                .setTitle("The v1.2 update can't be read")
++                .setMessage(
++                    "The Ultra Sun v1.2 update is installed, but its contents " +
++                        (if (ncch) "are still encrypted" else "aren't in a form the emulator can open") +
++                        ", so the game would run as v1.0 and Stars Deluxe can't start.\n\n" +
++                        "Install a working copy of the update with Install CIA file (it replaces " +
++                        "this one). The best one is dumped from your own 3DS."
++                )
++                .setPositiveButton(android.R.string.ok, null)
++                .show()
++        }
++        return false
++    }
++
 +    private fun starsStartAfterUpdate() {
 +        if (!starsUpdateComplete()) {
++            // Stars Deluxe: the install worked but the v1.2 update still isn't in, so the file
++            // was something else: most often the game itself as a CIA (two testers installed it
++            // again and again as "the update" and stayed on v1.0, a black screen; 12 Dec).
++            org.citra.citra_emu.utils.Log.warning("[Stars Deluxe] CIA installed, but the v1.2 update is still missing")
++            com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++                .setTitle("That wasn't the v1.2 update")
++                .setMessage(
++                    "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun " +
++                        "would run as v1.0 and Stars Deluxe can't start.\n\n" +
++                        "The update is its own CIA file of about 67 MB, usually named with \"Update\" " +
++                        "and \"v1.2\". A file of several GB is the game itself: put that one in your " +
++                        "games folder instead, it doesn't need installing.\n\n" +
++                        "Install the update with Install CIA file, and Stars Deluxe starts by itself."
++                )
++                .setPositiveButton(android.R.string.ok, null)
++                .show()
++            return
++        }
++        // Just installed again: check (and say so) afresh.
++        starsUnreadableShown = false
++        val names = try {
++            CitraApplication.documentsTree.getFilesName(STARS_UPDATE_DIR).filterNotNull()
++        } catch (e: Exception) {
++            emptyList()
++        }
++        if (!starsUpdateReadable(names)) {
 +            return
 +        }
 +        val game = gamesViewModel.games.value.firstOrNull { it.titleId == STARS_TITLE_ID && !it.isInstalled }
@@ -47872,6 +47959,21 @@ index c16b95e..44bb1da 100644
      }
  
      val setupOpenCitraDirectory = registerForActivityResult(
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
+index b21ac5d..99a33da 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
+@@ -146,6 +146,10 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+                 fileFinal = "!" + NativeLibrary.getNativePath(file.toUri())
+             }
+             val res = installCIA(fileFinal)
++            // Stars Deluxe: name, size and result of each install in the log, so a report shows
++            // which file went in as "the update" (the v1.2 update is about 67 MB; testers
++            // installed the game itself and the logs couldn't say so, 12 Dec).
++            Log.info("[Stars Deluxe] CIA install: $filename (${FileUtil.getFileSize(file)} bytes) -> $res")
+             notifyInstallStatus(filename, res)
+         }
+         notificationManager.cancel(progressNotificationId)
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
 index 429cba2..a3dcdde 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
@@ -60329,10 +60431,10 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..2c546c7
+index 0000000..beeef4a
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,1995 @@
+@@ -0,0 +1,2004 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -60731,7 +60833,16 @@ index 0000000..2c546c7
 +            q.end();
 +            cit = coloured.emplace(ckey, img).first;
 +        }
-+        const QRectF dst(x + run->offset, y, run->alpha.width() / display, run->alpha.height() / display);
++        // Whole device pixels: at a fractional spot every letter is resampled, which looked soft
++        // and uneven ("wobbly") at full-screen sizes (tester talent.within).
++        QPointF at(x + run->offset, y);
++        const QTransform& t = p.worldTransform();
++        if (t.type() <= QTransform::TxScale && t.isInvertible()) {
++            const qreal dpr = p.device()->devicePixelRatioF();
++            const QPointF dev = t.map(at) * dpr;
++            at = t.inverted().map(QPointF(std::round(dev.x()), std::round(dev.y())) / dpr);
++        }
++        const QRectF dst(at.x(), at.y(), run->alpha.width() / display, run->alpha.height() / display);
 +        p.drawImage(dst, cit->second);
 +        return true;
 +    }
@@ -60770,7 +60881,7 @@ index 0000000..2c546c7
 +            q.setRenderHint(QPainter::SmoothPixmapTransform);
 +            q.setCompositionMode(QPainter::CompositionMode_Plus);
 +            for (const auto& [b, l] : placed) {
-+                const float gx = (l - min_x) * display;
++                const float gx = std::round((l - min_x) * display);   // each letter on whole pixels
 +                q.drawImage(QRectF(gx, 0, b->width() * k, b->height()), *b);
 +            }
 +            q.end();
@@ -64004,6 +64115,35 @@ index 6bde807..cbb91b9 100644
 +    void ReleasePlugin(Kernel::KernelSystem& kernel, bool free_memory);
      ResultVal<Kernel::Handle> GetMemoryChangedHandle(Kernel::KernelSystem& kernel);
      void OnMemoryChanged(Kernel::Process& process, Kernel::KernelSystem& kernel);
+ 
+diff --git a/src/core/loader/ncch.cpp b/src/core/loader/ncch.cpp
+index 842453f..b3cdb6b 100644
+--- a/src/core/loader/ncch.cpp
++++ b/src/core/loader/ncch.cpp
+@@ -303,11 +303,22 @@ ResultStatus AppLoader_NCCH::Load(std::shared_ptr<Kernel::Process>& process) {
+ 
+     if (!is_dlp_child) {
+         u64 update_tid = (ncch_program_id & 0xFFFFFFFFULL) | UPDATE_TID_HIGH;
+-        update_ncch.OpenFile(
+-            Service::AM::GetTitleContentPath(Service::FS::MediaType::SDMC, update_tid));
++        const std::string update_path =
++            Service::AM::GetTitleContentPath(Service::FS::MediaType::SDMC, update_tid);
++        update_ncch.OpenFile(update_path);
+         result = update_ncch.Load();
+         if (result == ResultStatus::Success) {
+             overlay_ncch = &update_ncch;
++            LOG_INFO(Loader, "Update {:016X} applied", update_tid);
++        } else if (FileUtil::Exists(update_path)) {
++            // Stars Deluxe: an installed update that can't be read was skipped without a word and
++            // the game ran as v1.0 (a tester's v1.2 update, right size and place, 12 Dec).
++            LOG_WARNING(Loader, "Update {:016X} is installed but could not be loaded ({}): {}",
++                        update_tid,
++                        result == ResultStatus::ErrorEncrypted       ? "encrypted"
++                        : result == ResultStatus::ErrorInvalidFormat ? "not a readable 3DS program"
++                                                                     : "unreadable",
++                        update_path);
+         }
+     }
  
 diff --git a/src/input_common/keyboard.cpp b/src/input_common/keyboard.cpp
 index 98d4f30..8dabcbd 100644

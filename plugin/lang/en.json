@@ -1,4 +1,60 @@
 {
+  "bag.pocket.berries": {
+    "text": "Berries",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.free_space": {
+    "text": "Free Space",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.items": {
+    "text": "Items",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.key_items": {
+    "text": "Key Items",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.medicine": {
+    "text": "Medicine",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.rotom_powers": {
+    "text": "Rotom Powers",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.tms": {
+    "text": "TMs",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.z_crystals": {
+    "text": "Z-Crystals",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket_empty": {
+    "text": "Nothing in {pocket}",
+    "note": "HD Bag heading when a pocket is empty; {pocket} is its name. Max 28"
+  },
+  "battle_bag.pocket.balls": {
+    "text": "Poké Balls",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.battle_items": {
+    "text": "Battle Items",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.hp_pp": {
+    "text": "HP/PP Restore",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.rotom_powers": {
+    "text": "Rotom Powers",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.status": {
+    "text": "Status Restore",
+    "note": "Battle Bag pocket name. Max 16"
+  },
   "linkcable.clamperl": {
     "text": "What will Clamperl become?",
     "note": "Clamperl choice card title. Max 32"

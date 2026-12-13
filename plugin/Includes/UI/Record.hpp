@@ -149,6 +149,9 @@ namespace UI
         bool HostCommandFileWaiting(void);
         // A slot for this owner (a Layer), emptied and marked as building; -1 if none is free.
         int Begin(const void *owner, const Rect &area, int32_t radius);
+        // How many times a layer that wasn't up got a slot, and the last one's area (the
+        // "latency" probe: button press -> first HD frame of a new screen).
+        uint32_t NewLayerCount(Rect *area);
         // The list is complete (first call after Begin) and shown this frame.
         void Present(int slot, uint8_t level = 0);
         // The last plain motion tag id found twice in one list as it was finished (0 none);

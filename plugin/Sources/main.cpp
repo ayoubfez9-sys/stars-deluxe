@@ -650,6 +650,7 @@ namespace CTRPluginFramework
     static u64 s_profLast = 0;
     static u32 s_profPasses = 0;
     static bool s_profOn = false;     // "prof on": checkpoints cost a system call each, so off in play
+    static bool s_latencyOn = false;  // "latency on|off": press -> scene / first HD frame timings
     static void ProfStart(void)
     {
         OneScreen::g_framePass = OneScreen::g_framePass + 1;
@@ -825,6 +826,8 @@ namespace CTRPluginFramework
             const bool up = OneScreen::BoxMessageLines(l1, l2);
             WriteLog(Utils::Format("boxmsg: %s \"%s\" \"%s\"", up ? "up" : "none", l1.c_str(), l2.c_str()), false);
         }
+        else if (line == "latency on" || line == "latency off")
+            s_latencyOn = line == "latency on";
         else if (line == "prof on" || line == "prof off")
         {
             s_profOn = line == "prof on";
@@ -1784,6 +1787,45 @@ namespace CTRPluginFramework
         OneScreen::QuickSaveUpdate(s_game->offsets.sceneManager, saveLog);
         ProfMark("QuickSaveUpdate");
         for (const std::string &line : saveLog) WriteLog(line, false);
+
+        // "latency on": how long from a button press to the next scene and to the first frame
+        // of a new HD screen (owner, 13 Dec: the pause when a menu or screen opens).
+        if (s_latencyOn)
+        {
+            static u32 prevHeld = 0, keys = 0, seenLayers = 0;
+            static u64 pressMs = 0;
+            static std::string sceneAtPress;
+            static bool sceneLogged = true, layerLogged = true;
+            const u32 held = OneScreen::ButtonsGameHeld();
+            const u32 edge = held & ~prevHeld & (Key::A | Key::B | Key::X | Key::Y | Key::Start | Key::Select);
+            prevHeld = held;
+            if (edge != 0)
+            {
+                pressMs = osGetTime();
+                keys = edge;
+                sceneAtPress = OneScreen::SceneModule(s_game->offsets.sceneManager);
+                seenLayers = OneScreen::UI::Record::NewLayerCount(nullptr);
+                sceneLogged = layerLogged = false;
+            }
+            if (pressMs != 0 && osGetTime() - pressMs < 6000 && (!sceneLogged || !layerLogged))
+            {
+                const std::string sc = OneScreen::SceneModule(s_game->offsets.sceneManager);
+                const u64 ms = osGetTime() - pressMs;
+                if (!sceneLogged && sc != sceneAtPress)
+                {
+                    WriteLog(Utils::Format("latency: keys %03lX -> scene %s in %llu ms (from %s)", keys, sc.empty() ? "(none)" : sc.c_str(), ms,
+                                           sceneAtPress.empty() ? "(none)" : sceneAtPress.c_str()), false);
+                    sceneLogged = true;
+                }
+                OneScreen::UI::Rect a{};
+                if (!layerLogged && OneScreen::UI::Record::NewLayerCount(&a) != seenLayers)
+                {
+                    WriteLog(Utils::Format("latency: keys %03lX -> new HD layer %ldx%ld at %ld,%ld in %llu ms (scene %s)", keys, (long)a.w, (long)a.h,
+                                           (long)a.x, (long)a.y, ms, sc.empty() ? "(none)" : sc.c_str()), false);
+                    layerLogged = true;
+                }
+            }
+        }
 
         if (++frames == 300)
         {

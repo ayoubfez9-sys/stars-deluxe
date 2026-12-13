@@ -669,6 +669,9 @@ namespace Screens
             t.maxHeight = 12;
             Theme::DrawText(canvas, name, Rect{ pill.x, pill.y + 1, pill.w, 12 }, t);
             Theme::DrawButtonPrompt(canvas, pill.x - rW - 3, y + (h - Theme::PromptHeight) / 2, Theme::Button::R, "");
+            // A click on the pill itself works as R too, not only on the small R button (kichou_7,
+            // 13 Dec: clicking "Ultra Burst" did nothing).
+            Theme::AddPromptHit(pill, Theme::Button::R);
             // With Z-Power on: the Z-Move the highlighted move becomes, in gold above the chip
             // ("Sinister Arrow Raid"); a status move becomes its own Z- version.
             if (on && power == BattlePower::Z && menu.Cursor() < snap.moveCount && snap.partyCount > 0)

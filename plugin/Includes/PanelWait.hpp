@@ -10,9 +10,14 @@ namespace OneScreen
         // An HD screen takes a few frames to see its data and hold the panel off (the X menu
         // when X is pressed, the Bag).
         static const int Delay = 15;
+        // A scene the [scenes] list doesn't name (cut-scenes, picture stills): the panel is only a
+        // fallback there and its bottom screen is often still black, so wait about 3/4 s (tester
+        // brokenfate921: a black box flashed up in the Z-Crystal cut-scene).
+        static const int UnlistedDelay = 45;
         // The Bag's scene stays up about 97 frames after the HD Bag closes; this leaves room.
         static const int ClosedMax = 180;
 
+        int delay = Delay; // frames to wait in this scene
         int wanted = 0; // frames the panel has been wanted but not shown
         int closed = 0; // frames left after an HD screen closed before its scene ended
 
@@ -30,7 +35,7 @@ namespace OneScreen
                 closed--;
                 return false;
             }
-            return sceneUp && ++wanted >= Delay;
+            return sceneUp && ++wanted >= delay;
         }
     };
 }

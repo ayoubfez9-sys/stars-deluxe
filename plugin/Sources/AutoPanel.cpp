@@ -63,6 +63,7 @@ namespace OneScreen
             s_scene = scene;
             s_override = false;
             s_wait.Reset();
+            s_wait.delay = SceneListed(GetSettings(), scene) ? PanelWait::Delay : PanelWait::UnlistedDelay;
             if (scene == SceneTitle)
                 s_menuOpen = false;
             if (scene == SceneField)
