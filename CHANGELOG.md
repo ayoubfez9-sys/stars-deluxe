@@ -4,6 +4,22 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.22]
+
+### Fixed
+
+- Battle: the intro, send-out and Poké Ball close-up shots were 5:3 pictures stretched to 16:9,
+  so Pokémon looked too wide and the picture jumped at each cut to the normal battle camera.
+  They now use the full wide view like the rest of the battle.
+- Ultra Burst: tapping the button on a frame where its shine hid it said "Power button not
+  confirmed". Like Z-Moves, it now still counts if it was seen in the last half second.
+- Menus run a little faster on slower devices (the screen layout check does less work per frame).
+- Save states: loading one made with an older Stars Deluxe version brought back that version's
+  menus and bugs until the game was restarted, without saying so. It now tells you (Android and
+  Mac), so you know to restart and load your in-game save.
+
+Thanks to goldn for the battle camera, Ultra Burst and speed fixes, and to wn.i_ for the report.
+
 ## [0.1.0-beta.21]
 
 ### Fixed

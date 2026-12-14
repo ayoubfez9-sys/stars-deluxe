@@ -468,10 +468,17 @@ namespace OneScreen
                         burst[i].r, burst[i].g, burst[i].b);
         BattlePower probed = ProbeBattlePower(pixels, candidate);
         // The loose shape (BattleRules.hpp) only while Necrozma is the player's battler.
-        if (probed == BattlePower::None && (ProbeBattleBurst(burst) || (s_burstAllowed && ProbeBattleBurstLoose(burst))))
+        // Like Z: the button's shine and sparkles can miss a frame, so Burst seen in the last 30 frames
+        // still counts (a tap on a missed frame said "Power button not confirmed").
+        static u32 burstClear = 0;
+        if (probed == BattlePower::None && (ProbeBattleBurst(burst) || (s_burstAllowed && ProbeBattleBurstLoose(burst)))) {
             probed = BattlePower::Burst;
+            burstClear = s_frames;
+        }
         const BattlePower power = probed == BattlePower::None && candidate == BattlePower::Z && s_frames - zClear < 30
-                                  ? BattlePower::Z : probed;
+                                  ? BattlePower::Z
+                                  : probed == BattlePower::None && candidate == BattlePower::Burst && s_frames - burstClear < 30
+                                  ? BattlePower::Burst : probed;
         for (unsigned i = 0; i < 16; ++i) s_powerPixels[i] = pixels[i];
         for (unsigned i = 0; i < 12; ++i) s_burstPixels[i] = burst[i];
         s_burstLoose = ProbeBattleBurstLoose(burst);

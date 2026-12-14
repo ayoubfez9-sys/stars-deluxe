@@ -18,6 +18,7 @@ namespace OneScreen
 
     static void BattlePerspectiveHook(float *out, u32 pivot, float fovy, float aspect, float near, float far)
     {
+        aspect = B::CameraAspect(aspect);
         const float squeeze = WidescreenSqueeze();
         if (SidePanelsBattleProjection(squeeze, GetSettings().sidePanels, aspect, pivot))
         {

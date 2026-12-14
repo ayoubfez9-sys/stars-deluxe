@@ -44114,7 +44114,7 @@ index 327717e..2e821a0 100644
          Log.info("Device Model - ${Build.MODEL}")
          if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index b72ed24..1694d7e 100644
+index b72ed24..8cb95dd 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 @@ -98,6 +98,24 @@ object NativeLibrary {
@@ -44142,7 +44142,38 @@ index b72ed24..1694d7e 100644
      external fun onTouchEvent(xAxis: Float, yAxis: Float, pressed: Boolean): Boolean
  
      /**
-@@ -675,6 +693,16 @@ object NativeLibrary {
+@@ -662,12 +680,29 @@ object NativeLibrary {
+             }
+         }
+         if (available) {
+-            loadState(slot)
++            loadStateChecked(slot)
+             return true
+         }
+         return false
+     }
+ 
++    /** Stars Deluxe: loads [slot] and, if the state was made before this version was installed,
++     *  says so (non-blocking): the state carries the older plugin's code until the game restarts. */
++    fun loadStateChecked(slot: Int) {
++        val savedAt = getSavestateInfo()?.firstOrNull { it.slot == slot }?.time?.time
++        loadState(slot)
++        val context = CitraApplication.appContext
++        if (savedAt != null && org.citra.citra_emu.overlay.StarsPlugin.stateOlderThanInstall(context, savedAt)) {
++            android.os.Handler(android.os.Looper.getMainLooper()).post {
++                android.widget.Toast.makeText(
++                    context,
++                    context.getString(R.string.stars_old_state),
++                    android.widget.Toast.LENGTH_LONG
++                ).show()
++            }
++        }
++    }
++
+     external fun loadState(slot: Int)
+ 
+     /**
+@@ -675,6 +710,16 @@ object NativeLibrary {
       */
      external fun logDeviceInfo()
  
@@ -44159,7 +44190,7 @@ index b72ed24..1694d7e 100644
      enum class CompressStatus(val value: Int) {
          SUCCESS(0),
          COMPRESS_UNSUPPORTED(1),
-@@ -791,6 +819,13 @@ object NativeLibrary {
+@@ -791,6 +836,13 @@ object NativeLibrary {
          val pathSegment = uri.lastPathSegment ?: return ""
          val virtualPath = pathSegment.substringAfter(":")
  
@@ -44173,7 +44204,7 @@ index b72ed24..1694d7e 100644
          if (pathSegment.startsWith("primary:")) { // Path is located in primary storage
              val primaryStoragePath = Environment.getExternalStorageDirectory().absolutePath
              android.util.Log.v(
-@@ -799,7 +834,9 @@ object NativeLibrary {
+@@ -799,7 +851,9 @@ object NativeLibrary {
              )
              return primaryStoragePath + dirSep + virtualPath
          } else if (uriString // Path is likely located in the /Download folder
@@ -44543,7 +44574,7 @@ index e1a3bc1..18611a8 100644
  
          isCancelable = false
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 63430da..1355cdd 100644
+index 63430da..97bf2f9 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -217,6 +217,16 @@ class EmulationFragment :
@@ -44616,6 +44647,24 @@ index 63430da..1355cdd 100644
          Choreographer.getInstance().removeFrameCallback(this)
          super.onPause()
      }
+@@ -657,7 +683,7 @@ class EmulationFragment :
+                             Toast.LENGTH_SHORT
+                         ).show()
+                     } else {
+-                        NativeLibrary.loadState(slot)
++                        NativeLibrary.loadStateChecked(slot)
+                         binding.drawerLayout.close()
+                         Toast.makeText(
+                             context,
+@@ -696,7 +722,7 @@ class EmulationFragment :
+                 val slot = i + 1
+                 val text = getString(R.string.emulation_empty_state_slot, slot)
+                 add(text).setEnabled(false).setOnMenuItemClickListener {
+-                    NativeLibrary.loadState(slot)
++                    NativeLibrary.loadStateChecked(slot)
+                     true
+                 }
+             }
 @@ -716,7 +742,7 @@ class EmulationFragment :
          }
  
@@ -46734,10 +46783,10 @@ index 0000000..ca39e71
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
 new file mode 100644
-index 0000000..4dd79c6
+index 0000000..f8464fb
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,131 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Stars Deluxe: the app carries the Stars Deluxe plugin (assets/plugin/usum-onescreen.3gx, put
 +// there by tools/package.sh) and installs it into the user folder's
@@ -46761,6 +46810,7 @@ index 0000000..4dd79c6
 +    private const val NAME = "usum-onescreen.3gx"
 +    private const val PREFS = "stars_deluxe"
 +    private const val KEY_INSTALLED = "plugin_installed_sha1"
++    private const val KEY_INSTALLED_AT = "plugin_installed_at"
 +
 +    private fun sha1(bytes: ByteArray): String =
 +        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -46805,7 +46855,23 @@ index 0000000..4dd79c6
 +        } catch (e: Exception) {
 +            return "no bundled plugin"
 +        }
-+        return installFile(context, bundled, DIR, NAME, KEY_INSTALLED, "plugin")
++        val result = installFile(context, bundled, DIR, NAME, KEY_INSTALLED, "plugin")
++        if (result.startsWith("plugin installed")) {
++            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
++                .putLong(KEY_INSTALLED_AT, System.currentTimeMillis()).apply()
++        }
++        return result
++    }
++
++    /** A save state holds the plugin's code as it was when the state was made, so one made before
++     *  this app (or the plugin it installed) was put in brings back the older plugin until the
++     *  game restarts. True when a state saved at [savedAtMs] is older than both. */
++    fun stateOlderThanInstall(context: Context, savedAtMs: Long): Boolean = try {
++        val appAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
++        val pluginAt = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_INSTALLED_AT, 0L)
++        savedAtMs < maxOf(appAt, pluginAt)
++    } catch (e: Exception) {
++        false
 +    }
 +
 +    /** The menu translations (assets/lang/<code>.json, from the plugin's lang folder) into the
@@ -59957,7 +60023,7 @@ index 0000000..fb865c8
 +    </style>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
-index 12bb68c..f86bf20 100644
+index 12bb68c..83973d6 100644
 --- a/src/android/app/src/main/res/values/strings.xml
 +++ b/src/android/app/src/main/res/values/strings.xml
 @@ -2,13 +2,13 @@
@@ -60086,7 +60152,15 @@ index 12bb68c..f86bf20 100644
      <string name="layout_screen_orientation_landscape">Landscape</string>
      <string name="layout_screen_orientation_landscape_reverse">Reverse Landscape</string>
      <string name="layout_screen_orientation_portrait">Portrait</string>
-@@ -574,6 +578,7 @@
+@@ -414,6 +418,7 @@
+     <string name="error_saving">Error saving %1$s.ini: %2$s</string>
+     <string name="saving">Saving…</string>
+     <string name="loading">Loading…</string>
++    <string name="stars_old_state">Older save state: newer fixes are off. Restart and load your in-game save.</string>
+     <string name="next">Next</string>
+     <string name="back">Back</string>
+     <string name="learn_more">Learn More</string>
+@@ -574,6 +579,7 @@
      <string name="emulation_rotate_upright">Rotate Screen Upright</string>
      <string name="emulation_touch_overlay_reset">Reset Overlay</string>
      <string name="emulation_show_controller_overlay">Show Controller Overlay</string>
@@ -60094,7 +60168,7 @@ index 12bb68c..f86bf20 100644
      <string name="emulation_close_game">Close Game</string>
      <string name="emulation_toggle_pause">Toggle Pause</string>
      <string name="miscellaneous">Miscellaneous</string>
-@@ -594,7 +599,7 @@
+@@ -594,7 +600,7 @@
      <string name="write_permission_needed">You need to allow write access to external storage for the emulator to work</string>
      <string name="load_settings">Loading Settings…</string>
  
@@ -60103,7 +60177,7 @@ index 12bb68c..f86bf20 100644
  
      <string name="select_dir">Select This Directory</string>
      <string name="empty_gamelist">No files were found or no game directory has been selected yet.</string>
-@@ -643,7 +648,7 @@
+@@ -643,7 +649,7 @@
      <string name="unsupported_encrypted">Unsupported encrypted application</string>
      <string name="invalid_system_mode">Invalid system mode</string>
      <string name="invalid_system_mode_message">New 3DS exclusive applications cannot be loaded without enabling the New 3DS mode.</string>
@@ -60261,7 +60335,7 @@ index 9bd922e..b08e289 100644
      ~GRenderWindow() override;
  
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index f75e16f..448d6a8 100644
+index f75e16f..edae05f 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
 @@ -2,6 +2,7 @@
@@ -60430,7 +60504,40 @@ index f75e16f..448d6a8 100644
      Settings::values.upright_screen = ui->action_Screen_Layout_Upright_Screens->isChecked();
      system.ApplySettings();
  }
-@@ -4060,8 +4144,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
+@@ -2971,8 +3055,31 @@ void GMainWindow::OnLoadState() {
+         config->Save();
+     }
+ 
+-    system.SendSignal(Core::System::Signal::Load, action->data().toUInt());
++    const u32 slot = action->data().toUInt();
++    system.SendSignal(Core::System::Signal::Load, slot);
+     system.frame_limiter.AdvanceFrame();
++
++    // Stars Deluxe: a save state holds the plugin's code as it was when the state was made, so one
++    // made before the installed plugin brings that older version back until the game restarts.
++    // Say so, without stopping the game. The plugin file's time is when this version put it there.
++    u64 title_id;
++    if (system.GetAppLoader().ReadProgramId(title_id) == Loader::ResultStatus::Success) {
++        const auto info = Core::GetSaveStateInfo(title_id, movie.GetCurrentMovieID(), slot);
++        const QFileInfo plugin(QString::fromStdString(FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir)) +
++                               QStringLiteral("luma/plugins/00040000001B5000/usum-onescreen.3gx"));
++        if (info.slot == slot && plugin.exists() &&
++            static_cast<qint64>(info.time) < plugin.lastModified().toSecsSinceEpoch()) {
++            auto* box = new QMessageBox(
++                QMessageBox::Information, tr("Older save state"),
++                tr("This save state was made with an older Stars Deluxe version and still runs that "
++                   "version, so newer fixes are missing. Restart the game and load your in-game save "
++                   "to get them back."),
++                QMessageBox::Ok, this);
++            box->setAttribute(Qt::WA_DeleteOnClose);
++            box->setModal(false);
++            box->show();
++        }
++    }
+ }
+ 
+ void GMainWindow::OnConfigure() {
+@@ -4060,8 +4167,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
      return mime->hasUrls() && mime->urls().length() == 1;
  }
  
@@ -60441,7 +60548,7 @@ index f75e16f..448d6a8 100644
  
  static bool IsCorrectFileExtension(const QMimeData* mime) {
      const QString& filename = mime->urls().at(0).toLocalFile();
-@@ -4088,9 +4172,13 @@ bool GMainWindow::DropAction(QDropEvent* event) {
+@@ -4088,9 +4195,13 @@ bool GMainWindow::DropAction(QDropEvent* event) {
      const QMimeData* mime_data = event->mimeData();
      const QString& filename = mime_data->urls().at(0).toLocalFile();
  
@@ -60456,7 +60563,7 @@ index f75e16f..448d6a8 100644
      } else {
          // Game
          if (ConfirmChangeGame()) {
-@@ -4342,14 +4430,14 @@ void GMainWindow::OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std:
+@@ -4342,14 +4453,14 @@ void GMainWindow::OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std:
  void GMainWindow::UpdateWindowTitle() {
      const QString full_name = QString::fromUtf8(Common::g_build_fullname);
  

@@ -72,6 +72,12 @@ int main()
     for (uint32_t invalid : {0u, 0x100000u, a + 4, 0xFFFFF000u})
         assert(!B::Address(invalid, address));
 
+    // The animated cameras' authored 1.67 counts as the top screen's 5:3; nothing else moves.
+    assert(B::CameraAspect(1.67f) == 400.0f / 240.0f);
+    assert(B::CameraAspect(400.0f / 240.0f) == 400.0f / 240.0f);
+    for (float other : {320.0f / 240.0f, 1.66f, 1.68f, 16.0f / 9.0f})
+        assert(B::CameraAspect(other) == other);
+
     // Checked pages: one check per page per frame, readable or not; a new frame asks again.
     {
         OneScreen::ReadablePages pages;

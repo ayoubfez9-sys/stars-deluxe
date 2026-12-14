@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 
@@ -44,6 +45,15 @@ namespace OneScreen
                 && read(address, word) && word == 0xE92D4030
                 && read(address + 4, word) && word == 0xE1A05001
                 && read(base + DivideOffset, word) && word == 0xEEC01AA9;
+        }
+
+        // Battle's animated cameras (intro, send-out, ball and catch close-ups) pass the camera
+        // node's authored aspect, 1.67, not 400/240 (1.66667): outside the 0.001 the widescreen
+        // check allows, so those shots stayed 5:3 and were stretched, and every cut between them
+        // and the manual camera jumped ("twitched"). Read it as the top screen's aspect.
+        inline float CameraAspect(float aspect)
+        {
+            return std::fabs(aspect - 1.67f) <= 0.0005f ? 400.0f / 240.0f : aspect;
         }
 
         enum class Event { None, Installed, Removed, Mismatch, InstallFailed, RemoveFailed };

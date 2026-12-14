@@ -1654,6 +1654,14 @@ namespace OneScreen
         PerspectiveHook(out, pivot, scaled, aspect, near, far);
     }
 
+    // Every pane, every frame, has its name compared with ~270 names below; without a JIT each
+    // memcmp call is interpreted (about 3.5 ms a frame on the battle Bag, iPad). Most names
+    // differ in the first byte, so that is checked inline first. Equality tests only.
+    static inline int PaneNameCmp(const void *name, const char *literal, size_t n)
+    {
+        return *static_cast<const u8 *>(name) != (u8)literal[0] ? 1 : std::memcmp(name, literal, n);
+    }
+
     struct DrawInfo;
 
     static void CalculateMtxHook(u8 *pane, const DrawInfo *info, u32 dirty)
@@ -1702,7 +1710,7 @@ namespace OneScreen
         if (s_textWatch && Process::CheckAddress((u32)pane + TextBoxString + 3, MEMPERM_READ))
             WatchTextPane(pane);
         if (s_seenFrames > 0 && s_seenCount < 384
-            && (!s_seenTextOnly || std::memcmp(pane + PaneName, "Text", 4) == 0 || std::memcmp(pane + PaneName, "label", 5) == 0)
+            && (!s_seenTextOnly || PaneNameCmp(pane + PaneName, "Text", 4) == 0 || PaneNameCmp(pane + PaneName, "label", 5) == 0)
             && !SkipPane(reinterpret_cast<const char *>(pane + PaneName)))
         {
             bool have = false;
@@ -1732,7 +1740,7 @@ namespace OneScreen
                         std::memcpy(e.up2, p2 + PaneName, 15); e.up2[15] = 0;
                     }
                 }
-                if (std::memcmp(pane + PaneName, "Text", 4) == 0 || std::memcmp(pane + PaneName, "label", 5) == 0)
+                if (PaneNameCmp(pane + PaneName, "Text", 4) == 0 || PaneNameCmp(pane + PaneName, "label", 5) == 0)
                 {
                     const u32 str = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                     if (str >= 0x08000000 && str < 0x40000000 && (str & 1) == 0
@@ -1747,7 +1755,7 @@ namespace OneScreen
         }
         // Mantine Surf's score card (the "panes" dump on the Mac, 8 Dec): the corner window
         // steps aside while it shows (it hid the total, PuggyPup, Windows beta.11).
-        if (pane[PaneName] == 's' && std::memcmp(pane + PaneName, "surf_result_00", 15) == 0
+        if (pane[PaneName] == 's' && PaneNameCmp(pane + PaneName, "surf_result_00", 15) == 0
             && (pane[PaneFlags] & 1) && pane[0x46] != 0)
         {
             const u8 *parent = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(pane + 0xC));
@@ -1756,9 +1764,9 @@ namespace OneScreen
         }
         // The message window: its alpha at its own visit (before any hiding below), and
         // the two lines from TextBox_01 / TextBox_02 beneath it.
-        if (std::memcmp(pane + PaneName, "Plt_Msg", 8) == 0)
+        if (PaneNameCmp(pane + PaneName, "Plt_Msg", 8) == 0)
             s_msgAlpha = pane[0x46];
-        else if (std::memcmp(pane + PaneName, "TextBox_0", 9) == 0
+        else if (PaneNameCmp(pane + PaneName, "TextBox_0", 9) == 0
                  && (pane[PaneName + 9] == '1' || pane[PaneName + 9] == '2') && pane[PaneName + 10] == 0)
         {
             const u8 *at = pane;
@@ -1766,7 +1774,7 @@ namespace OneScreen
             for (int depth = 0; depth < 6 && at != nullptr && !message; depth++)
             {
                 if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
-                message = std::memcmp(at + PaneName, "Plt_Msg", 8) == 0;
+                message = PaneNameCmp(at + PaneName, "Plt_Msg", 8) == 0;
                 at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
             }
             const u32 text = message ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
@@ -1781,8 +1789,8 @@ namespace OneScreen
         }
         {
             const char *name = reinterpret_cast<const char *>(pane + PaneName);
-            const int slot = std::memcmp(name, "TextMsg_00", 11) == 0 ? 0 : std::memcmp(name, "TextMsg_01", 11) == 0 ? 1
-                           : std::memcmp(name, "Text_Name", 10) == 0 ? 2 : -1;
+            const int slot = PaneNameCmp(name, "TextMsg_00", 11) == 0 ? 0 : PaneNameCmp(name, "TextMsg_01", 11) == 0 ? 1
+                           : PaneNameCmp(name, "Text_Name", 10) == 0 ? 2 : -1;
             if (slot >= 0)
             {
                 const u8 *at = pane;
@@ -1790,7 +1798,7 @@ namespace OneScreen
                 for (int depth = 0; depth < 7 && at != nullptr && !talk; depth++)
                 {
                     if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
-                    talk = std::memcmp(at + PaneName, "Pos_TalkWindow", 15) == 0;
+                    talk = PaneNameCmp(at + PaneName, "Pos_TalkWindow", 15) == 0;
                     at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                 }
                 u32 text = talk ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
@@ -1834,8 +1842,8 @@ namespace OneScreen
             if (parent != nullptr && Process::CheckAddress((u32)parent + PaneName + 23, MEMPERM_READ))
             {
                 const char *up = reinterpret_cast<const char *>(parent + PaneName);
-                if (std::memcmp(name, "text_0", 6) == 0 && name[6] >= '0' && name[6] <= '2' && name[7] == 0
-                    && std::memcmp(up, "Text_", 5) == 0 && std::memcmp(up + 6, "_Line", 6) == 0)
+                if (PaneNameCmp(name, "text_0", 6) == 0 && name[6] >= '0' && name[6] <= '2' && name[7] == 0
+                    && PaneNameCmp(up, "Text_", 5) == 0 && PaneNameCmp(up + 6, "_Line", 6) == 0)
                 {
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                     if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 95, MEMPERM_READ))
@@ -1847,8 +1855,8 @@ namespace OneScreen
                         if (s_placeHide) pane[0x46] = 0;
                     }
                 }
-                else if (s_placeHide && std::memcmp(name, "place_wave_", 11) == 0
-                         && std::memcmp(up, "wave_set_00", 12) == 0)
+                else if (s_placeHide && PaneNameCmp(name, "place_wave_", 11) == 0
+                         && PaneNameCmp(up, "wave_set_00", 12) == 0)
                     pane[0x46] = 0;
             }
         }
@@ -1862,14 +1870,14 @@ namespace OneScreen
             const char *up2 = grandOk ? reinterpret_cast<const char *>(grand + PaneName) : "";
             // The logo itself is only recalculated while it moves; the flares around it animate
             // every frame for as long as the logo is up.
-            if ((std::memcmp(name, "TitleLogo_0", 11) == 0 || std::memcmp(name, "Flare_", 6) == 0
-                 || std::memcmp(name, "V_titleSun", 10) == 0)
+            if ((PaneNameCmp(name, "TitleLogo_0", 11) == 0 || PaneNameCmp(name, "Flare_", 6) == 0
+                 || PaneNameCmp(name, "V_titleSun", 10) == 0)
                 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
                 s_introLogoSeen = s_tick;
             // The field's story captions (see StoryCaption): Text_00 (and _01) right under the
             // caption layout's RootPane ("Three months later...", found with `textwatch on`).
-            if (parentOk && std::memcmp(up, "RootPane", 9) == 0
-                && std::memcmp(name, "Text_0", 6) == 0 && (name[6] == '0' || name[6] == '1') && name[7] == 0)
+            if (parentOk && PaneNameCmp(up, "RootPane", 9) == 0
+                && PaneNameCmp(name, "Text_0", 6) == 0 && (name[6] == '0' || name[6] == '1') && name[7] == 0)
             {
                 const int line = name[6] - '0';
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -1893,16 +1901,16 @@ namespace OneScreen
                 if (name[6] == '0') s_capHidLast = s_capHide;
             }
             // The Battle Tree's format select (see RegulationSelectRead).
-            if (parentOk && grandOk && std::memcmp(up, "All", 4) == 0 && std::memcmp(up2, "RootPane", 9) == 0)
+            if (parentOk && grandOk && PaneNameCmp(up, "All", 4) == 0 && PaneNameCmp(up2, "RootPane", 9) == 0)
             {
                 int slot = -1;
-                if (std::memcmp(name, "Text_BattleType", 16) == 0) slot = 0;
-                else if (std::memcmp(name, "Text_BattleRule", 16) == 0) slot = 1;
-                else if (std::memcmp(name, "TextHead_0", 10) == 0 && name[10] >= '0' && name[10] <= '4' && name[11] == 0)
+                if (PaneNameCmp(name, "Text_BattleType", 16) == 0) slot = 0;
+                else if (PaneNameCmp(name, "Text_BattleRule", 16) == 0) slot = 1;
+                else if (PaneNameCmp(name, "TextHead_0", 10) == 0 && name[10] >= '0' && name[10] <= '4' && name[11] == 0)
                     slot = 2 + (name[10] - '0');
-                else if (std::memcmp(name, "TextContent_0", 13) == 0 && name[13] >= '0' && name[13] <= '4' && name[14] == 0)
+                else if (PaneNameCmp(name, "TextContent_0", 13) == 0 && name[13] >= '0' && name[13] <= '4' && name[14] == 0)
                     slot = 7 + (name[13] - '0');
-                const bool desc = std::memcmp(name, "Text_Description", 17) == 0;
+                const bool desc = PaneNameCmp(name, "Text_Description", 17) == 0;
                 if (slot >= 0 || desc)
                 {
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -1916,9 +1924,9 @@ namespace OneScreen
                     }
                 }
             }
-            if (parentOk && grandOk && std::memcmp(up2, "ButtonCheck_0", 13) == 0 && up2[13] >= '0' && up2[13] < '0' + RegRows
-                && up2[14] == 0 && std::memcmp(up, "Main", 5) == 0
-                && std::memcmp(name, "TextBox_0", 9) == 0 && (name[9] == '0' || name[9] == '1') && name[10] == 0)
+            if (parentOk && grandOk && PaneNameCmp(up2, "ButtonCheck_0", 13) == 0 && up2[13] >= '0' && up2[13] < '0' + RegRows
+                && up2[14] == 0 && PaneNameCmp(up, "Main", 5) == 0
+                && PaneNameCmp(name, "TextBox_0", 9) == 0 && (name[9] == '0' || name[9] == '1') && name[10] == 0)
             {
                 const int row = up2[13] - '0', line = name[9] - '0';
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -1935,31 +1943,31 @@ namespace OneScreen
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 const bool readable = text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 127, MEMPERM_READ);
-                if (readable && std::memcmp(name, "Text_TeamName_00", 17) == 0 && std::memcmp(up, "All", 4) == 0
-                    && (std::memcmp(up2, "Team_0", 6) == 0 || std::memcmp(up2, "TeamPlate", 10) == 0))
+                if (readable && PaneNameCmp(name, "Text_TeamName_00", 17) == 0 && PaneNameCmp(up, "All", 4) == 0
+                    && (PaneNameCmp(up2, "Team_0", 6) == 0 || PaneNameCmp(up2, "TeamPlate", 10) == 0))
                 {
                     std::memcpy(s_teamName, (const void *)text, sizeof(s_teamName) - 2);
                     s_teamName[23] = 0;
                     s_teamNameSeen = s_tick;
                 }
-                else if (readable && std::memcmp(name, "TextLvNumb_0", 12) == 0 && name[12] >= '0' && name[12] <= '5' && name[13] == 0
-                         && std::memcmp(up, "TextLv_0", 8) == 0 && std::memcmp(up2, "Poke_0", 6) == 0)
+                else if (readable && PaneNameCmp(name, "TextLvNumb_0", 12) == 0 && name[12] >= '0' && name[12] <= '5' && name[13] == 0
+                         && PaneNameCmp(up, "TextLv_0", 8) == 0 && PaneNameCmp(up2, "Poke_0", 6) == 0)
                 {
                     const int k = name[12] - '0';
                     std::memcpy(s_teamLv[k], (const void *)text, sizeof(s_teamLv[k]) - 2);
                     s_teamLv[k][5] = 0;
                     s_teamLvSeen[k] = s_tick;
                 }
-                else if (readable && std::memcmp(name, "TextBox_1", 9) == 0 && (name[9] == 'a' || name[9] == 'b') && name[10] == 0
-                         && std::memcmp(up, "Null_Text1", 11) == 0 && std::memcmp(up2, "Null_Pos", 9) == 0)
+                else if (readable && PaneNameCmp(name, "TextBox_1", 9) == 0 && (name[9] == 'a' || name[9] == 'b') && name[10] == 0
+                         && PaneNameCmp(up, "Null_Text1", 11) == 0 && PaneNameCmp(up2, "Null_Pos", 9) == 0)
                 {
                     const int k = name[9] - 'a';
                     std::memcpy(s_teamAsk[k], (const void *)text, sizeof(s_teamAsk[k]) - 2);
                     s_teamAsk[k][47] = 0;
                     s_teamAskSeen[k] = (pane[PaneFlags] & 1) ? s_tick : 0;
                 }
-                else if (readable && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "All", 4) == 0
-                         && std::memcmp(up2, "Message_L1", 11) == 0)
+                else if (readable && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "All", 4) == 0
+                         && PaneNameCmp(up2, "Message_L1", 11) == 0)
                 {
                     std::memcpy(s_teamMsg, (const void *)text, sizeof(s_teamMsg) - 2);
                     s_teamMsg[63] = 0;
@@ -1973,39 +1981,39 @@ namespace OneScreen
                 for (int depth = 0; depth < 6 && at != nullptr && Process::CheckAddress((u32)at + PaneName + 12, MEMPERM_READ); depth++)
                 {
                     const char *n = reinterpret_cast<const char *>(at + PaneName);
-                    if (std::memcmp(n, "Parts_0", 7) == 0 && n[7] >= '0' && n[7] <= '5' && n[8] == 0) { tile = n[7] - '0'; break; }
-                    if (std::memcmp(n, "Parts_OK", 9) == 0) { tile = 6; break; }
+                    if (PaneNameCmp(n, "Parts_0", 7) == 0 && n[7] >= '0' && n[7] <= '5' && n[8] == 0) { tile = n[7] - '0'; break; }
+                    if (PaneNameCmp(n, "Parts_OK", 9) == 0) { tile = 6; break; }
                     at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                 }
-                const u32 text = std::memcmp(name, "TextBox_0", 9) == 0 ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
+                const u32 text = PaneNameCmp(name, "TextBox_0", 9) == 0 ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
                 const bool readable = text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 39, MEMPERM_READ);
                 if (tile >= 0 && tile < 6)
                 {
                     PickTile &t = s_tree[tile];
-                    if (readable && name[9] == '0' && name[10] == 0 && parentOk && std::memcmp(up, "Main", 5) == 0)
+                    if (readable && name[9] == '0' && name[10] == 0 && parentOk && PaneNameCmp(up, "Main", 5) == 0)
                     {
                         std::memcpy(t.name, (const void *)text, 30); t.name[15] = 0;
                         t.nameX = *reinterpret_cast<const float *>(pane + 0x54);
                         t.nameY = *reinterpret_cast<const float *>(pane + 0x64);
                         s_treeSeen[tile] = s_tick;
                     }
-                    else if (readable && name[9] == '2' && name[10] == 0 && grandOk && std::memcmp(up, "TextBox_01", 11) == 0
-                             && std::memcmp(up2, "Visible_Egg", 12) == 0)
+                    else if (readable && name[9] == '2' && name[10] == 0 && grandOk && PaneNameCmp(up, "TextBox_01", 11) == 0
+                             && PaneNameCmp(up2, "Visible_Egg", 12) == 0)
                     {
                         std::memcpy(t.lv, (const void *)text, 10); t.lv[5] = 0;
                     }
-                    else if (readable && name[9] == '0' && name[10] == 0 && grandOk && std::memcmp(up, "TextBox_01", 11) == 0
-                             && std::memcmp(up2, "Null_Text", 10) == 0)
+                    else if (readable && name[9] == '0' && name[10] == 0 && grandOk && PaneNameCmp(up, "TextBox_01", 11) == 0
+                             && PaneNameCmp(up2, "Null_Text", 10) == 0)
                     {
                         std::memcpy(t.hp, (const void *)text, 10); t.hp[5] = 0;
                     }
-                    else if (readable && name[9] == '4' && name[10] == 0 && grandOk && std::memcmp(up, "Window_00", 10) == 0
-                             && std::memcmp(up2, "Visible_Egg", 12) == 0)
+                    else if (readable && name[9] == '4' && name[10] == 0 && grandOk && PaneNameCmp(up, "Window_00", 10) == 0
+                             && PaneNameCmp(up2, "Visible_Egg", 12) == 0)
                     {
                         std::memcpy(t.label, (const void *)text, 30); t.label[15] = 0;
                         s_treeLabelSeen[tile] = (pane[PaneFlags] & 1) && (parent[PaneFlags] & 1) ? s_tick : 0;
                     }
-                    else if (std::memcmp(name, "Null_Cur", 9) == 0)
+                    else if (PaneNameCmp(name, "Null_Cur", 9) == 0)
                     {
                         t.curX = *reinterpret_cast<const float *>(pane + 0x54);
                         t.curY = *reinterpret_cast<const float *>(pane + 0x64);
@@ -2013,8 +2021,8 @@ namespace OneScreen
                 }
                 else if (tile == 6 && readable && name[9] == '0' && name[10] == 0)
                     s_treeOkAlpha = pane[0x46];
-                else if (tile < 0 && readable && name[9] == '0' && name[10] == 0 && grandOk && std::memcmp(up, "TextBox_01", 11) == 0
-                         && std::memcmp(up2, "Null_Text", 10) == 0)
+                else if (tile < 0 && readable && name[9] == '0' && name[10] == 0 && grandOk && PaneNameCmp(up, "TextBox_01", 11) == 0
+                         && PaneNameCmp(up2, "Null_Text", 10) == 0)
                 {
                     const float x = *reinterpret_cast<const float *>(pane + 0x54), y = *reinterpret_cast<const float *>(pane + 0x64);
                     int slot = -1;
@@ -2028,18 +2036,18 @@ namespace OneScreen
                         s_treeHp[slot].x = x; s_treeHp[slot].y = y; s_treeHp[slot].seen = s_tick;
                     }
                 }
-                if (readable && name[9] == '0' && name[10] == 0 && parentOk && std::memcmp(up, "NullVisible_01", 15) == 0)
+                if (readable && name[9] == '0' && name[10] == 0 && parentOk && PaneNameCmp(up, "NullVisible_01", 15) == 0)
                 {
                     std::memcpy(s_treeCount, (const void *)text, 14); s_treeCount[7] = 0;
                     s_treeCountSeen = s_tick;
                 }
-                if (readable && name[9] == '0' && name[10] == 0 && parentOk && std::memcmp(up, "Null_ItemName", 14) == 0)
+                if (readable && name[9] == '0' && name[10] == 0 && parentOk && PaneNameCmp(up, "Null_ItemName", 14) == 0)
                 {
                     std::memcpy(s_treeItem, (const void *)text, 46); s_treeItem[23] = 0;
                     s_treeItemSeen = (pane[PaneFlags] & 1) && (parent[PaneFlags] & 1) ? s_tick : 0;
                 }
-                if (readable && name[9] == '0' && name[10] == 0 && grandOk && std::memcmp(up, "All", 4) == 0
-                    && std::memcmp(up2, "Command_0", 9) == 0 && up2[9] >= '0' && up2[9] <= '3' && up2[10] == 0)
+                if (readable && name[9] == '0' && name[10] == 0 && grandOk && PaneNameCmp(up, "All", 4) == 0
+                    && PaneNameCmp(up2, "Command_0", 9) == 0 && up2[9] >= '0' && up2[9] <= '3' && up2[10] == 0)
                 {
                     const int k = up2[9] - '0';
                     std::memcpy(s_treeCmd[k], (const void *)text, 30); s_treeCmd[k][15] = 0;
@@ -2047,7 +2055,7 @@ namespace OneScreen
                     s_treeCmdX[k] = *reinterpret_cast<const float *>(grand + 0x54);
                     s_treeCmdSeen[k] = (pane[PaneFlags] & 1) && (grand[PaneFlags] & 1) && grand[0x46] > 0 ? s_tick : 0;
                 }
-                if (std::memcmp(name, "TextBox_2", 10) == 0 && parentOk && std::memcmp(up, "Null_Pos", 9) == 0
+                if (PaneNameCmp(name, "TextBox_2", 10) == 0 && parentOk && PaneNameCmp(up, "Null_Pos", 9) == 0
                     && Process::CheckAddress(*reinterpret_cast<const u32 *>(pane + TextBoxString) + 191, MEMPERM_READ))
                 {
                     const u16 *t = reinterpret_cast<const u16 *>(*reinterpret_cast<const u32 *>(pane + TextBoxString));
@@ -2060,7 +2068,7 @@ namespace OneScreen
                         s_treeMsgSeen = s_tick;
                     }
                 }
-                if (std::memcmp(name, "Cur_Main", 9) == 0 && (pane[PaneFlags] & 1))
+                if (PaneNameCmp(name, "Cur_Main", 9) == 0 && (pane[PaneFlags] & 1))
                 {
                     if (std::fabs(*reinterpret_cast<const float *>(pane + 0x54) - s_treeCmdX[0]) < 2.f && s_treeCmdSeen[0] != 0
                         && s_tick - s_treeCmdSeen[0] <= 3)
@@ -2082,10 +2090,10 @@ namespace OneScreen
             // frame): it already covers the whole screen. Stretching the group and the copy inside
             // it made the picture 14% too wide for the moment a door opened, until the wipe
             // (Thruma0212 on Windows, 8 Dec; measured on the Thor: 1.140, then 1.000 without).
-            const bool crossStill = parentOk && std::memcmp(up, "cross_fade", 11) == 0;
-            if (parentOk && s_aspect != 0.0f && std::memcmp(up, "RootPane", 9) == 0
+            const bool crossStill = parentOk && PaneNameCmp(up, "cross_fade", 11) == 0;
+            if (parentOk && s_aspect != 0.0f && PaneNameCmp(up, "RootPane", 9) == 0
                 && *reinterpret_cast<const float *>(parent + 0x3C) == 400.f
-                && (std::memcmp(name, "fade_anime_", 11) == 0
+                && (PaneNameCmp(name, "fade_anime_", 11) == 0
                     // Also any other full-screen plate at the layout's root (400 x 240 at 0,0): on
                     // Route 1 by Kukui's lab a camera spot lays a dimming plate (BG_White4x4_00, alpha
                     // 120) and an effect root over the field, which left the 13 px at each edge
@@ -2101,7 +2109,7 @@ namespace OneScreen
             // intro's video call: intro_bg, intro_bg_00..02 under the null group "All"; Mac testers on
             // alpha.1 saw the game's 3D scene and grey at the edges). Only the plate is stretched,
             // not the group, so the call window and its buttons keep their shape.
-            if (grandOk && s_aspect != 0.0f && !crossStill && std::memcmp(up2, "RootPane", 9) == 0
+            if (grandOk && s_aspect != 0.0f && !crossStill && PaneNameCmp(up2, "RootPane", 9) == 0
                 && *reinterpret_cast<const float *>(grand + 0x3C) == 400.f
                 // the group: a null pane ("All", 0 x 0) or itself full-screen, at the centre
                 && ((*reinterpret_cast<const float *>(parent + 0x3C) == 400.f && *reinterpret_cast<const float *>(parent + 0x40) == 240.f)
@@ -2124,7 +2132,7 @@ namespace OneScreen
                 if (sx != 1.6f) { sx = 1.6f; pane[PaneFlags] |= PaneMatrixDirty; }
             }
             // The intro's message box (see IntroMessageLines).
-            if (parentOk && std::memcmp(up, "RootPane", 9) == 0 && std::memcmp(name, "TextMsg_0", 9) == 0
+            if (parentOk && PaneNameCmp(up, "RootPane", 9) == 0 && PaneNameCmp(name, "TextMsg_0", 9) == 0
                 && (name[9] == '0' || name[9] == '1') && name[10] == 0)
             {
                 const int line = name[9] - '0';
@@ -2139,8 +2147,8 @@ namespace OneScreen
             }
             // The battle's level-up panel: its six stat rows, and the panel hidden while the host
             // draws an HD card for it (BattleScreen).
-            if (parentOk && grandOk && std::memcmp(up, "Set_0", 5) == 0 && std::memcmp(up2, "Null_00", 8) == 0
-                && (std::memcmp(name, "ParamTotal_0", 12) == 0 || std::memcmp(name, "ParamAdd_0", 10) == 0))
+            if (parentOk && grandOk && PaneNameCmp(up, "Set_0", 5) == 0 && PaneNameCmp(up2, "Null_00", 8) == 0
+                && (PaneNameCmp(name, "ParamTotal_0", 12) == 0 || PaneNameCmp(name, "ParamAdd_0", 10) == 0))
             {
                 const bool total = name[5] == 'T';
                 const int row = name[total ? 12 : 10] - '0';
@@ -2154,7 +2162,7 @@ namespace OneScreen
                     else s_lvAddShown[row] = (pane[PaneFlags] & 1) != 0;
                 }
             }
-            if (std::memcmp(name, "Plt_Lv", 7) == 0)
+            if (PaneNameCmp(name, "Plt_Lv", 7) == 0)
             {
                 if (pane[PaneFlags] & 1)
                 {
@@ -2163,15 +2171,15 @@ namespace OneScreen
                 }
             }
             if (s_lvHide && parentOk && grandOk
-                && ((std::memcmp(up, "Null_00", 8) == 0 && std::memcmp(up2, "Plt_Lv", 7) == 0)
-                    || (std::memcmp(up, "Set_0", 5) == 0 && std::memcmp(up2, "Null_00", 8) == 0)))
+                && ((PaneNameCmp(up, "Null_00", 8) == 0 && PaneNameCmp(up2, "Plt_Lv", 7) == 0)
+                    || (PaneNameCmp(up, "Set_0", 5) == 0 && PaneNameCmp(up2, "Null_00", 8) == 0)))
                 pane[0x46] = 0;
             // The language screen's bottom-screen message (LangSelect: TextBox_00 < All < Message,
             // found with the text watch): its help text, or the save-data error shown there instead.
-            if (parentOk && std::memcmp(up, "All", 4) == 0)
+            if (parentOk && PaneNameCmp(up, "All", 4) == 0)
                 s_langDbg = s_langDbg + 1;
-            if (parentOk && grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "All", 4) == 0
-                && std::memcmp(up2, "Message", 8) == 0)
+            if (parentOk && grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "All", 4) == 0
+                && PaneNameCmp(up2, "Message", 8) == 0)
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 // The string's buffer can end inside the page it starts on: read what is readable.
@@ -2185,9 +2193,9 @@ namespace OneScreen
                 }
                 s_langDbg2 = s_langDbg2 + 1;
             }
-            const bool inChoice = parentOk && std::memcmp(up, "win_00", 7) == 0
-                                  && grandOk && std::memcmp(up2, "RootPane", 9) == 0;
-            if (inChoice && std::memcmp(name, "label_0", 7) == 0 && name[7] >= '0' && name[7] <= '9' && name[8] == 0)
+            const bool inChoice = parentOk && PaneNameCmp(up, "win_00", 7) == 0
+                                  && grandOk && PaneNameCmp(up2, "RootPane", 9) == 0;
+            if (inChoice && PaneNameCmp(name, "label_0", 7) == 0 && name[7] >= '0' && name[7] <= '9' && name[8] == 0)
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 79, MEMPERM_READ))
@@ -2200,13 +2208,13 @@ namespace OneScreen
                     s_choiceSeen[slot] = s_tick;
                 }
             }
-            else if (inChoice && (std::memcmp(name, "cursor_up", 10) == 0 || std::memcmp(name, "cursor_down", 12) == 0))
+            else if (inChoice && (PaneNameCmp(name, "cursor_up", 10) == 0 || PaneNameCmp(name, "cursor_down", 12) == 0))
             {
                 const bool shown = (pane[PaneFlags] & 1) && pane[0x46] > 0;
                 if (name[7] == 'u') { s_choiceUpShown = shown; s_choiceUpSeen = s_tick; }
                 else { s_choiceDownShown = shown; s_choiceDownSeen = s_tick; }
             }
-            else if (inChoice && std::memcmp(name, "Null_arrow", 11) == 0)
+            else if (inChoice && PaneNameCmp(name, "Null_arrow", 11) == 0)
             {
                 s_choiceCursorY = *reinterpret_cast<const float *>(pane + 0x64);
                 s_choiceCursorSeen = s_tick;
@@ -2218,11 +2226,11 @@ namespace OneScreen
                 for (int depth = 0; depth < 4 && at != nullptr; depth++)
                 {
                     if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
-                    if (std::memcmp(at + PaneName, "win_00", 7) == 0)
+                    if (PaneNameCmp(at + PaneName, "win_00", 7) == 0)
                     {
                         const u8 *root = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                         if (root != nullptr && Process::CheckAddress((u32)root + PaneName + 23, MEMPERM_READ)
-                            && std::memcmp(root + PaneName, "RootPane", 9) == 0)
+                            && PaneNameCmp(root + PaneName, "RootPane", 9) == 0)
                             pane[0x46] = 0;
                         break;
                     }
@@ -2232,15 +2240,15 @@ namespace OneScreen
             {
                 // Button lists: TextBox_00 under Button_0N (directly or one level down).
                 const u8 *button = nullptr;
-                if (std::memcmp(name, "TextBox_00", 11) == 0)
+                if (PaneNameCmp(name, "TextBox_00", 11) == 0)
                 {
-                    if (parentOk && std::memcmp(up, "Button_0", 8) == 0 && up[8] >= '0' && up[8] <= '3' && up[9] == 0)
+                    if (parentOk && PaneNameCmp(up, "Button_0", 8) == 0 && up[8] >= '0' && up[8] <= '3' && up[9] == 0)
                         button = parent;
-                    else if (grandOk && std::memcmp(up2, "Button_0", 8) == 0 && up2[8] >= '0' && up2[8] <= '3' && up2[9] == 0)
+                    else if (grandOk && PaneNameCmp(up2, "Button_0", 8) == 0 && up2[8] >= '0' && up2[8] <= '3' && up2[9] == 0)
                         button = grand;
                     // The Battle Tree's Yes / No (ButtonS_0N > Main > TextBox_00).
-                    else if (grandOk && std::memcmp(up2, "ButtonS_0", 9) == 0 && up2[9] >= '0' && up2[9] <= '3' && up2[10] == 0
-                             && std::memcmp(up, "Main", 5) == 0)
+                    else if (grandOk && PaneNameCmp(up2, "ButtonS_0", 9) == 0 && up2[9] >= '0' && up2[9] <= '3' && up2[10] == 0
+                             && PaneNameCmp(up, "Main", 5) == 0)
                         button = grand;
                 }
                 if (button != nullptr)
@@ -2256,15 +2264,15 @@ namespace OneScreen
                         s_btnSeen[slot] = s_tick;
                     }
                 }
-                if (std::memcmp(name, "Common_Cursor_L", 16) == 0 && parentOk && std::memcmp(up, "Cur_Main", 9) == 0
+                if (PaneNameCmp(name, "Common_Cursor_L", 16) == 0 && parentOk && PaneNameCmp(up, "Cur_Main", 9) == 0
                     && (pane[PaneFlags] & 1))
                 {
                     s_arrowY = *reinterpret_cast<const float *>(pane + 0x64);
                     s_arrowSeen = s_tick;
                 }
             }
-            if (grandOk && std::memcmp(up, "Null_Text1", 11) == 0 && std::memcmp(up2, "Null_Text", 10) == 0
-                && std::memcmp(name, "TextBox_0", 9) == 0 && (name[9] == '1' || name[9] == '2') && name[10] == 0)
+            if (grandOk && PaneNameCmp(up, "Null_Text1", 11) == 0 && PaneNameCmp(up2, "Null_Text", 10) == 0
+                && PaneNameCmp(name, "TextBox_0", 9) == 0 && (name[9] == '1' || name[9] == '2') && name[10] == 0)
             {
                 const int line = name[9] - '1';
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2276,8 +2284,8 @@ namespace OneScreen
                     s_optSeen[line] = s_tick;
                 }
             }
-            if (grandOk && std::memcmp(up, "Null_Text", 10) == 0 && std::memcmp(up2, "All", 4) == 0
-                && std::memcmp(name, "TextBox_00", 11) == 0)
+            if (grandOk && PaneNameCmp(up, "Null_Text", 10) == 0 && PaneNameCmp(up2, "All", 4) == 0
+                && PaneNameCmp(name, "TextBox_00", 11) == 0)
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 255, MEMPERM_READ))
@@ -2288,8 +2296,8 @@ namespace OneScreen
                     s_optSeen[2] = s_tick;
                 }
             }
-            if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "All", 4) == 0
-                && std::memcmp(up2, "Parts_0", 7) == 0 && (up2[7] == '0' || up2[7] == '1') && up2[8] == 0)
+            if (grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "All", 4) == 0
+                && PaneNameCmp(up2, "Parts_0", 7) == 0 && (up2[7] == '0' || up2[7] == '1') && up2[8] == 0)
             {
                 const int part = up2[7] == '1' ? 0 : 1;
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2307,12 +2315,12 @@ namespace OneScreen
                     s_videoSeen[part] = s_tick;
                 }
             }
-            if (grandOk && std::memcmp(up2, "Bg_WXYZ", 8) == 0 && std::memcmp(name, "TextBox_0", 9) == 0 && name[10] == 0)
+            if (grandOk && PaneNameCmp(up2, "Bg_WXYZ", 8) == 0 && PaneNameCmp(name, "TextBox_0", 9) == 0 && name[10] == 0)
             {
-                const int dex = std::memcmp(up, "Bg_ZA", 6) == 0 && name[9] == '0' ? 0
-                              : std::memcmp(up, "Bg_Y", 5) == 0 && name[9] == '4' ? 1
-                              : std::memcmp(up, "Bg_Y", 5) == 0 && name[9] == '5' ? 2
-                              : std::memcmp(up, "Bg_W", 5) == 0 && name[9] == '6' ? 3 : -1;
+                const int dex = PaneNameCmp(up, "Bg_ZA", 6) == 0 && name[9] == '0' ? 0
+                              : PaneNameCmp(up, "Bg_Y", 5) == 0 && name[9] == '4' ? 1
+                              : PaneNameCmp(up, "Bg_Y", 5) == 0 && name[9] == '5' ? 2
+                              : PaneNameCmp(up, "Bg_W", 5) == 0 && name[9] == '6' ? 3 : -1;
                 const u32 text = dex >= 0 ? *reinterpret_cast<const u32 *>(pane + TextBoxString) : 0;
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 399, MEMPERM_READ))
                 {
@@ -2322,8 +2330,8 @@ namespace OneScreen
                     s_dexSeen[dex] = s_tick;
                 }
             }
-            if (grandOk && std::memcmp(up, "All", 4) == 0 && std::memcmp(up2, "Plt_Message_L1", 15) == 0
-                && std::memcmp(name, "TextBox_0", 9) == 0 && (name[9] == '0' || name[9] == '1') && name[10] == 0)
+            if (grandOk && PaneNameCmp(up, "All", 4) == 0 && PaneNameCmp(up2, "Plt_Message_L1", 15) == 0
+                && PaneNameCmp(name, "TextBox_0", 9) == 0 && (name[9] == '0' || name[9] == '1') && name[10] == 0)
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 const bool shown = (pane[PaneFlags] & 1) && (parent[PaneFlags] & 1) && (grand[PaneFlags] & 1) && grand[0x46] > 0;
@@ -2335,13 +2343,13 @@ namespace OneScreen
                     s_boxMsgSeen[line] = s_tick;
                 }
             }
-            if (std::memcmp(name, "Btn_Zoom", 9) == 0 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
+            if (PaneNameCmp(name, "Btn_Zoom", 9) == 0 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
                 s_habitatSeen = s_tick;
-            if (std::memcmp(name, "ResetButton", 12) == 0 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
+            if (PaneNameCmp(name, "ResetButton", 12) == 0 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
                 s_studioCamSeen = s_tick;
             // The PC's Marking window (see BoxMarking).
-            if (grandOk && std::memcmp(name, "Icon_Mark", 10) == 0 && std::memcmp(up, "Main", 5) == 0
-                && std::memcmp(up2, "Btn_Mark_0", 10) == 0 && up2[10] >= '0' && up2[10] <= '5' && up2[11] == 0)
+            if (grandOk && PaneNameCmp(name, "Icon_Mark", 10) == 0 && PaneNameCmp(up, "Main", 5) == 0
+                && PaneNameCmp(up2, "Btn_Mark_0", 10) == 0 && up2[10] >= '0' && up2[10] <= '5' && up2[11] == 0)
             {
                 const u32 material = *reinterpret_cast<const u32 *>(pane + 0xA4);
                 if (material != 0 && Process::CheckAddress(material + 0x73, MEMPERM_READ))
@@ -2350,14 +2358,14 @@ namespace OneScreen
                     s_markSeen[up2[10] - '0'] = s_tick;
                 }
             }
-            else if (grandOk && std::memcmp(name, "Main", 5) == 0)
+            else if (grandOk && PaneNameCmp(name, "Main", 5) == 0)
             {
                 int slot = -1;
-                if (std::memcmp(up, "Btn_Mark_0", 10) == 0 && up[10] >= '0' && up[10] <= '5' && up[11] == 0
-                    && std::memcmp(up2, "Plt_Mark", 9) == 0)
+                if (PaneNameCmp(up, "Btn_Mark_0", 10) == 0 && up[10] >= '0' && up[10] <= '5' && up[11] == 0
+                    && PaneNameCmp(up2, "Plt_Mark", 9) == 0)
                     slot = up[10] - '0';
-                else if (std::memcmp(up, "Btn_Command_0", 13) == 0 && (up[13] == '0' || up[13] == '1') && up[14] == 0
-                         && std::memcmp(up2, "Null_Command", 13) == 0)
+                else if (PaneNameCmp(up, "Btn_Command_0", 13) == 0 && (up[13] == '0' || up[13] == '1') && up[14] == 0
+                         && PaneNameCmp(up2, "Null_Command", 13) == 0)
                     slot = 6 + up[13] - '0';
                 const float y = *reinterpret_cast<const float *>(pane + 0x64);
                 // The slot menu beside the window (Move, Summary...) has Btn_Command_00/01 too, and
@@ -2372,13 +2380,13 @@ namespace OneScreen
                     s_markPosSeen[slot] = s_tick;
                 }
             }
-            else if (parentOk && std::memcmp(name, "Plt_Mark", 9) == 0 && std::memcmp(up, "Null_Command", 13) == 0)
+            else if (parentOk && PaneNameCmp(name, "Plt_Mark", 9) == 0 && PaneNameCmp(up, "Null_Command", 13) == 0)
             {
                 s_markScale = *reinterpret_cast<const float *>(pane + PaneScaleX);
                 if ((pane[PaneFlags] & 1) && (parent[PaneFlags] & 1) && pane[0x46] > 0 && parent[0x46] > 0)
                     s_markPanelSeen = s_tick;
             }
-            else if (parentOk && std::memcmp(name, "Cursor", 7) == 0 && std::memcmp(up, "RootPane", 9) == 0)
+            else if (parentOk && PaneNameCmp(name, "Cursor", 7) == 0 && PaneNameCmp(up, "RootPane", 9) == 0)
             {
                 s_markCurX = *reinterpret_cast<const float *>(pane + 0x54);
                 s_markCurY = *reinterpret_cast<const float *>(pane + 0x64);
@@ -2387,8 +2395,8 @@ namespace OneScreen
             // The Pokedex search form's rows: the label is TextBox < Main < Frame_0N, the value
             // TextBox < Item < Main; the row from the pane's y.
             // The Bag's Able / Unable labels (see BagAbleLabel).
-            if (grandOk && std::memcmp(name, "TextBox_03", 11) == 0 && std::memcmp(up, "Main", 5) == 0
-                && std::memcmp(up2, "PartsPoke_0", 11) == 0 && up2[11] >= '0' && up2[11] <= '5' && up2[12] == 0
+            if (grandOk && PaneNameCmp(name, "TextBox_03", 11) == 0 && PaneNameCmp(up, "Main", 5) == 0
+                && PaneNameCmp(up2, "PartsPoke_0", 11) == 0 && up2[11] >= '0' && up2[11] <= '5' && up2[12] == 0
                 && (pane[PaneFlags] & 1) && pane[0x46] > 0)
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2401,9 +2409,9 @@ namespace OneScreen
                 }
             }
             // The search's pickers (see DexPicker).
-            if (parentOk && std::memcmp(name, "Icon_Slider", 12) == 0 && std::memcmp(up, "Scroll_S_00", 12) == 0)
+            if (parentOk && PaneNameCmp(name, "Icon_Slider", 12) == 0 && PaneNameCmp(up, "Scroll_S_00", 12) == 0)
                 s_pickSliderY = *reinterpret_cast<const float *>(pane + 0x64);
-            if (std::memcmp(name, "TextBox_S_00", 13) == 0 && parentOk && (pane[PaneFlags] & 1))
+            if (PaneNameCmp(name, "TextBox_S_00", 13) == 0 && parentOk && (pane[PaneFlags] & 1))
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 47, MEMPERM_READ))
@@ -2413,12 +2421,12 @@ namespace OneScreen
                     s_pickTitleSeen = s_tick;
                 }
             }
-            if (grandOk && std::memcmp(name, "TextBox", 8) == 0 && std::memcmp(up, "Item", 5) == 0
-                && std::memcmp(up2, "Main", 5) == 0)
+            if (grandOk && PaneNameCmp(name, "TextBox", 8) == 0 && PaneNameCmp(up, "Item", 5) == 0
+                && PaneNameCmp(up2, "Main", 5) == 0)
             {
                 const u8 *frame = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(grand + 0xC));
                 if (frame != nullptr && Process::CheckAddress((u32)frame + PaneName + 23, MEMPERM_READ)
-                    && std::memcmp(frame + PaneName, "Frame_S_0", 9) == 0 && frame[PaneName + 9] >= '0'
+                    && PaneNameCmp(frame + PaneName, "Frame_S_0", 9) == 0 && frame[PaneName + 9] >= '0'
                     && frame[PaneName + 9] <= '6')
                 {
                     const int i = frame[PaneName + 9] - '0';
@@ -2434,9 +2442,9 @@ namespace OneScreen
                     }
                 }
             }
-            const bool searchLabel = grandOk && std::memcmp(up, "Main", 5) == 0 && std::memcmp(up2, "Frame_0", 7) == 0;
-            const bool searchValue = grandOk && std::memcmp(up, "Item", 5) == 0 && std::memcmp(up2, "Main", 5) == 0;
-            if (std::memcmp(name, "TextBox", 8) == 0 && (searchLabel || searchValue))
+            const bool searchLabel = grandOk && PaneNameCmp(up, "Main", 5) == 0 && PaneNameCmp(up2, "Frame_0", 7) == 0;
+            const bool searchValue = grandOk && PaneNameCmp(up, "Item", 5) == 0 && PaneNameCmp(up2, "Main", 5) == 0;
+            if (PaneNameCmp(name, "TextBox", 8) == 0 && (searchLabel || searchValue))
             {
                 const int row = SearchRowAt(*reinterpret_cast<const float *>(pane + 0x64));
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2455,32 +2463,32 @@ namespace OneScreen
                 if (s_searchHide)
                     pane[0x46] = 0;
             }
-            if (s_searchHide && parentOk && (std::memcmp(name, "S_Frame", 7) == 0 || std::memcmp(name, "Search_icon", 12) == 0
-                                            || std::memcmp(name, "Scroll_S_prog", 14) == 0
-                                            || (std::memcmp(name, "Common_Cursor_L", 16) == 0 && std::memcmp(up, "Cur_Main", 9) == 0
+            if (s_searchHide && parentOk && (PaneNameCmp(name, "S_Frame", 7) == 0 || PaneNameCmp(name, "Search_icon", 12) == 0
+                                            || PaneNameCmp(name, "Scroll_S_prog", 14) == 0
+                                            || (PaneNameCmp(name, "Common_Cursor_L", 16) == 0 && PaneNameCmp(up, "Cur_Main", 9) == 0
                                                 && *reinterpret_cast<const float *>(pane + 0x54) < -120.f)
-                                            || ((std::memcmp(name, "Btn_X", 6) == 0 || std::memcmp(name, "Btn_Y", 6) == 0)
-                                                && std::memcmp(up, "Null_01", 8) == 0)))
+                                            || ((PaneNameCmp(name, "Btn_X", 6) == 0 || PaneNameCmp(name, "Btn_Y", 6) == 0)
+                                                && PaneNameCmp(up, "Null_01", 8) == 0)))
                 pane[0x46] = 0;
-            if (s_dexQrHide && parentOk && std::memcmp(up, "Btn_X", 6) == 0
-                && (std::memcmp(name, "ButtonIcon_X", 13) == 0 || std::memcmp(name, "Picturebook_Qr_Back", 20) == 0))
+            if (s_dexQrHide && parentOk && PaneNameCmp(up, "Btn_X", 6) == 0
+                && (PaneNameCmp(name, "ButtonIcon_X", 13) == 0 || PaneNameCmp(name, "Picturebook_Qr_Back", 20) == 0))
                 pane[0x46] = 0;
-            if (s_rideHide && parentOk && std::memcmp(up, "RootPane", 9) == 0
+            if (s_rideHide && parentOk && PaneNameCmp(up, "RootPane", 9) == 0
                 && *reinterpret_cast<const float *>(parent + 0x3C) == 400.f && *reinterpret_cast<const float *>(pane + 0x3C) == 400.f
-                && (std::memcmp(name, "BG_00", 6) == 0 || std::memcmp(name, "BG_01", 6) == 0))
+                && (PaneNameCmp(name, "BG_00", 6) == 0 || PaneNameCmp(name, "BG_01", 6) == 0))
                 pane[0x46] = 0;
-            if (s_rideHide && grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "BG_01", 6) == 0
-                && std::memcmp(up2, "RootPane", 9) == 0 && *reinterpret_cast<const float *>(parent + 0x3C) == 400.f)
+            if (s_rideHide && grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "BG_01", 6) == 0
+                && PaneNameCmp(up2, "RootPane", 9) == 0 && *reinterpret_cast<const float *>(parent + 0x3C) == 400.f)
                 pane[0x46] = 0;
             if ((s_xmenuDimHide || (s_fieldDimHide && *reinterpret_cast<const float *>(pane + 0x64) == -120.f))
-                && parentOk && std::memcmp(name, "BG_00", 6) == 0 && std::memcmp(up, "RootPane", 9) == 0
+                && parentOk && PaneNameCmp(name, "BG_00", 6) == 0 && PaneNameCmp(up, "RootPane", 9) == 0
                 && *reinterpret_cast<const float *>(pane + 0x3C) == 400.f && *reinterpret_cast<const float *>(pane + 0x40) == 240.f
                 && *reinterpret_cast<const float *>(parent + 0x3C) == 400.f)
                 pane[0x46] = 0;
             // The HP bars' fill panes (Battle_Hpgauge_01 / _02; _00 is the frame). The old test, names
             // starting "Gauge", only matched the fixed-width Gauge_00 frames, so this never counted
             // (tester, Mac alpha.4: no HP drain seen; found 1 Dec with `panes`).
-            if (std::memcmp(name, "Battle_Hpgauge_0", 16) == 0 && (name[16] == '1' || name[16] == '2') && name[17] == 0)
+            if (PaneNameCmp(name, "Battle_Hpgauge_0", 16) == 0 && (name[16] == '1' || name[16] == '2') && name[17] == 0)
             {
                 const float gw = *reinterpret_cast<const float *>(pane + 0x3C) * *reinterpret_cast<const float *>(pane + 0x34);
                 int slot = -1, free = -1;
@@ -2509,7 +2517,7 @@ namespace OneScreen
                     s_gaugeW[s_tick & 7] = gw;
                 }
             }
-            if (parentOk && std::memcmp(name, "Gauge_Exp", 10) == 0 && std::memcmp(up, "Gauge_01", 9) == 0)
+            if (parentOk && PaneNameCmp(name, "Gauge_Exp", 10) == 0 && PaneNameCmp(up, "Gauge_01", 9) == 0)
             {
                 const float w = *reinterpret_cast<const float *>(pane + 0x3C) * *reinterpret_cast<const float *>(pane + 0x34);
                 const float full = *reinterpret_cast<const float *>(parent + 0x3C);
@@ -2521,7 +2529,7 @@ namespace OneScreen
             }
             {
                 // The PC details page.
-                if (std::memcmp(name, "Status_All", 11) == 0 && parentOk && std::memcmp(up, "All", 4) == 0)
+                if (PaneNameCmp(name, "Status_All", 11) == 0 && parentOk && PaneNameCmp(up, "All", 4) == 0)
                 {
                     s_detailsAll = (u32)parent;
                     if ((pane[PaneFlags] & 1) && (parent[PaneFlags] & 1) && parent[0x46] > 0)
@@ -2532,24 +2540,24 @@ namespace OneScreen
                 if (all != 0 && parentOk)
                 {
                     // HP is TextBox_16 / 18 inside TextBox_17 (the slash), the rest directly in Status_All.
-                    const bool status = std::memcmp(up, "Status_All", 11) == 0
-                                        || (std::memcmp(up, "TextBox_17", 11) == 0 && grandOk && std::memcmp(up2, "Status_All", 11) == 0);
-                    if (status && std::memcmp(name, "TextBox_", 8) == 0
+                    const bool status = PaneNameCmp(up, "Status_All", 11) == 0
+                                        || (PaneNameCmp(up, "TextBox_17", 11) == 0 && grandOk && PaneNameCmp(up2, "Status_All", 11) == 0);
+                    if (status && PaneNameCmp(name, "TextBox_", 8) == 0
                         && name[8] >= '0' && name[8] <= '3' && name[9] >= '0' && name[9] <= '9' && name[10] == 0)
                         slot = (name[8] - '0') * 10 + (name[9] - '0');
-                    else if (std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "Skill_0", 7) == 0
+                    else if (PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "Skill_0", 7) == 0
                              && up[7] >= '0' && up[7] <= '3' && up[8] == 0)
                         slot = 32 + (up[7] - '0');
-                    else if (std::memcmp(name, "TextValue_0", 11) == 0 && name[11] >= '0' && name[11] <= '5'
-                             && std::memcmp(up, "Chart_All", 10) == 0)
+                    else if (PaneNameCmp(name, "TextValue_0", 11) == 0 && name[11] >= '0' && name[11] <= '5'
+                             && PaneNameCmp(up, "Chart_All", 10) == 0)
                         slot = 36 + (name[11] - '0');
-                    else if ((u32)parent == all && std::memcmp(name, "TextBox_0", 9) == 0 && name[10] == 0)
+                    else if ((u32)parent == all && PaneNameCmp(name, "TextBox_0", 9) == 0 && name[10] == 0)
                     {
                         const float y = *reinterpret_cast<const float *>(pane + 0x64);
                         if (name[9] == '0') slot = y > 50.f ? 42 : 44;
                         else if (name[9] == '2') slot = 43;
                     }
-                    else if (std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "Chart_All", 10) == 0)
+                    else if (PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "Chart_All", 10) == 0)
                         slot = 44;
                     if (slot >= 0 && slot < 32 && slot != 7 && slot != 8 && slot != 9 && (slot < 16 || slot > 29)
                         && !s_detailDebug)
@@ -2578,10 +2586,10 @@ namespace OneScreen
                 }
             }
             {
-                const int sell = std::memcmp(name, "TextBox_1a", 11) == 0 ? 0
-                               : std::memcmp(name, "TextCounter_01", 15) == 0 ? 1
-                               : std::memcmp(name, "TextCounter_02", 15) == 0 ? 2
-                               : std::memcmp(name, "TextBox_1b", 11) == 0 ? 3 : -1;
+                const int sell = PaneNameCmp(name, "TextBox_1a", 11) == 0 ? 0
+                               : PaneNameCmp(name, "TextCounter_01", 15) == 0 ? 1
+                               : PaneNameCmp(name, "TextCounter_02", 15) == 0 ? 2
+                               : PaneNameCmp(name, "TextBox_1b", 11) == 0 ? 3 : -1;
                 if (sell >= 0)
                 {
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2605,22 +2613,22 @@ namespace OneScreen
             {
                 // The title menu.
                 int slot = -1;
-                if (parentOk && std::memcmp(up, "Main", 5) == 0)
+                if (parentOk && PaneNameCmp(up, "Main", 5) == 0)
                 {
-                    if (std::memcmp(name, "Text_PlayerName", 16) == 0) slot = 0;
-                    else if (std::memcmp(name, "Text_PlaceName", 15) == 0) slot = 1;
-                    else if (std::memcmp(name, "Text_ZukanNumb", 15) == 0) slot = 2;
-                    else if (std::memcmp(name, "Text_Zukan", 11) == 0) slot = 8;
-                    else if (std::memcmp(name, "Text_PlayTime", 14) == 0) slot = 9;
-                    else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up2, "Button_00", 10) == 0) slot = 6;
-                    else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up2, "Button_01", 10) == 0) slot = 7;
+                    if (PaneNameCmp(name, "Text_PlayerName", 16) == 0) slot = 0;
+                    else if (PaneNameCmp(name, "Text_PlaceName", 15) == 0) slot = 1;
+                    else if (PaneNameCmp(name, "Text_ZukanNumb", 15) == 0) slot = 2;
+                    else if (PaneNameCmp(name, "Text_Zukan", 11) == 0) slot = 8;
+                    else if (PaneNameCmp(name, "Text_PlayTime", 14) == 0) slot = 9;
+                    else if (grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up2, "Button_00", 10) == 0) slot = 6;
+                    else if (grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up2, "Button_01", 10) == 0) slot = 7;
                 }
-                else if (parentOk && std::memcmp(up, "Text_TimeColon", 15) == 0)
+                else if (parentOk && PaneNameCmp(up, "Text_TimeColon", 15) == 0)
                 {
-                    if (std::memcmp(name, "Text_TimeHour", 14) == 0) slot = 3;
-                    else if (std::memcmp(name, "Text_TimeMin", 13) == 0) slot = 4;
+                    if (PaneNameCmp(name, "Text_TimeHour", 14) == 0) slot = 3;
+                    else if (PaneNameCmp(name, "Text_TimeMin", 13) == 0) slot = 4;
                 }
-                else if (parentOk && std::memcmp(up, "Tag", 4) == 0 && std::memcmp(name, "Text_SelectContinue", 20) == 0)
+                else if (parentOk && PaneNameCmp(up, "Tag", 4) == 0 && PaneNameCmp(name, "Text_SelectContinue", 20) == 0)
                     slot = 5;
                 if (slot >= 0)
                 {
@@ -2633,7 +2641,7 @@ namespace OneScreen
                         s_titleSeen[slot] = s_tick;
                     }
                 }
-                if (std::memcmp(name, "Cur_Main", 9) == 0)
+                if (PaneNameCmp(name, "Cur_Main", 9) == 0)
                 {
                     s_titleCursorY = *reinterpret_cast<const float *>(pane + 0x64);
                     s_titleCursorSeen = s_tick;
@@ -2667,10 +2675,10 @@ namespace OneScreen
                     s_kise[i].key = key;
                     return i;
                 };
-                const int field = !(grandOk && std::memcmp(up, "Null_Passive", 13) == 0 && std::memcmp(up2, "Main", 5) == 0) ? -1
-                                : std::memcmp(name, "TextBox_00", 11) == 0 ? 0
-                                : std::memcmp(name, "TextBox_02", 11) == 0 ? 1
-                                : std::memcmp(name, "TextBox_01", 11) == 0 ? 2 : -1;
+                const int field = !(grandOk && PaneNameCmp(up, "Null_Passive", 13) == 0 && PaneNameCmp(up2, "Main", 5) == 0) ? -1
+                                : PaneNameCmp(name, "TextBox_00", 11) == 0 ? 0
+                                : PaneNameCmp(name, "TextBox_02", 11) == 0 ? 1
+                                : PaneNameCmp(name, "TextBox_01", 11) == 0 ? 2 : -1;
                 if (field >= 0)
                 {
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2688,16 +2696,16 @@ namespace OneScreen
                         }
                     }
                 }
-                else if (parentOk && std::memcmp(name, "BoughtMark", 11) == 0 && std::memcmp(up, "Main", 5) == 0)
+                else if (parentOk && PaneNameCmp(name, "BoughtMark", 11) == 0 && PaneNameCmp(up, "Main", 5) == 0)
                 {
                     if (shownChain(pane, 2)) s_kise[slotFor((u32)parent)].boughtSeen = s_tick;
                 }
-                else if (grandOk && std::memcmp(name, "NewIcon", 8) == 0 && std::memcmp(up, "Null_Passive", 13) == 0)
+                else if (grandOk && PaneNameCmp(name, "NewIcon", 8) == 0 && PaneNameCmp(up, "Null_Passive", 13) == 0)
                 {
                     if (shownChain(pane, 2)) s_kise[slotFor((u32)grand)].newSeen = s_tick;
                 }
-                else if (grandOk && std::memcmp(up, "Null_Passive", 13) == 0
-                         && (std::memcmp(name, "CheckMark_BG", 13) == 0 || std::memcmp(name, "CheckMark", 10) == 0))
+                else if (grandOk && PaneNameCmp(up, "Null_Passive", 13) == 0
+                         && (PaneNameCmp(name, "CheckMark_BG", 13) == 0 || PaneNameCmp(name, "CheckMark", 10) == 0))
                 {
                     if (shownChain(pane, 2))
                     {
@@ -2705,14 +2713,14 @@ namespace OneScreen
                         (name[9] == '_' ? k.boxSeen : k.tickSeen) = s_tick;
                     }
                 }
-                else if (std::memcmp(name, "Cur_Main", 9) == 0 && parentOk && std::memcmp(up, "RootPane", 9) == 0 && gx < 40.f)
+                else if (PaneNameCmp(name, "Cur_Main", 9) == 0 && parentOk && PaneNameCmp(up, "RootPane", 9) == 0 && gx < 40.f)
                 {
                     // The list's cursor (x -3, straight under the root); the Yes / No box has a
                     // Cur_Main of its own (x 97), which put the gold row on the wrong piece.
                     s_kiseCurY = gy;
                     s_kiseCurSeen = s_tick;
                 }
-                else if (std::memcmp(name, "WearIcon_Color", 15) == 0)
+                else if (PaneNameCmp(name, "WearIcon_Color", 15) == 0)
                 {
                     // One per tab: the chosen tab sits lower than the others (layout y up).
                     for (int i = 0; i < 12; i++)
@@ -2724,15 +2732,15 @@ namespace OneScreen
                             break;
                         }
                 }
-                else if (parentOk && std::memcmp(name, "Icon_Slider", 12) == 0 && std::memcmp(up, "Scroll", 7) == 0)
+                else if (parentOk && PaneNameCmp(name, "Icon_Slider", 12) == 0 && PaneNameCmp(up, "Scroll", 7) == 0)
                 {
                     s_kiseSliderY = gy;
                     s_kiseBarY = *reinterpret_cast<const float *>(parent + PaneGlobalY);
                     s_kiseBarH = *reinterpret_cast<const float *>(parent + 0x40);
                     s_kiseSliderSeen = shownChain(parent, 1) ? s_tick : 0;
                 }
-                else if (grandOk && std::memcmp(name, "ErrorMessage", 13) == 0 && std::memcmp(up, "All", 4) == 0
-                         && std::memcmp(up2, "RootPane", 9) == 0)
+                else if (grandOk && PaneNameCmp(name, "ErrorMessage", 13) == 0 && PaneNameCmp(up, "All", 4) == 0
+                         && PaneNameCmp(up2, "RootPane", 9) == 0)
                 {
                     // An empty category's sign ("No socks available.").
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2743,8 +2751,8 @@ namespace OneScreen
                         s_kiseEmptySeen = s_tick;
                     }
                 }
-                else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0 && std::memcmp(up, "All", 4) == 0
-                         && std::memcmp(up2, "Message_L10", 12) == 0)
+                else if (grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0 && PaneNameCmp(up, "All", 4) == 0
+                         && PaneNameCmp(up2, "Message_L10", 12) == 0)
                 {
                     // The mirror's key help (Y zoom, L / R turn, up / down move).
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
@@ -2755,9 +2763,9 @@ namespace OneScreen
                         s_kiseHelpSeen = s_tick;
                     }
                 }
-                else if (grandOk && std::memcmp(name, "TextBox_00", 11) == 0
-                         && ((std::memcmp(up, "All", 4) == 0 && std::memcmp(up2, "Message_L1", 11) == 0)
-                             || (std::memcmp(up, "Main", 5) == 0 && (std::memcmp(up2, "Button_Y", 9) == 0 || std::memcmp(up2, "Button_X", 9) == 0))))
+                else if (grandOk && PaneNameCmp(name, "TextBox_00", 11) == 0
+                         && ((PaneNameCmp(up, "All", 4) == 0 && PaneNameCmp(up2, "Message_L1", 11) == 0)
+                             || (PaneNameCmp(up, "Main", 5) == 0 && (PaneNameCmp(up2, "Button_Y", 9) == 0 || PaneNameCmp(up2, "Button_X", 9) == 0))))
                 {
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                     if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 127, MEMPERM_READ) && shownChain(pane, 4))
@@ -2784,33 +2792,33 @@ namespace OneScreen
             {
                 // The shop: which slot this pane is, if any.
                 int slot = -1;
-                const bool inList = parentOk && std::memcmp(up, "Null_MainFlame", 15) == 0;
-                if (inList && std::memcmp(name, "Text_ItemName_0", 15) == 0 && name[15] >= '0' && name[15] <= '6' && name[16] == 0)
+                const bool inList = parentOk && PaneNameCmp(up, "Null_MainFlame", 15) == 0;
+                if (inList && PaneNameCmp(name, "Text_ItemName_0", 15) == 0 && name[15] >= '0' && name[15] <= '6' && name[16] == 0)
                 {
                     slot = name[15] - '0';
                     s_shopRowY[slot] = *reinterpret_cast<const float *>(pane + 0x64);
                 }
-                else if (inList && std::memcmp(name, "Scroll_00", 10) == 0)
+                else if (inList && PaneNameCmp(name, "Scroll_00", 10) == 0)
                 {
                     s_shopBarH = *reinterpret_cast<const float *>(pane + 0x40);
                     s_shopBarShown = (pane[PaneFlags] & 1) && pane[0x46] > 0;
                     s_shopBarSeen = s_tick;
                 }
-                else if (parentOk && std::memcmp(up, "Scroll_00", 10) == 0 && std::memcmp(name, "Icon_Slider", 12) == 0)
+                else if (parentOk && PaneNameCmp(up, "Scroll_00", 10) == 0 && PaneNameCmp(name, "Icon_Slider", 12) == 0)
                     s_shopSliderY = *reinterpret_cast<const float *>(pane + 0x64);
-                else if (inList && std::memcmp(name, "Text_ItemPrice_0", 16) == 0 && name[16] >= '0' && name[16] <= '6' && name[17] == 0)
+                else if (inList && PaneNameCmp(name, "Text_ItemPrice_0", 16) == 0 && name[16] >= '0' && name[16] <= '6' && name[17] == 0)
                     slot = 7 + name[16] - '0';
-                else if (grandOk && std::memcmp(name, "TextBox_01", 11) == 0 && std::memcmp(up, "TextBox_00", 11) == 0
-                         && std::memcmp(up2, "Icon_Wallet", 12) == 0)
+                else if (grandOk && PaneNameCmp(name, "TextBox_01", 11) == 0 && PaneNameCmp(up, "TextBox_00", 11) == 0
+                         && PaneNameCmp(up2, "Icon_Wallet", 12) == 0)
                     slot = 14;
-                else if (std::memcmp(name, "TextBox_03", 11) == 0 && parentOk && std::memcmp(up, "TextAlpha_01", 13) == 0)
+                else if (PaneNameCmp(name, "TextBox_03", 11) == 0 && parentOk && PaneNameCmp(up, "TextAlpha_01", 13) == 0)
                     slot = 15;
-                else if (std::memcmp(name, "Text_Message", 13) == 0 && parentOk && std::memcmp(up, "Window_Message", 15) == 0)
+                else if (PaneNameCmp(name, "Text_Message", 13) == 0 && parentOk && PaneNameCmp(up, "Window_Message", 15) == 0)
                     slot = 16;
-                else if (grandOk && std::memcmp(up, "All", 4) == 0 && std::memcmp(up2, "Plt_Counter", 12) == 0
-                         && std::memcmp(name, "TextBox_0", 9) == 0 && (name[9] == '1' || name[9] == '2') && name[10] == 0)
+                else if (grandOk && PaneNameCmp(up, "All", 4) == 0 && PaneNameCmp(up2, "Plt_Counter", 12) == 0
+                         && PaneNameCmp(name, "TextBox_0", 9) == 0 && (name[9] == '1' || name[9] == '2') && name[10] == 0)
                     slot = 17 + name[9] - '1';
-                else if (std::memcmp(name, "Common_Cursor_L", 16) == 0 && parentOk && std::memcmp(up, "Cur_Main", 9) == 0)
+                else if (PaneNameCmp(name, "Common_Cursor_L", 16) == 0 && parentOk && PaneNameCmp(up, "Cur_Main", 9) == 0)
                 {
                     // The shared arrow: on the shop's list (left half) or on a command list.
                     const float x = *reinterpret_cast<const float *>(pane + 0x54);
@@ -2849,7 +2857,7 @@ namespace OneScreen
                         {
                             if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
                             shown = (at[PaneFlags] & 1) != 0;
-                            if (std::memcmp(at + PaneName, "Null_MainFlame", 15) == 0) break;
+                            if (PaneNameCmp(at + PaneName, "Null_MainFlame", 15) == 0) break;
                             at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                         }
                         s_shopShown[slot] = shown;
@@ -2858,15 +2866,15 @@ namespace OneScreen
                 }
                 if (s_shopHide)
                 {
-                    bool hide = std::memcmp(name, "BG_White4x4", 12) == 0 || std::memcmp(name, "Window_IconShadow", 18) == 0
-                                || (std::memcmp(name, "Common_Cursor_", 14) == 0 && parentOk && std::memcmp(up, "Cur_Main", 9) == 0);
+                    bool hide = PaneNameCmp(name, "BG_White4x4", 12) == 0 || PaneNameCmp(name, "Window_IconShadow", 18) == 0
+                                || (PaneNameCmp(name, "Common_Cursor_", 14) == 0 && parentOk && PaneNameCmp(up, "Cur_Main", 9) == 0);
                     const u8 *at = pane;
                     for (int depth = 0; depth < 5 && at != nullptr && !hide; depth++)
                     {
                         if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
                         const char *n = reinterpret_cast<const char *>(at + PaneName);
-                        hide = std::memcmp(n, "Null_MainFlame", 15) == 0 || std::memcmp(n, "Icon_Wallet", 12) == 0
-                               || std::memcmp(n, "Window_Message", 15) == 0 || std::memcmp(n, "Null_Cur", 9) == 0;
+                        hide = PaneNameCmp(n, "Null_MainFlame", 15) == 0 || PaneNameCmp(n, "Icon_Wallet", 12) == 0
+                               || PaneNameCmp(n, "Window_Message", 15) == 0 || PaneNameCmp(n, "Null_Cur", 9) == 0;
                         at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                     }
                     if (hide)
@@ -2876,10 +2884,10 @@ namespace OneScreen
             {
                 // Command list labels: TextBox_00 > All > Command_0N > All > RootPane.
                 const u8 *cmd = grandOk ? grand : nullptr;
-                const bool isCmd = cmd != nullptr && std::memcmp(up, "All", 4) == 0
-                                   && std::memcmp(cmd + PaneName, "Command_0", 9) == 0
+                const bool isCmd = cmd != nullptr && PaneNameCmp(up, "All", 4) == 0
+                                   && PaneNameCmp(cmd + PaneName, "Command_0", 9) == 0
                                    && cmd[PaneName + 9] >= '0' && cmd[PaneName + 9] <= '7' && cmd[PaneName + 10] == 0;
-                if (isCmd && std::memcmp(name, "TextBox_00", 11) == 0)
+                if (isCmd && PaneNameCmp(name, "TextBox_00", 11) == 0)
                 {
                     const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                     if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 79, MEMPERM_READ))
@@ -2901,23 +2909,23 @@ namespace OneScreen
                     for (int depth = 0; depth < 4 && at != nullptr && !hide; depth++)
                     {
                         if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
-                        if (std::memcmp(at + PaneName, "Command_0", 9) == 0 && at[PaneName + 9] >= '0' && at[PaneName + 9] <= '7')
+                        if (PaneNameCmp(at + PaneName, "Command_0", 9) == 0 && at[PaneName + 9] >= '0' && at[PaneName + 9] <= '7')
                         {
                             const u8 *all = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                             hide = all != nullptr && Process::CheckAddress((u32)all + PaneName + 23, MEMPERM_READ)
-                                   && std::memcmp(all + PaneName, "All", 4) == 0;
+                                   && PaneNameCmp(all + PaneName, "All", 4) == 0;
                         }
                         at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
                     }
                     // The shared arrow while it points at a command list.
-                    if (!hide && s_tick - s_cmdCursorSeen <= 3 && std::memcmp(name, "Common_Cursor_", 14) == 0
-                        && parentOk && std::memcmp(up, "Cur_Main", 9) == 0)
+                    if (!hide && s_tick - s_cmdCursorSeen <= 3 && PaneNameCmp(name, "Common_Cursor_", 14) == 0
+                        && parentOk && PaneNameCmp(up, "Cur_Main", 9) == 0)
                         hide = true;
                     if (hide)
                         pane[0x46] = 0;
                 }
             }
-            if (parentOk && std::memcmp(name, "TextMsg_02", 11) == 0 && std::memcmp(up, "MoneyWindow", 12) == 0)
+            if (parentOk && PaneNameCmp(name, "TextMsg_02", 11) == 0 && PaneNameCmp(up, "MoneyWindow", 12) == 0)
             {
                 const u32 text = *reinterpret_cast<const u32 *>(pane + TextBoxString);
                 if (text != 0 && Process::CheckAddress(text, MEMPERM_READ) && Process::CheckAddress(text + 47, MEMPERM_READ))
@@ -2929,7 +2937,7 @@ namespace OneScreen
                 }
             }
         }
-        if (s_probeWanted && s_probeCount < 3 && std::memcmp(pane + PaneName, "TextBox_0", 9) == 0)
+        if (s_probeWanted && s_probeCount < 3 && PaneNameCmp(pane + PaneName, "TextBox_0", 9) == 0)
         {
             // Only the message window's (an ancestor named Plt_Msg).
             const u8 *at = pane;
@@ -2937,7 +2945,7 @@ namespace OneScreen
             for (int depth = 0; depth < 6 && at != nullptr && !message; depth++)
             {
                 if (!Process::CheckAddress((u32)at + PaneName + 23, MEMPERM_READ)) break;
-                message = std::memcmp(at + PaneName, "Plt_Msg", 7) == 0;
+                message = PaneNameCmp(at + PaneName, "Plt_Msg", 7) == 0;
                 at = reinterpret_cast<const u8 *>(*reinterpret_cast<const u32 *>(at + 0xC));
             }
             if (message)
