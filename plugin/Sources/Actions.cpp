@@ -90,6 +90,20 @@ namespace OneScreen
         { 30, 215, 252, 219, 180 },
     };
 
+    // The game's dark text box over the bottom bar ("Which Pokemon do you want to move?", "Where do
+    // you want to move it to?", other messages): the B button above stays visible under it, so
+    // the B probe alone took move mode for the plain list. The party-swap action then never saw
+    // move mode start, retried, tapped Move again and cancelled it ("The move didn't work",
+    // testers on beta.21+ and test.8, Windows and Android). Spots above the text line; two of
+    // three must match, so a long message's letters can't hide it. Colours from the move-mode
+    // screenshots (both prompts); the plain list is light blue/white there.
+    static const PixelProbe PartyTextBoxProbe[] =
+    {
+        { 150, 220, 52, 53, 31 },
+        { 240, 220, 54, 53, 31 },
+        { 300, 222, 55, 53, 33 },
+    };
+
     static volatile bool s_xmenuSeen = false;   // written by the OSD callback
     static volatile BattlePower s_powerSeen = BattlePower::None;
     static volatile u32 s_powerFrame = 0;
@@ -450,6 +464,10 @@ namespace OneScreen
         bool party = true;
         for (const PixelProbe &p : PartyListProbe)
             party = party && Matches(fb, p);
+        int textBox = 0;
+        for (const PixelProbe &p : PartyTextBoxProbe)
+            textBox += Matches(fb, p) ? 1 : 0;
+        party = party && textBox < 2;
         s_partyListSeen = party;
         BattlePowerPixel pixels[16];
         for (unsigned i = 0; i < 16; ++i) {

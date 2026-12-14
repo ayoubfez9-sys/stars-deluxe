@@ -4,6 +4,17 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.24]
+
+### Fixed
+
+- Party: moving a Pokémon (Y, then choose where) said "The move didn't work" and left the order
+  as it was, on every platform since beta.21. The Stars party screen mistook the game's move mode
+  for its plain list, so it pressed Move a second time, which cancelled the move. Moves work again,
+  including several in a row; a party of one still opens Summary and the other menus.
+
+Thanks to satoshimarius and polo284 for the reports and the recordings.
+
 ## [0.1.0-beta.23]
 
 ### Fixed
