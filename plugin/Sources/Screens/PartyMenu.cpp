@@ -3,6 +3,7 @@
 
 #include <cstdio>
 
+#include "Lang.hpp"
 #include "UI/GameAssets.hpp"
 #include "UI/Layout.hpp"
 #include "UI/Theme.hpp"
@@ -865,29 +866,58 @@ namespace OneScreen
             Theme::DrawCursor(canvas, r.x + 14, r.y + r.h / 2);
     }
 
-    // The prompts fit the footer: a tighter gap first, then the middle prompts lose their
-    // words (the first and last keep theirs). The dock's "B" was cut off at its edge.
+    // The footer's words in the player's language (they showed in English in a Spanish game,
+    // tester test.6). Anything else (a choice the game named) is shown as given.
+    static std::string PromptLabel(const std::string &en)
+    {
+        if (en == "Choose")    return TR("prompt.choose", "Choose", "Button hint beside A: choose this. Max 10");
+        if (en == "Close")     return TR("prompt.close", "Close", "Button hint beside B: close this menu. Max 10");
+        if (en == "Back")      return TR("prompt.back", "Back", "Button hint beside B: go back. Max 10");
+        if (en == "Move")      return TR("prompt.move", "Move", "Button hint beside Y in the party: move a Pok\xC3\xA9mon to another place. Max 10");
+        if (en == "Swap")      return TR("prompt.swap", "Swap", "Button hint beside A: swap the new Pok\xC3\xA9mon with this one. Max 10");
+        if (en == "Send out")  return TR("prompt.send_out", "Send out", "Button hint beside A in battle: send this Pok\xC3\xA9mon out. Max 10");
+        if (en == "Switch")    return TR("prompt.switch", "Switch", "Button hint beside A in battle: switch to this Pok\xC3\xA9mon. Max 10");
+        if (en == "Move here") return TR("prompt.move_here", "Move here", "Button hint beside A: put the moved Pok\xC3\xA9mon here. Max 10");
+        if (en == "Cancel")    return TR("prompt.cancel", "Cancel", "Button hint beside B: cancel. Max 10");
+        if (en == "Give")      return TR("prompt.give", "Give", "Button hint beside A: give this item to hold. Max 10");
+        if (en == "Use")       return TR("prompt.use", "Use", "Button hint beside A: use this item. Max 10");
+        if (en == "Pocket")    return TR("prompt.pocket", "Pocket", "Button hint beside L/R: the Bag's next pocket. Max 10");
+        if (en == "Game page") return TR("prompt.game_page", "Game page", "Button hint beside Y in a summary: show the game's own page. Max 10");
+        if (en == "Details")   return TR("prompt.details", "Details", "Button hint beside X in a summary: show the details. Max 10");
+        if (en == "Judge")     return TR("prompt.judge", "Judge", "Button hint beside X in a summary: the Judge's stat ratings. Max 10");
+        return en;
+    }
+
+    // The prompts fit the footer: a tighter gap, then smaller words, then the middle prompts
+    // lose their words; B keeps "Close"/"Back" (testers met a bare B on the Party and couldn't
+    // tell it closed; touch-only players tap it to leave). The dock's "B" was cut off at its edge.
     static void DrawPrompts(UI::Canvas &canvas, std::vector<std::pair<Theme::Button, std::string>> prompts)
     {
+        if (prompts.empty())
+            return;
         const UI::Rect f = FooterRect();
+        for (auto &p : prompts)
+            p.second = PromptLabel(p.second);
+        Theme::TextSize size = Theme::TextSize::Body;
         const auto width = [&](int gap) {
             int w = 0;
             for (const auto &p : prompts)
-                w += Theme::PromptWidth(p.first, p.second) + gap;
+                w += Theme::PromptWidth(p.first, p.second, size) + gap;
             return w - gap;
         };
         int gap = 4;
         if (width(gap) > f.w)
             gap = 2;
-        // Too wide: B's "Close"/"Back" goes first (B always backs out), then the others' words
-        // from the right. A lone button with no word (a bare "Y") told the player nothing.
-        if (width(gap) > f.w && !prompts.empty() && prompts.back().first == Theme::Button::B)
-            prompts.back().second.clear();
-        for (size_t i = prompts.size(); i-- > 1 && width(gap) > f.w;)
+        if (width(gap) > f.w)
+            size = Theme::TextSize::Small;
+        // Still too wide: the middle prompts' words go, from the right; the last (B) last of all.
+        for (size_t i = prompts.size() - 1; i-- > 1 && width(gap) > f.w;)
             prompts[i].second.clear();
+        if (width(gap) > f.w && prompts.size() > 1)
+            prompts.back().second.clear();
         int x = f.x;
         for (const auto &p : prompts)
-            x += Theme::DrawButtonPrompt(canvas, x, f.y, p.first, p.second) + gap;
+            x += Theme::DrawButtonPrompt(canvas, x, f.y, p.first, p.second, size) + gap;
     }
 
     // A message along the bottom, in the game's window.
@@ -1204,6 +1234,8 @@ namespace OneScreen
                     DrawPrompts(canvas, { { Theme::Button::A, "Send out" } });
                 else if (view.battlePrompts == 1)
                     DrawPrompts(canvas, { { Theme::Button::A, "Switch" }, { Theme::Button::B, "Back" } });
+                else if (view.mons.size() < 2)      // one Pokemon: nothing to move it past (a bare Y, test.6)
+                    DrawPrompts(canvas, { { Theme::Button::A, "Choose" }, { Theme::Button::B, "Close" } });
                 else
                     DrawPrompts(canvas, { { Theme::Button::A, "Choose" }, { Theme::Button::Y, "Move" }, { Theme::Button::B, "Close" } });
                 break;

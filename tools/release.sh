@@ -90,6 +90,9 @@ echo "release: APK certificate SHA-256 $CERT"
 # Notes: the changelog's section for this version.
 awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on && !/^\[.*\]: http/ {print}' CHANGELOG.md > "$REL/NOTES.md"
 printf '\nAPK signing certificate SHA-256: `%s`\nChecksums: SHA256SUMS.\n' "$CERT" >> "$REL/NOTES.md"
+# Recommended specs (owner rule, 13 Dec: in every release's and tester build's notes).
+printf '\n' >> "$REL/NOTES.md"
+sed -n '/^## Recommended specs$/,/^## /p' docs/PLAYING.md | sed '$d' | sed 's/^## Recommended specs$/### Recommended specs/' >> "$REL/NOTES.md"
 sed -n '/^## Disclaimer$/,/^## /p' README.md | sed '/^## [^D]/d' | sed 's/^## Disclaimer$/### Disclaimer/' >> "$REL/NOTES.md"
 
 if [ "$DRY_RUN" = 1 ] || [ "$LOCAL" = 1 ]; then

@@ -25,6 +25,14 @@
 
 namespace OneScreen
 {
+    static volatile bool s_menuHold = false;
+
+    void PanelPluginMenuOpening(void)
+    {
+        s_menuHold = true;
+        UI::Record::SetPanel((u8)PanelMode::Off, false, 0, 0);
+    }
+
     static volatile bool s_centerLarge = false;
     void PanelSetCenterLarge(bool on) { s_centerLarge = on; }
 
@@ -768,6 +776,13 @@ namespace OneScreen
             // edge like the large pages that sit beside the game's own picture (owner, 29 Nov).
             if (shown == (u8)PanelMode::Full && s_centerLarge)
                 shown = 3;
+            if (s_menuHold)
+            {
+                if (Process::IsPaused())
+                    shown = (u8)PanelMode::Off;
+                else
+                    s_menuHold = false;
+            }
             UI::Record::SetPanel(shown, touching, (s32)cx, (s32)cy);
             return false;
         }

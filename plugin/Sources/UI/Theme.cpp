@@ -793,9 +793,9 @@ namespace Theme
         return UI::MeasureText(ButtonLetter(b), UI::TextStyle{ Font::Small, 1 }) + 8;
     }
 
-    s32 PromptWidth(Button button, const std::string &label)
+    s32 PromptWidth(Button button, const std::string &label, TextSize size)
     {
-        return 4 + BadgeWidth(button) + (label.empty() ? 0 : 4 + MeasureText(label, TextSize::Body)) + 6;
+        return 4 + BadgeWidth(button) + (label.empty() ? 0 : 4 + MeasureText(label, size)) + 6;
     }
 
     static std::vector<PromptHit> *s_promptSink = nullptr;
@@ -825,9 +825,9 @@ namespace Theme
             s_promptSink->push_back(PromptHit{ area, button });
     }
 
-    s32 DrawButtonPrompt(Canvas &canvas, s32 x, s32 y, Button button, const std::string &label)
+    s32 DrawButtonPrompt(Canvas &canvas, s32 x, s32 y, Button button, const std::string &label, TextSize size)
     {
-        const s32 w = PromptWidth(button, label);
+        const s32 w = PromptWidth(button, label, size);
         if (s_promptSink != nullptr && s_promptSink->size() < 16)
             s_promptSink->push_back(PromptHit{ Rect{ x, y, w, PromptHeight }, button });
         canvas.FillRoundRect(Rect{ x, y, w, PromptHeight }, PromptHeight / 2, PromptFill);
@@ -851,6 +851,7 @@ namespace Theme
         if (!label.empty())
         {
             TextStyle s;
+            s.size = size;
             s.color = PromptText;
             DrawText(canvas, FormatPromptText(label), Rect{ bx + BadgeWidth(button) + 4, y, w - BadgeWidth(button) - 8, PromptHeight }, s);
         }

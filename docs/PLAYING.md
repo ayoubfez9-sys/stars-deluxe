@@ -20,6 +20,17 @@ an unofficial fan project and contains no game files: you need your own copy of 
   [game loading changes](https://azahar-emu.org/blog/game-loading-changes/) post.
 - The Stars Deluxe download for your device, from the project's release page only.
 
+## Recommended specs
+
+- **Android**: Android 10 or newer (64-bit), 6 GB of RAM or more. Best on a Snapdragon with an
+  Adreno 730 or newer (Snapdragon 8 Gen 1 and up, the AYN Thor), or a Mali-G710 or newer /
+  Immortalis. Older Adreno, older Mali (most budget MediaTek phones) and PowerVR work but more
+  slowly: the app starts them at 2x (1x on the weakest) and some on OpenGL ES.
+- **Mac**: Apple silicon (M1 or newer), macOS 13.4 or later. Intel Macs aren't supported.
+- **Windows** (community build by HXW): 64-bit Windows 10 or 11, a GPU with Vulkan (best) or
+  OpenGL 4.3.
+- **All**: your own Pokémon Ultra Sun (USA) and its v1.2 update, and about 1 GB free.
+
 ## Install on Android
 
 1. Download `StarsDeluxe-<version>.apk` from the release page. Allow your file manager or

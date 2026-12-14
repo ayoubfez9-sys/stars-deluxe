@@ -99,6 +99,13 @@ namespace OneScreen
                         break;
                     }
             }
+            // Map lives on the Rotom Dex: before the game unlocks its Pokedex entry there is no
+            // map, and ours opened a blank screen (tester, test.6). Kept while the layout is
+            // unread, as before.
+            XMenuEntry &map = entries[12];
+            const bool dex = !s_layout.read || (s_layout.unlocked & (1u << 1)) != 0;
+            map.col = dex ? 0 : -1;
+            map.row = dex ? 3 : -1;
             version = XMenuLayoutVersion();
         }
         return entries;

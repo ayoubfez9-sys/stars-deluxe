@@ -55,6 +55,10 @@ namespace OneScreen
     // One-line summary of what the panel has seen so far (frame counts and
     // framebuffer formats), for the boot log.
     std::string PanelStatus(void);
+    // The plugin menu is opening: the game's bottom screen leaves the picture until the game
+    // runs again (CTRPF draws its own pane on the bottom screen, which covered the menu while a
+    // full-size bottom screen such as Pokemon Refresh was up; tester, test.6).
+    void PanelPluginMenuOpening(void);
 
     // Frame timing for the `perf` command (off by default). Enabling starts a
     // new window; each report covers the window since the last report or

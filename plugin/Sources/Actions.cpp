@@ -78,15 +78,16 @@ namespace OneScreen
     // background). Colours from screenshots of both pages (p2-2 x1, x2).
     static const PixelProbe XMenuPage2Probe = { 16, 12, 119, 187, 255 };
 
-    // The Party screen's plain list: the bottom bar's Y and X buttons (blue,
-    // the white edge between them). A slot menu dims them, move mode and
-    // messages cover them with a text box. Colours from screenshots of the
-    // Party screen in each state (p2-3, docs/PARTY-UI.md).
+    // The Party screen's plain list: the bottom bar's B button (blue, with its peach "B" badge).
+    // A slot menu dims it, move mode and messages cover the bar with a text box. The Y and X
+    // buttons the probe used to check only appear once the player has a Bag and two Pokemon: a
+    // new game's party (one Rowlet, tester test.6) never matched, so the HD Party took no taps or
+    // buttons. Colours from screenshots with one and six Pokemon and with a slot menu open.
     static const PixelProbe PartyListProbe[] =
     {
-        { 120, 226, 90, 182, 255 },
-        { 205, 226, 255, 255, 255 },
-        { 310, 226, 90, 182, 255 },
+        { 5, 226, 90, 182, 255 },
+        { 20, 232, 74, 182, 255 },
+        { 30, 215, 252, 219, 180 },
     };
 
     static volatile bool s_xmenuSeen = false;   // written by the OSD callback

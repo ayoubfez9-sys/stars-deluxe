@@ -1,4 +1,5 @@
 #include "Lang.hpp"
+#include "Screens/Notice.hpp"
 #include "Fps60.hpp"
 #include "Screens/Dialogue.hpp"
 #include "Screens/FestivalPlaza.hpp"
@@ -1691,6 +1692,21 @@ namespace CTRPluginFramework
         }
 
         {
+            // Old 3DS mode: taps on the HD screens did nothing for a tester (test.6) until they
+            // turned New 3DS mode on, and the game runs slower. Said once, in the field, ~15 s in.
+            static u32 s_modeCheck = 0;
+            if (s_modeCheck < 900 && ++s_modeCheck == 900)
+            {
+                bool n3ds = true;
+                APT_CheckNew3DS(&n3ds);
+                WriteLog(n3ds ? "system: New 3DS mode" : "system: Old 3DS mode (touch and speed suffer)", false);
+                if (!n3ds && OneScreen::UI::Record::HostActive())
+                    OneScreen::ShowNotice(TR("notice.old3ds", "Turn on New 3DS mode (Settings > System) for touch",
+                                             "Notice when the emulator runs as an old 3DS: taps don't work and the game is slower. Max 60"),
+                                          OneScreen::NoticeKind::Problem, 600);
+            }
+        }
+        {
             // The game's Text Speed (or instant_text) for the host's type-on of HD text.
             static u32 s_speedCheck = 0;
             if (s_speedCheck++ % 30 == 0)
@@ -2369,6 +2385,7 @@ namespace CTRPluginFramework
             return false; // photo_key may include CTRPF's default Select hotkey
         }
         RefreshMenuNames();
+        OneScreen::PanelPluginMenuOpening();
         return true;
     }
 

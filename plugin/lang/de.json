@@ -1,4 +1,8 @@
 {
+  "notice.old3ds": {
+    "text": "New-3DS-Modus einschalten (Einstellungen > System)",
+    "note": "Notice when the emulator runs as an old 3DS: taps don't work and the game is slower. Max 60"
+  },
   "notice.photo_memory": {
     "text": "Fotomodus: nicht genug Speicher für das Standbild",
     "note": "Notice when photo mode has no memory. Max 64"
@@ -247,6 +251,10 @@
     "text": "Zurück",
     "note": "Button hint beside B: go back. Max 10"
   },
+  "prompt.cancel": {
+    "text": "Abbrechen",
+    "note": "Button hint beside B: cancel. Max 10"
+  },
   "prompt.choose": {
     "text": "Wählen",
     "note": "Button hint beside A: choose this. Max 10"
@@ -259,9 +267,53 @@
     "text": "Bestätigen",
     "note": "Button hint beside A: confirm. Max 10"
   },
+  "prompt.details": {
+    "text": "Details",
+    "note": "Button hint beside X in a summary: show the details. Max 10"
+  },
+  "prompt.game_page": {
+    "text": "Spielseite",
+    "note": "Button hint beside Y in a summary: show the game's own page. Max 10"
+  },
+  "prompt.give": {
+    "text": "Geben",
+    "note": "Button hint beside A: give this item to hold. Max 10"
+  },
+  "prompt.judge": {
+    "text": "Bewerten",
+    "note": "Button hint beside X in a summary: the Judge's stat ratings. Max 10"
+  },
+  "prompt.move": {
+    "text": "Tauschen",
+    "note": "Button hint beside Y in the party: move a Pokémon to another place. Max 10"
+  },
+  "prompt.move_here": {
+    "text": "Hierhin",
+    "note": "Button hint beside A: put the moved Pokémon here. Max 10"
+  },
   "prompt.no": {
     "text": "Nein",
     "note": "Answer No. Max 10"
+  },
+  "prompt.pocket": {
+    "text": "Tasche",
+    "note": "Button hint beside L/R: the Bag's next pocket. Max 10"
+  },
+  "prompt.send_out": {
+    "text": "Einsetzen",
+    "note": "Button hint beside A in battle: send this Pokémon out. Max 10"
+  },
+  "prompt.swap": {
+    "text": "Tauschen",
+    "note": "Button hint beside A: swap the new Pokémon with this one. Max 10"
+  },
+  "prompt.switch": {
+    "text": "Wechseln",
+    "note": "Button hint beside A in battle: switch to this Pokémon. Max 10"
+  },
+  "prompt.use": {
+    "text": "Nutzen",
+    "note": "Button hint beside A: use this item. Max 10"
   },
   "prompt.yes": {
     "text": "Ja",

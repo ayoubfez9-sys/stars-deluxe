@@ -4,6 +4,29 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.21]
+
+### Fixed
+
+- Party: with only one Pokémon in your party, the party screen ignored taps on some phones
+  (Redmi Note 15 Pro, POCO X7 Pro). It now always takes taps, and with one Pokémon the footer
+  no longer offers "Y Move".
+- Footer buttons: the B label could be blank, and the labels showed in English in other
+  languages. They are translated now, and when space is short they shrink before a word is dropped.
+  B's label always stays.
+- X menu: the Map button no longer shows before you have the Rotom Dex.
+- The plugin menu (Select) no longer opens with the game's bottom screen drawn over it, for
+  example in Pokémon Refresh.
+- Android: touch didn't work with New 3DS mode turned off. The mode is now always on and its
+  switch is gone from Settings. On PC a message asks you to turn it on if it's off.
+- Android, Mali-G76 phones (Helio G95): the game starts on OpenGL ES, as on other Mali phones
+  whose Vulkan driver closed it at start.
+- Android, Mali phones on Vulkan (Mali-G720 and others): the game no longer closes right at
+  start when the plugin fills a screen before its first frame.
+- Android: the on-screen buttons now show over the HD menus (Bag, party and so on) instead of
+  disappearing behind them. "On-screen controls over menus" in the overlay options turns this
+  off. It's on by default.
+
 ## [0.1.0-beta.20]
 
 ### Fixed

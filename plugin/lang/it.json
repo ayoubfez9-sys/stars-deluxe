@@ -1,4 +1,8 @@
 {
+  "notice.old3ds": {
+    "text": "Attiva la modalità New 3DS (Impostazioni > Sistema)",
+    "note": "Notice when the emulator runs as an old 3DS: taps don't work and the game is slower. Max 60"
+  },
   "notice.photo_memory": {
     "text": "Modalità foto: memoria insufficiente per il fermo immagine",
     "note": "Notice when photo mode has no memory. Max 64"
@@ -247,6 +251,10 @@
     "text": "Indietro",
     "note": "Button hint beside B: go back. Max 10"
   },
+  "prompt.cancel": {
+    "text": "Annulla",
+    "note": "Button hint beside B: cancel. Max 10"
+  },
   "prompt.choose": {
     "text": "Scegli",
     "note": "Button hint beside A: choose this. Max 10"
@@ -259,9 +267,53 @@
     "text": "Conferma",
     "note": "Button hint beside A: confirm. Max 10"
   },
+  "prompt.details": {
+    "text": "Dettagli",
+    "note": "Button hint beside X in a summary: show the details. Max 10"
+  },
+  "prompt.game_page": {
+    "text": "Pag. gioco",
+    "note": "Button hint beside Y in a summary: show the game's own page. Max 10"
+  },
+  "prompt.give": {
+    "text": "Dai",
+    "note": "Button hint beside A: give this item to hold. Max 10"
+  },
+  "prompt.judge": {
+    "text": "Giudice",
+    "note": "Button hint beside X in a summary: the Judge's stat ratings. Max 10"
+  },
+  "prompt.move": {
+    "text": "Sposta",
+    "note": "Button hint beside Y in the party: move a Pokémon to another place. Max 10"
+  },
+  "prompt.move_here": {
+    "text": "Qui",
+    "note": "Button hint beside A: put the moved Pokémon here. Max 10"
+  },
   "prompt.no": {
     "text": "No",
     "note": "Answer No. Max 10"
+  },
+  "prompt.pocket": {
+    "text": "Tasca",
+    "note": "Button hint beside L/R: the Bag's next pocket. Max 10"
+  },
+  "prompt.send_out": {
+    "text": "Manda",
+    "note": "Button hint beside A in battle: send this Pokémon out. Max 10"
+  },
+  "prompt.swap": {
+    "text": "Scambia",
+    "note": "Button hint beside A: swap the new Pokémon with this one. Max 10"
+  },
+  "prompt.switch": {
+    "text": "Cambia",
+    "note": "Button hint beside A in battle: switch to this Pokémon. Max 10"
+  },
+  "prompt.use": {
+    "text": "Usa",
+    "note": "Button hint beside A: use this item. Max 10"
   },
   "prompt.yes": {
     "text": "Sì",
