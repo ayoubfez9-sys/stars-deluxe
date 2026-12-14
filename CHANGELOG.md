@@ -4,6 +4,16 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.23]
+
+### Fixed
+
+- Battle: the "Caught!" card could show a Pokémon from an earlier battle (a Totem Gumshoos catch
+  showed the Espeon from the trainer battle before). It now always shows the one you caught,
+  also when that's the ally called in an SOS battle, and shows no card rather than a wrong one.
+
+Thanks to puggypup for the report.
+
 ## [0.1.0-beta.22]
 
 ### Fixed

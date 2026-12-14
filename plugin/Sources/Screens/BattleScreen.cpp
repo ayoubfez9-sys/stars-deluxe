@@ -258,6 +258,9 @@ namespace OneScreen
     // and where to send it; the caught Pokemon's plate (as it was in battle) shows at the top
     // left meanwhile, under a gold "Caught!" tag.
     static Plate s_lastFoe;                 // plugin thread: the foe's plate in the last battle
+    // The second foe (an SOS ally): the caught one may be either. Both are forgotten when a battle
+    // starts (puggypup, 14 Dec: a Totem Gumshoos catch showed the Espeon of an earlier battle).
+    static Plate s_lastFoe2;
     static Plate s_drawCaught;              // under s_drawLock; valid while shown
     static bool s_caughtDirty = false;
     // The level-up card (the game's Plt_Lv panel, drawn in HD): stat totals and gains (-1 none).
@@ -1108,9 +1111,14 @@ namespace OneScreen
                 s_snap.party[i].iconReady = i < s_strip.count && s_strip.ready[i];
             }
         }
+        static bool s_wasInBattle = false;
+        if (inBattle && !s_wasInBattle) { s_lastFoe = Plate(); s_lastFoe2 = Plate(); }
+        s_wasInBattle = inBattle;
         const bool on = inBattle && UI::Record::HostActive() && s_plates[0].valid;
         if (on && s_plates[1].valid)
             s_lastFoe = s_plates[1];
+        if (on && s_plates[3].valid)
+            s_lastFoe2 = s_plates[3];
         {
             // The caught card: while the after-catch questions are up in HD.
             // Not with the four-way "send it where?" list, which needs the room.
@@ -1939,6 +1947,32 @@ namespace OneScreen
             // A nickname given on the keyboard: the card still said the species ("Lillipup" after
             // naming it "Pup", Thor). The game's next line names it (English, the supported
             // language; elsewhere the card keeps the species).
+            // The game's question names the caught Pokémon ("Would you like to give Gumshoos a
+            // nickname?"): the card is the foe of that name (either foe of an SOS battle), or none.
+            if (s_catchQuestion && (s_lastFoe.valid || s_lastFoe2.valid) && FieldDialogueLines(l1, l2, who))
+            {
+                static const std::string pre = "Would you like to give ", post = " a nickname?";
+                const std::string q = l2.empty() ? l1 : l1 + " " + l2;
+                if (q.size() > pre.size() + post.size() && q.compare(0, pre.size(), pre) == 0
+                    && q.compare(q.size() - post.size(), post.size(), post) == 0)
+                {
+                    const std::string name = q.substr(pre.size(), q.size() - pre.size() - post.size());
+                    if (!(s_lastFoe.valid && s_lastFoe.name == name))
+                    {
+                        if (s_lastFoe2.valid && s_lastFoe2.name == name)
+                        {
+                            log.push_back("battle-ui: caught card is the second foe, " + name);
+                            s_lastFoe = s_lastFoe2;
+                        }
+                        else if (s_lastFoe.valid)
+                        {
+                            log.push_back("battle-ui: caught card dropped (" + s_lastFoe.name + " is not " + name + ")");
+                            s_lastFoe = Plate();
+                        }
+                        s_lastFoe2 = Plate();
+                    }
+                }
+            }
             if (s_catchQuestion && s_lastFoe.valid && FieldDialogueLines(l1, l2, who))
             {
                 static const std::string pre = "Where do you want to send ", post = " to?";
