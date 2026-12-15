@@ -4,6 +4,24 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.25]
+
+### Fixed
+
+- Stability fix for a rare freeze after Hala's grand trial. Two players saw the game freeze
+  after the battle (Windows and Android). The plugin now checks the memory where it was damaged
+  every frame and repairs it, and logs what it finds to usum-onescreen.log. If the game ever
+  freezes there again, please send that log.
+- Battle: the move markers (super effective, not very effective, no effect) could be wrong
+  against some Pokémon (a Flying move showed as neutral against a
+  Fighting type). When the game's markers don't match the type chart, Stars Deluxe now hides
+  them instead of showing a wrong one.
+- Saving could be refused with "field busy" in some places (seen during Mallow's trial in Lush
+  Jungle): Stars Deluxe mistook another object in memory for the field's state. It now checks
+  that what it found really is a field state.
+
+Thanks to brokenfate921 and maccapakka for the reports and logs.
+
 ## [0.1.0-beta.24]
 
 ### Fixed

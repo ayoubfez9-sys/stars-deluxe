@@ -31,6 +31,7 @@
 #include "PhotoMode.hpp"
 #include "Party.hpp"
 #include "PcAnywhere.hpp"
+#include "HeapGuard.hpp"
 #include "Screens/Options.hpp"
 #include "QuickSave.hpp"
 #include "UI/LayerGpu.hpp"
@@ -1097,6 +1098,13 @@ namespace CTRPluginFramework
         }
         else if (line == "scene")
             WriteLog("scene: " + OneScreen::SceneModule(s_game->offsets.sceneManager), false);
+        else if (line == "heapguard")
+            WriteLog(OneScreen::HeapGuardStatus(), false);
+        else if (line == "heapguard break")
+        {
+            OneScreen::HeapGuardBreakForTest();
+            WriteLog("heapguard: wrote text over the thread's number lists (test)", false);
+        }
         else if (line.compare(0, 7, "uidemo ") == 0)
         {
             static const char *modes[] = { "off", "on", "shade", "direct" };
@@ -1655,6 +1663,12 @@ namespace CTRPluginFramework
     static void PanelEntryBody(MenuEntry *entry)
     {
         ProfStart();
+        {
+            // First, before anything formats a number this frame (Hala crash, 15 Dec).
+            const std::string guardLog = OneScreen::HeapGuardFrame();
+            if (!guardLog.empty())
+                WriteLog(guardLog, false);
+        }
         {
             // Our menus' language: the game's, or the ini's (Lang.hpp). Logged when it changes.
             OneScreen::Lang::Update();

@@ -282,6 +282,7 @@ namespace OneScreen
     // down and dims. Side: 0 none, 1 the player's, 2 the foe's (named first in the text).
     struct Toast { std::string text; u8 side = 0; u16 icon = 0; u16 id = 0; };
     static Toast s_toasts[2], s_drawToasts[2];
+    static u32 s_effectHidden = 0;   // frames the move marks were hidden (the game disagreed with the type chart)
     static bool s_introDone = false;
     // Stars Deluxe: cinematic moves. When a move is used ("X used Y!") the plates and the party
     // strip step aside so the animation plays on a clean screen; they come back as soon as an HP
@@ -1777,6 +1778,30 @@ namespace OneScreen
             if (row.type != 0xFF)
                 row.typeName = UI::AssetTypeName(row.type);
         }
+        // The game rates moves only against species it already knows; against a new one its
+        // list still carries a value, which drew a plain ring on every move (brokenfate921,
+        // 15 Dec: Peck on Makuhita). One foe only: when the game's mark on any damaging move
+        // disagrees with the type chart, it isn't rating this foe, so no marks at all, as in
+        // the game. (Abilities the chart doesn't know can hide them too: no mark beats a wrong one.)
+        if (state.menu == BattleMenu::Moves && state.battleFormat != 1 && snap.foeInfo.types[0] < 18
+            && !(state.kind == BattleKind::Wild && LiveBattleRecord(state.clients[1][1])))
+        {
+            bool disagree = false;
+            for (u8 i = 0; i < snap.moveCount; i++)
+            {
+                const Screens::MoveRow &row = snap.moves[i];
+                if (row.effect > 3 || row.type >= 18 || (row.category != 1 && row.category != 2))
+                    continue;
+                if (Screens::TypeEffect(row.type, snap.foeInfo.types) != row.effect)
+                    disagree = true;
+            }
+            if (disagree)
+            {
+                for (u8 i = 0; i < snap.moveCount; i++)
+                    snap.moves[i].effect = 0xFF;
+                s_effectHidden++;
+            }
+        }
 
         // The battle party, battle order, with the party's nicknames.
         const bool lists = state.menu == BattleMenu::Pokemon || state.menu == BattleMenu::PokemonPage
@@ -2308,6 +2333,8 @@ namespace OneScreen
         }
         if (s_toastCount > 0)
             out += "\n  toast \"" + s_toasts[0].text + "\"";
+        if (s_effectHidden != 0)
+            out += Utils::Format("\n  effectiveness marks hidden (game disagreed with the type chart) %lu frames", (unsigned long)s_effectHidden);
         return out;
     }
 

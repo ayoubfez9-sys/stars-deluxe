@@ -141,6 +141,11 @@ namespace OneScreen
     static u32 s_vtable = 0, s_module = 0;
     static u32 s_scene = 0, s_offset = 0, s_retry = 0;
 
+    // A field state is a small number (0 free, 4 X menu, 30 loading...) or -1. During Mallow's
+    // trial (Lush Jungle, 14 Dec) the scene held another object with the same vtable word first,
+    // followed by a pointer (0x64B130): saving was refused as "field busy (state 6598960)".
+    static bool PlausibleState(u32 v) { return v < 0x100 || v == 0xFFFFFFFFu; }
+
     int FieldState(u32 sceneManager)
     {
 
@@ -165,12 +170,14 @@ namespace OneScreen
             s_retry--;
             return -1;
         }
-        if (scene != s_scene || !Process::Read32(scene + s_offset, object) || object != s_module + FieldStateVtable)
+        if (scene != s_scene || !Process::Read32(scene + s_offset, object) || object != s_module + FieldStateVtable
+            || !Process::Read32(scene + s_offset + 4, state) || !PlausibleState(state))
         {
             s_scene = scene;
             s_offset = 0;
             for (u32 offset = 4; offset < FieldStateSearch; offset += 4)
-                if (Process::Read32(scene + offset, object) && object == s_module + FieldStateVtable)
+                if (Process::Read32(scene + offset, object) && object == s_module + FieldStateVtable
+                    && Process::Read32(scene + offset + 4, state) && PlausibleState(state))
                 {
                     s_offset = offset;
                     break;
