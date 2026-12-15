@@ -430,6 +430,7 @@ namespace Screens
         // and move lists, which it still reports for a moment before the attack plays, stay
         // hidden (testers, 4 Dec: mashing A showed the HD menu again just before the animation).
         u32 m_sentHold = 0;
+        u16 m_questionThisTurn = 0; // a question since the last command menu (0: none)
         u16 m_lastQuestion = 0;     // the last two-choice question the game asked (its message id)
         BattlePage m_peek = BattlePage::Hidden;   // chosen page drawn before the game's is up
         u32 m_peekGap = 0;

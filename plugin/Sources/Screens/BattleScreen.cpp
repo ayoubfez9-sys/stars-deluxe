@@ -1948,6 +1948,16 @@ namespace OneScreen
             ReadSnapshot(sceneManager);
         else if (!inBattle)
         {
+            // Back in the field the battle is over: its foe is no "Caught!" card any more. A
+            // catch reaches its Pokedex questions without the field (Battle -> Zukan, maybe via
+            // an evolution or a summary); a gift or a QR scan comes from the field and showed the
+            // last battle's foe as caught (PuggyPup, beta.25: a QR Ash-cap Pikachu got a card
+            // with the earlier wild battle's Pokemon).
+            if (scene == SceneField)
+            {
+                s_lastFoe = Plate();
+                s_lastFoe2 = Plate();
+            }
             s_caughtSpecies = 0;
             s_caught = false;
             s_infoFoe = 0;

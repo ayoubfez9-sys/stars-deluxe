@@ -690,6 +690,36 @@ namespace CTRPluginFramework
                      *s_saveEntry = nullptr, *s_viewEntry = nullptr, *s_reloadEntry = nullptr;
     static void RefreshMenuNames(void);
 
+    static const u32 BigStackBytes = 0x10000;
+    static const u32 BigStackFill = 0xA5A5A5A5u;
+    static u32 s_bigStack[BigStackBytes / 4] __attribute__((aligned(8)));
+    static bool s_onBigStack = false;
+    static bool s_bigStackFilled = false;
+    static bool s_bigStackWarned = false;
+
+    // Calls fn(arg) with sp = top; back on the caller's stack after.
+    __attribute__((naked, noinline)) static void CallOnStack(void (*fn)(void *), void *arg, void *top)
+    {
+        __asm__ volatile(
+            "push {r4, lr}\n"
+            "mov r4, sp\n"
+            "mov sp, r2\n"
+            "mov r3, r0\n"
+            "mov r0, r1\n"
+            "blx r3\n"
+            "mov sp, r4\n"
+            "pop {r4, pc}\n");
+    }
+
+    // Deepest use of the big stack so far, in bytes.
+    static u32 BigStackUsed(void)
+    {
+        u32 i = 0;
+        while (i < BigStackBytes / 4 && s_bigStack[i] == BigStackFill)
+            i++;
+        return BigStackBytes - i * 4;
+    }
+
     static void RunCommand(const std::string &line)
     {
         if (line == "photo on" || line == "photo off" || line == "photo status")
@@ -1104,6 +1134,18 @@ namespace CTRPluginFramework
         {
             OneScreen::HeapGuardBreakForTest();
             WriteLog("heapguard: wrote text over the thread's number lists (test)", false);
+        }
+        else if (line == "stack")
+        {
+            u32 sp;
+            __asm__ volatile("mov %0, sp" : "=r"(sp));
+            WriteLog(Utils::Format("stack: frame work used %lu of %lu bytes (big stack %08lX-%08lX), commands run at sp %08lX",
+                BigStackUsed(), BigStackBytes, (u32)(uintptr_t)s_bigStack, (u32)(uintptr_t)s_bigStack + BigStackBytes, sp), false);
+        }
+        else if (line == "heapguard break pointer")
+        {
+            OneScreen::HeapGuardBreakPointerForTest();
+            WriteLog("heapguard: pointed the thread's number lists at text (test)", false);
         }
         else if (line.compare(0, 7, "uidemo ") == 0)
         {
@@ -1643,14 +1685,45 @@ namespace CTRPluginFramework
         return sp >= 0x06000000 && sp < 0x08000000;
     }
 
+    // PanelEntry's work runs on a stack of its own. The plugin thread's stack is
+    // 16 KB (CTRPF, libctru threadCreate), with the thread's C library state just
+    // below it. A battle frame needs about 15 KB (PanelEntryBody -> BattleScreenUpdate
+    // -> ReadSnapshot -> a move or species name decoded on the stack) and went past
+    // the bottom: decoded name text landed in the C library state (the Bigint lists
+    // pointer: Windows black screen at battle end, crash after a Ride Pager tap,
+    // the Hala freeze; Mac, 15 Dec: "Peck" written below the stack bottom after six
+    // turns of a trainer battle).
     static void PanelEntryBody(MenuEntry *entry);
+    static void PanelEntryOnBigStack(void *entry)
+    {
+        PanelEntryBody((MenuEntry *)entry);
+    }
+
     static void RefreshMenuNames(void);
     static void PanelEntry(MenuEntry *entry)
     {
         if (!OnPluginStack())
             return;
         const u64 start = svcGetSystemTick();
-        PanelEntryBody(entry);
+        if (s_onBigStack)
+            PanelEntryBody(entry);   // entered again from inside it (a CTRPF dialog's loop)
+        else
+        {
+            if (!s_bigStackFilled)
+            {
+                for (u32 i = 0; i < BigStackBytes / 4; i++)
+                    s_bigStack[i] = BigStackFill;
+                s_bigStackFilled = true;
+            }
+            s_onBigStack = true;
+            CallOnStack(PanelEntryOnBigStack, entry, (u8 *)s_bigStack + BigStackBytes);
+            s_onBigStack = false;
+            if (!s_bigStackWarned && BigStackUsed() > BigStackBytes * 3 / 4)
+            {
+                s_bigStackWarned = true;
+                WriteLog(Utils::Format("stack: frame work used %lu of %lu bytes", BigStackUsed(), BigStackBytes), false);
+            }
+        }
         LogPass();
         const u64 spent = svcGetSystemTick() - start;
         s_loopPasses = s_loopPasses + 1;

@@ -770,7 +770,11 @@ namespace OneScreen
             // Nor over Mantine Surf's score card: the corner window hid the total (PuggyPup,
             // Windows beta.11). It comes back for the next ride.
             const bool surfScore = s_mode == PanelMode::Panel && SurfResultShown();
-            u8 shown = s_blackBottom >= 2 || talk || covered || surfScore ? (u8)PanelMode::Off : (u8)s_mode;
+            // Nor under an HD Yes / No that takes clicks: while the corner window shows, the host
+            // sends clicks to it, so the pill over it could not be clicked (PuggyPup, Windows
+            // beta.25: the Poke Finder's "end the session early?" question).
+            const bool choice = s_mode == PanelMode::Panel && FieldChoiceTakesTaps();
+            u8 shown = s_blackBottom >= 2 || talk || covered || surfScore || choice ? (u8)PanelMode::Off : (u8)s_mode;
             // Full-size game screens that are the whole activity (Pokémon Refresh, the Photo
             // Album, the Town Map, the field map, Festival Plaza): centred (3), not at the right
             // edge like the large pages that sit beside the game's own picture (owner, 29 Nov).

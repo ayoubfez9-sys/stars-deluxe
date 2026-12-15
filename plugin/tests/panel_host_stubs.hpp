@@ -62,6 +62,7 @@ namespace CTRPluginFramework
         template<class... Args> std::string Format(const char *, Args...) { return {}; }
     }
     namespace OSD { inline void Run(bool (*)(const Screen &)) {} }
+    struct Process { static bool IsPaused(void) { return false; } };
 }
 using CTRPluginFramework::GSP_RGBA8_OES;
 using CTRPluginFramework::GSP_BGR8_OES;
@@ -86,6 +87,7 @@ namespace OneScreen
     static bool SurfResultShown(void) { return false; }
     static bool DexSearchOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool FieldChoiceOnScreen(const CTRPluginFramework::Screen &) { return false; }
+    static bool FieldChoiceTakesTaps(void) { return false; }
     static bool ShopOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool SellOnScreen(const CTRPluginFramework::Screen &) { return false; }
     static bool KisekaeOnScreen(const CTRPluginFramework::Screen &) { return false; }

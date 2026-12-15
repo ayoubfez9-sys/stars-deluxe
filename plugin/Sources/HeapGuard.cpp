@@ -72,17 +72,80 @@ namespace OneScreen
         return hex + "|" + text;
     }
 
+    // The pointers in the C library's own state: the list array, the cached powers of 5 and
+    // the last result. PuggyPup (Windows beta.25, 15 Dec): the list array pointer itself held
+    // text (00740066, UTF-16 "ft"); once the game's field code was loaded there, the library
+    // wrote into it and the game stopped on an undefined instruction. Such a pointer is never
+    // followed: it is logged and dropped (the library makes a new array).
+    static bool PointerOk(uint32_t p, uint32_t bytes)
+    {
+        if (p == 0)
+            return true;
+        if (p & 3)
+            return false;
+        if (!HeapKnown())
+            return p >= 0x06000000u && p < 0x08000000u;   // the plugin's own memory
+        return p >= (uint32_t)(uintptr_t)fake_heap_start && p + bytes <= (uint32_t)(uintptr_t)fake_heap_end;
+    }
+
+    static std::string Around(const char *which, const char *what, const void *field, uint32_t value)
+    {
+        char head[160];
+        std::snprintf(head, sizeof(head), "heapguard: %s %s pointer at %08lX was %08lX, dropped; around it:",
+                      which, what, (unsigned long)(uintptr_t)field, (unsigned long)value);
+        std::string out = head;
+        const uint8_t *base = (const uint8_t *)field;
+        for (int off = -96; off < 64; off += 32)
+        {
+            char at[24];
+            std::snprintf(at, sizeof(at), "\n  %+4d ", off);
+            out += at + Dump(base + off, 32);
+        }
+        return out;
+    }
+
+    static std::string CheckPointers(struct _reent *r, const char *which)
+    {
+        std::string out;
+        const uint32_t lists = (uint32_t)(uintptr_t)_REENT_MP_FREELIST(r);
+        if (!PointerOk(lists, Heads * 4))
+        {
+            s_damaged++;
+            if (s_damaged <= 3) out += Around(which, "number lists", &_REENT_MP_FREELIST(r), lists);
+            _REENT_MP_FREELIST(r) = nullptr;
+            s_cleared++;
+        }
+        const uint32_t p5s = (uint32_t)(uintptr_t)_REENT_MP_P5S(r);
+        if (!PointerOk(p5s, 8))
+        {
+            s_damaged++;
+            if (s_damaged <= 3) out += (out.empty() ? "" : "\n") + Around(which, "powers of 5", &_REENT_MP_P5S(r), p5s);
+            _REENT_MP_P5S(r) = nullptr;
+            s_cleared++;
+        }
+        const uint32_t result = (uint32_t)(uintptr_t)_REENT_MP_RESULT(r);
+        if (!PointerOk(result, 8))
+        {
+            s_damaged++;
+            if (s_damaged <= 3) out += (out.empty() ? "" : "\n") + Around(which, "last number", &_REENT_MP_RESULT(r), result);
+            _REENT_MP_RESULT(r) = nullptr;
+            s_cleared++;
+        }
+        return out;
+    }
+
     static std::string Check(struct _reent *r, const char *which)
     {
         if (r == nullptr)
             return "";
+        const std::string pointers = CheckPointers(r, which);
         void **heads = (void **)_REENT_MP_FREELIST(r);
         if (heads == nullptr)
-            return "";
+            return pointers;
         int k = -1;
         uint32_t v = 0;
         if (ListOk(heads, k, v))
-            return "";
+            return pointers;
         s_damaged++;
         std::string out;
         if (s_damaged <= 3)
@@ -105,7 +168,7 @@ namespace OneScreen
         for (int i = 0; i < Heads; i++)
             heads[i] = nullptr;
         s_cleared++;
-        return out;
+        return pointers.empty() ? out : out.empty() ? pointers : pointers + "\n" + out;
     }
 
     std::string HeapGuardFrame(void)
@@ -127,6 +190,12 @@ namespace OneScreen
                       (unsigned long)(uintptr_t)fake_heap_start, (unsigned long)(uintptr_t)fake_heap_end,
                       (unsigned long)s_damaged, (unsigned long)s_cleared);
         return t;
+    }
+
+    void HeapGuardBreakPointerForTest(void)
+    {
+        // As PuggyPup's log: the list array pointer overwritten with UTF-16 text.
+        _REENT_MP_FREELIST(_REENT) = (struct _Bigint **)(uintptr_t)0x00740066u;
     }
 
     void HeapGuardBreakForTest(void)

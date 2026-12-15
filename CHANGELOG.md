@@ -4,6 +4,28 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.26]
+
+### Fixed
+
+- Crashes and a black screen at 0 FPS caused by Stars Deluxe itself, seen on Windows: as a
+  battle ended (the Team Skull grunt in Vast Poni Canyon, every time) and after using the Ride
+  Pager. Likely also the rare freeze after Hala's grand trial. The plugin ran out of its own
+  working memory (its stack) during battles, and spilled Pokémon and move names into memory it
+  uses for numbers; beta.25's stability check then trusted the damaged value and wrote into the
+  game's code. The plugin now has four times the room, and the stability check verifies that
+  value first and never writes through a damaged one. If the game still crashes or freezes,
+  please send usum-onescreen.log.
+- Battle: after beating one of a trainer's Pokémon, the game asks "Will you switch your
+  Pokémon?". After Yes, the Pokémon list could not be closed with B to keep your current
+  Pokémon in; it acted as if you had to switch. B goes back again.
+- The "Caught!" card showed for a Pokémon received as a gift or from a QR code, with the
+  Pokémon from your last battle on it. It now only shows right after a catch.
+- Poké Finder: when ending a photo session early, the Yes / No could not be clicked while the
+  bottom-screen window was showing. That window now steps aside while a Yes / No takes clicks.
+
+Thanks to stormvile_ and puggypup for the reports, logs and clips.
+
 ## [0.1.0-beta.25]
 
 ### Fixed

@@ -708,6 +708,47 @@ static void TestParty(void)
     deaf.Run(deafMenu, BattleMenu::GoalFrames + 10);
     CHECK(!deafMenu.Busy() && deafMenu.Note() == "The game didn't answer, try again");
     CHECK(deaf.taps.size() <= 3);
+
+    // "Will you switch your Pokemon?" (Shift style, after a foe faints), answered Yes on the
+    // game's own screen: the list comes up after the game's transition (no menu, or a message,
+    // for a while), and B still goes back (PuggyPup, Windows beta.25: Shift bound to B did
+    // nothing). A list after a turn with no question in between stays forced.
+    const GameMenu between[] = { GameMenu::None, GameMenu::Other };
+    for (u32 gapFrames : { 0u, 1u, 6u, 40u })
+        for (GameMenu gapMenu : between)
+        {
+            FakeGame shift;
+            BattleMenu shiftMenu;
+            shift.snap.menu = GameMenu::Command;
+            shift.Run(shiftMenu, 5);
+            shift.snap.menu = GameMenu::None;
+            shift.Run(shiftMenu, 20);
+            shift.snap.menu = GameMenu::Question;
+            shift.snap.question = 0x50;
+            shift.Run(shiftMenu, 10);
+            shift.snap.menu = gapMenu;
+            shift.Run(shiftMenu, gapFrames);
+            shift.snap.menu = GameMenu::Pokemon;
+            shift.Frame(shiftMenu);
+            CHECK(shiftMenu.Page() == BattlePage::Party && !shiftMenu.Forced());
+            shift.Frame(shiftMenu, BattleKeys::B);
+            CHECK(shiftMenu.Busy() && shiftMenu.Note().empty());
+        }
+    FakeGame later;
+    BattleMenu laterMenu;
+    later.snap.menu = GameMenu::Question;
+    later.snap.question = 0x50;
+    later.Run(laterMenu, 10);
+    later.snap.menu = GameMenu::None;
+    later.Run(laterMenu, 10);
+    later.snap.menu = GameMenu::Command;
+    later.Run(laterMenu, BattleMenu::CommandSettleFrames);
+    later.snap.menu = GameMenu::None;
+    later.Run(laterMenu, 60);
+    later.snap.party[0].hp = 0;
+    later.snap.menu = GameMenu::Pokemon;
+    later.Frame(laterMenu);
+    CHECK(laterMenu.Forced());
 }
 
 static void TestBag(void)

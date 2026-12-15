@@ -387,9 +387,12 @@ namespace Screens
         // The game's own "Will you switch your Pokémon?" (after a foe faints) opens the list too,
         // but B goes back from it (tester, 4 Dec: B did nothing); only "Use next Pokémon?" and a
         // faint with no question force a choice.
+        // The question is remembered until the next turn's menu, not only the frame before the
+        // list: the game shows no menu or a message between its Yes and the list (PuggyPup,
+        // Windows beta.25: B did nothing on the list after "Will you switch?" + Yes).
         if (page == BattlePage::Party)
-            m_forced = !m_sentPokemon && !(m_page == BattlePage::Game && m_menu == GameMenu::Question
-                                           && m_lastQuestion != QuestionNextPokemon);
+            m_forced = !m_sentPokemon && !(m_questionThisTurn != 0 && m_questionThisTurn != QuestionNextPokemon
+                                           && m_questionThisTurn != QuestionForgetMove);
         if (page != BattlePage::Hidden)
             m_sentPokemon = false;
         m_description = false;
@@ -900,7 +903,10 @@ namespace Screens
         else
             m_peekGap = 0;
         if (snap.menu == GameMenu::Question)
-            m_lastQuestion = snap.question;
+            m_lastQuestion = m_questionThisTurn = snap.question;
+        else if (!snap.inBattle || snap.menu == GameMenu::Command || snap.menu == GameMenu::Moves
+                 || snap.menu == GameMenu::Bag)
+            m_questionThisTurn = 0;
         if (m_sentHold > 0)
         {
             if ((page == BattlePage::Command || page == BattlePage::Moves) && snap.inBattle && !snap.afterCatch)
