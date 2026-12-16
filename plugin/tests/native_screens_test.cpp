@@ -160,6 +160,17 @@ static void TestOptionsDecode(void)
     FakeScreen two = OptionsList(0, values);
     two.Paint(0, 12, 51, 51, Red);
     CHECK(!DecodeOptions(two.samples.data()).valid);
+    // The last row drawn darker than the Thor shows it (some phones' OpenGL ES):
+    // the cursor's red and the strip still read (16 Dec, Moto g64).
+    FakeScreen dim = OptionsList(4, values);
+    dim.Paint(0, 12, 147, 147, Sample{ 170, 12, 12 });
+    dim.Paint(160, 176, 147, 147, Sample{ 160, 222, 236 });   // Party/Box Manual: no left arrow, the strip shows
+    const OptionsShown dimShown = DecodeOptions(dim.samples.data());
+    CHECK(dimShown.valid && dimShown.row == 4);
+    // The cursor's pink edge alone is not the cursor.
+    FakeScreen pink = OptionsList(0, values);
+    pink.Paint(0, 12, 19, 19, Sample{ 216, 139, 139 });
+    CHECK(!DecodeOptions(pink.samples.data()).valid);
     // A row with neither arrow (sliding in): not valid.
     FakeScreen bare = OptionsList(0, values);
     bare.Paint(160, 316, 83, 83, Strip);

@@ -438,6 +438,12 @@ namespace OneScreen
                     Process::Read16(ro + MartListAt[k] + i * 2, s_martLists[k][i]);
                 s_martLists[k][MartCount[k]] = Link;
             }
+            // The lists first: once a pointer is ours, the original count reads a prefix of our
+            // copy, which is safe. Raising a count while its pointer is still the original would
+            // make the game read one entry past the end of the original list.
+            bool ok = true;
+            for (int k = 0; ok && k < MartLists; k++)
+                ok &= Process::Write32(data + MartPointers + k * 4, (u32)&s_martLists[k][0]);
             // The lengths: three aligned words cover +0x2DD..+0x2E4.
             const u32 w0 = (ro + MartCounts) & ~3u;
             u8 bytes[12];
@@ -448,15 +454,12 @@ namespace OneScreen
             }
             for (int k = 0; k < MartLists; k++)
                 bytes[(ro + MartCounts - w0) + k] = MartCount[k] + 1;
-            bool ok = true;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; ok && i < 3; i++)
             {
                 u32 v;
                 std::memcpy(&v, bytes + i * 4, 4);
                 ok &= Process::Patch(w0 + i * 4, v);
             }
-            for (int k = 0; ok && k < MartLists; k++)
-                ok &= Process::Write32(data + MartPointers + k * 4, (u32)&s_martLists[k][0]);
             s_martResult = ok ? MartDone : MartWriteFailed;
         }
 

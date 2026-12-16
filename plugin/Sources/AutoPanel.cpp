@@ -29,6 +29,7 @@ namespace OneScreen
     static PanelWait s_wait;            // no panel flash between two screens
     static bool s_battleGamePage = false; // the native battle menu is on a game screen it has no page for
     static bool s_largePage = false;      // a page whose bottom screen is the content (the Pokedex habitat map)
+    static bool s_smallPage = false;      // a game screen with no HD page that must not cover the top (PC Battle Team)
     static bool s_override = false;
     static bool s_menuOpen = false;     // X menu, an overlay inside FieldRo
     static int s_fieldState = -1;       // last FieldState() that worked, -1 if none yet
@@ -107,11 +108,13 @@ namespace OneScreen
         if (!s_enabled || s_override || s_scene.empty() || waiting)
             return false;
 
-        const PanelMode want = s_nativeBattle && (s_scene == SceneBattle || s_afterBattle)
+        PanelMode want = s_nativeBattle && (s_scene == SceneBattle || s_afterBattle)
                                ? (s_battleGamePage ? PanelMode::Panel : PanelMode::Off)
                                : s_afterEvolution || s_nativeScreen || s_kisekae ? PanelMode::Off
                                : s_largePage ? PanelMode::Full
                                : (PanelMode)ModeForScene(GetSettings(), s_scene, s_menuOpen);
+        if (s_smallPage && want == PanelMode::Full)
+            want = PanelMode::Panel;
         if (want == GetPanelMode())
         {
             s_wait.wanted = 0;
@@ -145,6 +148,11 @@ namespace OneScreen
     void AutoPanelSetLargePage(bool on)
     {
         s_largePage = on;
+    }
+
+    void AutoPanelSetSmallPage(bool on)
+    {
+        s_smallPage = on;
     }
 
     void AutoPanelSetKisekae(bool on)

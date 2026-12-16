@@ -99,11 +99,12 @@ namespace Lang
             }
             return Take('"');
         }
-        // Skips any value (for keys we don't use, like "note").
-        bool Skip(void)
+        // Skips any value (for keys we don't use, like "note"). Nesting is capped so a damaged
+        // or hostile file can't recurse through the stack.
+        bool Skip(int depth = 0)
         {
             Space();
-            if (p >= end) return false;
+            if (p >= end || depth > 32) return false;
             if (*p == '"') { std::string s; return String(s); }
             if (*p == '{' || *p == '[')
             {
@@ -114,7 +115,7 @@ namespace Lang
                 do
                 {
                     if (open == '{') { std::string k; if (!String(k) || !Take(':')) return false; }
-                    if (!Skip()) return false;
+                    if (!Skip(depth + 1)) return false;
                 } while (Take(','));
                 return Take(close);
             }

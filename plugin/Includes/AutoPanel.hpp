@@ -32,6 +32,9 @@ namespace OneScreen
     void AutoPanelSetBattleGamePage(bool on);
     // A page whose bottom screen is what it shows (the Pokedex habitat map): shown large.
     void AutoPanelSetLargePage(bool on);
+    // A game screen the HD screens have no page for, whose top screen matters too (the PC's
+    // Battle Team): a scene set to the large window gets the corner panel instead.
+    void AutoPanelSetSmallPage(bool on);
     // An HD screen draws this scene in full (Battle Tree format select): no window.
     void AutoPanelSetNativeScreen(bool on);
     // The clothing shop drawn in HD (KisekaeScreen): the panel stays off so the try-on model shows.

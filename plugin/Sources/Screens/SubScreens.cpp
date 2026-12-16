@@ -2,6 +2,7 @@
 #include "Widescreen.hpp"
 #include "Screens/SubScreens.hpp"
 
+#include <cstdio>
 #include <new>
 
 #include <CTRPluginFramework.hpp>
@@ -715,6 +716,24 @@ namespace OneScreen
         }
         else if (args == "status")
             log.push_back(SubScreensStatus());
+        else if (args == "samples")
+        {
+            // The bottom-screen pixels the screen up now samples, as last read (r,g,b at x,y).
+            if (s_active < 0) { log.push_back("screens: none up"); return true; }
+            s_lock.Lock();
+            const std::vector<SamplePoint> &points = s_screens[s_active]->Samples();
+            const size_t count = points.size() < MaxScreenSamples ? points.size() : MaxScreenSamples;
+            std::string line;
+            for (size_t i = 0; i < count; i++)
+            {
+                char b[40];
+                std::snprintf(b, sizeof b, "%d,%d:%u,%u,%u ", points[i].x, points[i].y, s_sampleBuf[i].r, s_sampleBuf[i].g, s_sampleBuf[i].b);
+                line += b;
+                if (line.size() > 200) { log.push_back(line); line.clear(); }
+            }
+            s_lock.Unlock();
+            if (!line.empty()) log.push_back(line);
+        }
         else
             return false;
         return true;

@@ -47808,7 +47808,7 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..5ab06c7 100644
+index c16b95e..df609b9 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -4,6 +4,8 @@
@@ -47854,7 +47854,7 @@ index c16b95e..5ab06c7 100644
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +210,107 @@ class MainActivity :
+@@ -193,6 +210,114 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47906,7 +47906,14 @@ index c16b95e..5ab06c7 100644
 +                            // -> boot and could never reach Settings): stay on this screen once.
 +                            val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
 +                            if (setupDone) starsApplyLightDefaults()
-+                            val crashedLastTime = prefs.getBoolean(STARS_AUTOSTART_PENDING, false)
++                            // Only a real crash counts: a force stop, a swipe away or a low-memory kill while
++                            // starting is not the graphics driver (QA force-stops most likely moved the
++                            // owner's Thor to OpenGL ES, ~10% slower, 15 Dec).
++                            val pendingLastTime = prefs.getBoolean(STARS_AUTOSTART_PENDING, false)
++                            val crashedLastTime = pendingLastTime && starsLastExitWasCrash()
++                            if (pendingLastTime && !crashedLastTime) {
++                                org.citra.citra_emu.utils.Log.info("[Stars Deluxe] closed while starting, but not by a crash: no fallback")
++                            }
 +                            if (crashedLastTime) org.citra.citra_emu.overlay.StarsLogs.keepCrashLog(applicationContext)
 +                            // Closed while starting on Vulkan: switch to OpenGL ES once, say so, and
 +                            // start again (a phone's Vulkan driver closed the game at start: Mali-G68
@@ -47962,7 +47969,7 @@ index c16b95e..5ab06c7 100644
          }
  
          setInsets()
-@@ -455,6 +573,148 @@ class MainActivity :
+@@ -455,6 +580,171 @@ class MainActivity :
                  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                  .build()
          )
@@ -47977,6 +47984,29 @@ index c16b95e..5ab06c7 100644
 +            if (infos.all { it.state == WorkInfo.State.SUCCEEDED }) {
 +                starsStartAfterUpdate()
 +            }
++        }
++    }
++
++    // Stars Deluxe: was the last exit a crash (Java or native, a signal, an ANR)? A force stop,
++    // a swipe away, a low-memory kill or the app closing itself is not. Android 10 has no exit
++    // reasons: counted as a crash there, as before.
++    private fun starsLastExitWasCrash(): Boolean {
++        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return true
++        return try {
++            val am = getSystemService(android.app.ActivityManager::class.java)
++            val info = am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() ?: return true
++            org.citra.citra_emu.utils.Log.info("[Stars Deluxe] last exit reason ${info.reason} (${info.description})")
++            when (info.reason) {
++                android.app.ApplicationExitInfo.REASON_CRASH,
++                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
++                android.app.ApplicationExitInfo.REASON_SIGNALED,
++                android.app.ApplicationExitInfo.REASON_ANR,
++                android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
++                android.app.ApplicationExitInfo.REASON_UNKNOWN -> true
++                else -> false
++            }
++        } catch (e: Exception) {
++            true
 +        }
 +    }
 +
@@ -48368,10 +48398,10 @@ index 0256c3d..c525b39 100644
  
      fun clearCopyInfo() {
 diff --git a/src/android/app/src/main/jni/config.cpp b/src/android/app/src/main/jni/config.cpp
-index f5f80bf..a5aad68 100644
+index f5f80bf..ea3794f 100644
 --- a/src/android/app/src/main/jni/config.cpp
 +++ b/src/android/app/src/main/jni/config.cpp
-@@ -102,6 +102,25 @@ void Config::ReadSetting(const std::string& group, Settings::Setting<Type, range
+@@ -102,22 +102,40 @@ void Config::ReadSetting(const std::string& group, Settings::Setting<Type, range
      }
  }
  
@@ -48395,9 +48425,35 @@ index f5f80bf..a5aad68 100644
 +}
 +
  void Config::ReadValues() {
-     // Controls
+-    // Controls
++    // Controls. Stars Deluxe: always the defaults on the native side, never the INI's lines.
++    // The Kotlin side maps each host key to these fixed codes (A = 700 ...). Newer Azahar
++    // (Nov 2026) saves its own mapping in the same [Controls] lines as "engine:gamepad,code:96"
++    // (the host key code); in a user folder shared with it, those lines bound the 3DS A to 96, so
++    // A / X / Y / Start never registered (AYN Thor Lite tester, 15 Dec: Android then sent its
++    // DPAD_CENTER fallback for each unhandled press). Upstream does the same since then.
      for (int i = 0; i < Settings::NativeButton::NumButtons; ++i) {
-@@ -136,12 +155,22 @@ void Config::ReadValues() {
+-        std::string default_param = InputManager::GenerateButtonParamPackage(default_buttons[i]);
+-        Settings::values.current_input_profile.buttons[i] = android_config->GetString(
+-            "Controls", Settings::NativeButton::mapping[i], default_param);
+-        if (Settings::values.current_input_profile.buttons[i].empty())
+-            Settings::values.current_input_profile.buttons[i] = default_param;
++        Settings::values.current_input_profile.buttons[i] =
++            InputManager::GenerateButtonParamPackage(default_buttons[i]);
+     }
+ 
+     for (int i = 0; i < Settings::NativeAnalog::NumAnalogs; ++i) {
+-        std::string default_param = InputManager::GenerateAnalogParamPackage(default_analogs[i]);
+-        Settings::values.current_input_profile.analogs[i] = android_config->GetString(
+-            "Controls", Settings::NativeAnalog::mapping[i], default_param);
+-        if (Settings::values.current_input_profile.analogs[i].empty())
+-            Settings::values.current_input_profile.analogs[i] = default_param;
++        Settings::values.current_input_profile.analogs[i] =
++            InputManager::GenerateAnalogParamPackage(default_analogs[i]);
+     }
+ 
+     Settings::values.current_input_profile.motion_device = android_config->GetString(
+@@ -136,12 +154,22 @@ void Config::ReadValues() {
      // Core
      ReadSetting("Core", Settings::values.use_cpu_jit);
      ReadSetting("Core", Settings::values.cpu_clock_percentage);
@@ -48420,7 +48476,7 @@ index f5f80bf..a5aad68 100644
      ReadSetting("Renderer", Settings::values.async_presentation);
      ReadSetting("Renderer", Settings::values.async_shader_compilation);
      ReadSetting("Renderer", Settings::values.spirv_shader_gen);
-@@ -149,10 +178,20 @@ void Config::ReadValues() {
+@@ -149,10 +177,20 @@ void Config::ReadValues() {
      ReadSetting("Renderer", Settings::values.use_hw_shader);
      ReadSetting("Renderer", Settings::values.use_shader_jit);
      ReadSetting("Renderer", Settings::values.resolution_factor);
@@ -48441,7 +48497,7 @@ index f5f80bf..a5aad68 100644
      ReadSetting("Renderer", Settings::values.texture_sampling);
      ReadSetting("Renderer", Settings::values.turbo_limit);
      // Workaround to map Android setting for enabling the frame limiter to the format Citra expects
-@@ -187,9 +226,9 @@ void Config::ReadValues() {
+@@ -187,9 +225,9 @@ void Config::ReadValues() {
      // Somewhat inelegant solution to ensure layout value is between 0 and 5 on read
      // since older config files may have other values
      int layoutInt = (int)android_config->GetInteger(
@@ -48453,7 +48509,7 @@ index f5f80bf..a5aad68 100644
      }
      Settings::values.layout_option = static_cast<Settings::LayoutOption>(layoutInt);
      Settings::values.screen_gap =
-@@ -256,6 +295,9 @@ void Config::ReadValues() {
+@@ -256,6 +294,9 @@ void Config::ReadValues() {
  
      // System
      ReadSetting("System", Settings::values.is_new_3ds);

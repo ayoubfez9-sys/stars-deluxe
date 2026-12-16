@@ -144,11 +144,20 @@ namespace OneScreen
         // Cave: "mov r2, r4; ldr pc, [pc, #-4]; .word target" twice (r4 holds the spec).
         const u32 cave[6] = { 0xE1A02004, 0xE51FF004, (u32)&StarsRareRoll,
                               0xE1A02004, 0xE51FF004, (u32)&StarsLockedPid };
-        for (u32 i = 0; i < 6; i++)
-            Process::Patch(Cave + i * 4, cave[i]);
-        Process::Patch(RollSite, BranchLink(RollSite, Cave));
-        Process::Patch(LockSite, BranchLink(LockSite, Cave + 12));
+        bool ok = true;
+        for (u32 i = 0; ok && i < 6; i++)
+            ok = Process::Patch(Cave + i * 4, cave[i]);
+        // Branch into the cave only once all of it is written.
+        if (ok)
+            ok = Process::Patch(RollSite, BranchLink(RollSite, Cave));
+        if (ok)
+            ok = Process::Patch(LockSite, BranchLink(LockSite, Cave + 12));
         __asm__ volatile("svc 0x94" ::: "r0", "memory");
+        if (!ok)
+        {
+            report = "shiny odds: code patch failed";
+            return false;
+        }
         report = "shiny odds: installed (roll 0x320D30, lock 0x320D58)";
         return true;
     }

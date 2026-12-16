@@ -4,6 +4,37 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.27]
+
+### Fixed
+
+- PC boxes, Battle Team tab: the HD boxes kept showing the party there, and with the boxes set to
+  the large window the game's team screen covered the summary on the top screen. On the Battle
+  Team tab the HD boxes now step aside and the game's screen goes in the corner panel, so the
+  summary stays in view. Reported by zentay99.
+- Options: on some phones running OpenGL ES the highlight stopped following the cursor on the
+  last row (Party/Box), so the screen seemed stuck there. The game draws that row a little darker,
+  and those phones darker still; the screen now reads the cursor by its color against the row
+  rather than a fixed brightness. Reported by translesmarnie99 (Moto g64).
+- Android: with a user folder shared with a recent Azahar (November 2026 or newer), the
+  controller's A, X, Y and Start did nothing in game, and B only opened the side menu. That
+  Azahar saves its button mapping into the same config.ini, and the app read those lines as its
+  own. It now ignores them, as Azahar itself does. Reported by kirudei (AYN Thor Lite).
+- Android: closing the app in its first 20 seconds (swiping it away, Force stop, or the system
+  freeing memory) counted as a crash, so the next start moved Vulkan to OpenGL ES, which runs the
+  overworld about 10% slower on some phones. Now only a real crash does that (Android 11 and
+  newer; Android 10 keeps the old check). If yours was switched, set Settings > Graphics >
+  Graphics API back to Vulkan.
+- 60 fps: one frame where the player couldn't be read during a scene change made the walk
+  speeds get halved a second time (quarter speed at 60 fps, half speed after turning 60 fps off,
+  until the next map). The speeds are now only saved and halved once per map.
+- Shiny odds: if one of its code writes ever failed, the game could still jump into the half-written
+  part at the next wild encounter. It now checks every write first and reports the failure.
+- Link Cable mart: the list writes now go in a safe order, so a failed write can't make the shop
+  show an item from past the end of its list.
+- A damaged or hand-edited translation file nested very deeply could run the plugin out of stack.
+  Nesting is now capped.
+
 ## [0.1.0-beta.26]
 
 ### Fixed

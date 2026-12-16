@@ -10,6 +10,7 @@
 #include "Box.hpp"
 #include "Buttons.hpp"
 #include "Cursor.hpp"
+#include "Framebuffer.hpp"
 #include "Panel.hpp"
 #include "Screens/BoxesGrid.hpp"
 #include "Widescreen.hpp"
@@ -124,9 +125,36 @@ namespace OneScreen
     static BoxesView s_drawView;
 
     static bool BoxesGridOnScreen(const Screen &screen);
+
+    // The PC's Battle Team tab has no HD page (the grid would show the party): the game draws the
+    // team on the bottom screen and the picked Pokemon's summary on the top. The tab is told by its
+    // header bar, purple there (blue on the boxes, yellow on items), read off the game's bottom
+    // screen; the HD boxes then step aside and the game's screen goes in the corner panel rather
+    // than the large window, which covered the summary.
+    static volatile bool s_sampleBottom = false;
+    static volatile u32 s_teamSeen = 0;     // bottom frames in a row with the purple bar
+    static bool s_team = false;
+    static const u32 TeamFrames = 6;
+    static bool IsTeamPurple(u8 r, u8 g, u8 b) { return b > g + 40 && r > g + 5; }
+    static void SampleTeamHeader(const Screen &screen)
+    {
+        static const s16 points[2][2] = { { 4, 4 }, { 150, 3 } };
+        const FbLayout fb = GetLayout(screen);
+        bool purple = true;
+        for (const auto &p : points)
+        {
+            u8 r = 0, g = 0, b = 0;
+            DecodePixel(fb.origin + p[0] * fb.stepX + p[1] * fb.stepY, fb.format, r, g, b);
+            purple = purple && IsTeamPurple(r, g, b);
+        }
+        s_teamSeen = purple ? s_teamSeen + 1 : 0;
+    }
+
     // The Marking card goes after the grid so it is presented later: on top.
     static bool BoxesOnScreen(const Screen &screen)
     {
+        if (!screen.IsTop && s_sampleBottom)
+            SampleTeamHeader(screen);
         const bool drew = BoxesGridOnScreen(screen);
         PcMarkingOnScreen(screen);
         return drew;
@@ -926,6 +954,16 @@ namespace OneScreen
         {
             s_yield = false;
             s_details = false;
+            s_teamSeen = 0;
+        }
+        s_sampleBottom = inBox;
+        const bool team = inBox && s_teamSeen >= TeamFrames;
+        if (team != s_team)
+        {
+            s_team = team;
+            AutoPanelSetSmallPage(team);
+            log.push_back(team ? "boxes: Battle Team tab, the game's screen goes in the corner panel"
+                               : "boxes: Battle Team tab left");
         }
 
         // The details page is the game's: if it never shows (or has closed), drop the HD flag
@@ -963,7 +1001,7 @@ namespace OneScreen
             s_game.mode = BoxMode::Modal;
             s_unknown = 0;
         }
-        const bool known = s_game.valid && (s_game.mode != BoxMode::Unknown || (s_shown && s_unknown < UnknownFrames));
+        const bool known = !s_team && s_game.valid && (s_game.mode != BoxMode::Unknown || (s_shown && s_unknown < UnknownFrames));
 
         // The panel: off while the native screen is (about to be) up. A panel
         // turned on while we hold it off is the player's doing: step aside.
@@ -1215,6 +1253,7 @@ namespace OneScreen
                              s_yield ? ", panel on by hand" : "", s_forcedOff ? ", holding panel off" : "",
                              s_capturing ? ", input captured" : "", !s_iconsEnabled ? "off" : s_iconsOpen ? "on" : "not loaded",
                              s_icons.Size(), (unsigned)(s_icons.Bytes() / 1024), Ms(s_drawTicksLast))
+            + Utils::Format(", team bar %lu%s", (unsigned long)s_teamSeen, s_team ? " (battle team, corner panel)" : "")
             + RealCursorText() + (s_view.picker ? Utils::Format(", picker on box %d", s_view.pickCursor + 1) : "");
     }
 }

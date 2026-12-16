@@ -280,9 +280,20 @@ namespace OneScreen
 
     // The value strip's light cyan: (205,253,255), (191,249,255) on the
     // last row. Arrows are grey (118,118,118) or, on the cursor's row, blue.
+    // Loose on purpose: the last row is drawn darker, and some phones' OpenGL ES
+    // shades it darker still (16 Dec, translesmarnie99, Moto g64: the highlight
+    // stuck when the cursor reached Party/Box). Grey and blue stay far below.
     static bool IsStrip(const Sample &s)
     {
-        return s.r > 170 && s.g > 235 && s.b > 235;
+        return s.r > 140 && s.g > 205 && s.b > 205;
+    }
+
+    // The cursor's red: (238,0,0), (204,0,0) on the last row (Thor, both APIs).
+    // Red against the other channels rather than a fixed level, for the same
+    // darker last row; its pink edges ((216,139,139), (251,186,186)) stay out.
+    static bool IsCursorRed(const Sample &s)
+    {
+        return s.r >= 120 && s.r > s.g + 90 && s.r > s.b + 90;
     }
 
     static bool IsPill(const Sample &s)
@@ -299,7 +310,7 @@ namespace OneScreen
             int found = 0;
             for (int c = 0; c < 2; c++)
                 for (int i = 0; i < 5; i++)
-                    if (IsRed(d[4 + c * 5 + i]))
+                    if (IsCursorRed(d[4 + c * 5 + i]))
                     {
                         shown.choice = c;
                         found |= 1 << c;
@@ -316,7 +327,7 @@ namespace OneScreen
         for (int row = 0; row < OptionRows; row++)
         {
             const Sample *s = samples + row * PerRow;
-            if (IsRed(s[0]) || IsRed(s[1]) || IsRed(s[2]) || IsRed(s[3]))
+            if (IsCursorRed(s[0]) || IsCursorRed(s[1]) || IsCursorRed(s[2]) || IsCursorRed(s[3]))
             {
                 shown.row = row;
                 cursorRows++;

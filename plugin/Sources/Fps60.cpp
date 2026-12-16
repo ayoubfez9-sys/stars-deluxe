@@ -909,8 +909,11 @@ namespace OneScreen
                 *(u8 *)(gm + ReqFrameMode) = (u8)mode;
             // Test: a scale of 1 takes every step (the animation runs 2x).
             g_fps60Step = s_testScale >= 0.99f ? 0 : StepFor(s_playerSteady ? 1u : s_alternate);
-            // A new player object (map change) has a fresh table.
-            if (MoveTable() != s_table)
+            // A new player object (map change) has a fresh table. A frame where the table can't
+            // be read (0) is not a new table: keep s_table so RestoreTable still finds it, and
+            // never save and halve a table we already halved.
+            const u32 table = MoveTable();
+            if (table != 0 && table != s_table)
             {
                 s_table = 0;
                 ScaleTable();
