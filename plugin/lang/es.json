@@ -650,5 +650,113 @@
   "xmenu.short.trainer_passport": {
     "text": "Pasaporte",
     "note": "Small X menu: one short word for Trainer Passport. Max 9"
+  },
+  "bag.pocket.berries": {
+    "text": "Bayas",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.free_space": {
+    "text": "Espacio libre",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.items": {
+    "text": "Objetos",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.key_items": {
+    "text": "Objetos clave",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.medicine": {
+    "text": "Botiquín",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.rotom_powers": {
+    "text": "Poderes Rotom",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.tms": {
+    "text": "MT",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.z_crystals": {
+    "text": "Cristales Z",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket_empty": {
+    "text": "Nada en {pocket}",
+    "note": "HD Bag heading when a pocket is empty; {pocket} is its name. Max 28"
+  },
+  "battle_bag.pocket.balls": {
+    "text": "Poké Balls",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.battle_items": {
+    "text": "Obj. de combate",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.hp_pp": {
+    "text": "Recuperar PS/PP",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.rotom_powers": {
+    "text": "Poderes Rotom",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.status": {
+    "text": "Recuperar estado",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "linkcable.clamperl": {
+    "text": "¿En qué evolucionará Clamperl?",
+    "note": "Clamperl choice card title. Max 32"
+  },
+  "linkcable.description": {
+    "text": "Un cable que conecta consolas. Los Pokémon que\nevolucionan por intercambio evolucionan si se\nusa en ellos. Nunca se desgasta.",
+    "note": "Item description in the Bag and the Poké Mart. Three lines, about 48 characters each, split with \\n"
+  },
+  "linkcable.gorebyss": {
+    "text": "Gorebyss",
+    "note": "Pokémon name on the choice button"
+  },
+  "linkcable.huntail": {
+    "text": "Huntail",
+    "note": "Pokémon name on the choice button"
+  },
+  "linkcable.name": {
+    "text": "Cable Link",
+    "note": "Item name. Max 16"
+  },
+  "linkcable.plural": {
+    "text": "Cables Link",
+    "note": "Item name, plural (\"2 Link Cables\"). Max 16"
+  },
+  "stars.ultra_space.mixed": {
+    "text": "Mixto",
+    "note": "Stars menu value: Ultra Space has both versions' legendaries, half and half. Max 16"
+  },
+  "stars.ultra_space.moon": {
+    "text": "Solo Ultraluna",
+    "note": "Stars menu value: Ultra Space has Ultra Moon's legendaries and Ultra Beasts. Max 16"
+  },
+  "stars.ultra_space.name": {
+    "text": "Ultraespacio: {value}",
+    "note": "Stars menu entry; {value} is Mixed/Ultra Sun only/Ultra Moon only. Max 34"
+  },
+  "stars.ultra_space.note": {
+    "text": "Legendarios del Ultraumbral y Ultraentes: Mixto (de Ultrasol o de Ultraluna, mitad y mitad), Solo Ultrasol o Solo Ultraluna (los de Ultrasol tras capturar los de Ultraluna).",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.ultra_space.sun": {
+    "text": "Solo Ultrasol",
+    "note": "Stars menu value: Ultra Space has only Ultra Sun's legendaries and Ultra Beasts. Max 16"
+  },
+  "stars.outlines.name": {
+    "text": "Contornos: {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.outlines.note": {
+    "text": "Las líneas negras del juego alrededor de Pokémon y personajes: sí (como en el juego) o no. Los modelos ya en pantalla cambian al cargarse de nuevo.",
+    "note": "Stars menu description. Max 200"
   }
 }

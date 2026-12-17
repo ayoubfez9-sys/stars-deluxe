@@ -64954,3 +64954,32 @@ index de747c2..648be45 100644
      if (auto* texture = material->textures[u32(MapType::Normal)]) {
          upload(Type::Custom, texture);
      }
+diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
+index 6de5f96b9..fc1c30a99 100644
+--- a/src/video_core/shader/generator/glsl_shader_gen.cpp
++++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
+@@ -75,7 +75,9 @@ static std::string GetVertexInterfaceDeclaration(bool is_output, bool use_clip_p
+         out += "out gl_PerVertex {\n";
+         // Apple Silicon GPU drivers optimize more aggressively, which can create
+         // too much variance and cause visual artifacting in games like Pokemon.
+-#ifdef __APPLE__
++        // Stars Deluxe: Android too. Mali phones showed black dithered patches on lit models in
++        // cutscenes and battles (Dimensity 8400, Dec 2026): a later pass's equal-depth test misses.
++#if defined(__APPLE__) || defined(__ANDROID__)
+         out += "    invariant vec4 gl_Position;\n";
+ #else
+         out += "    vec4 gl_Position;\n";
+@@ -85,6 +87,13 @@ static std::string GetVertexInterfaceDeclaration(bool is_output, bool use_clip_p
+         }
+         out += "};\n";
+     }
++#ifdef __ANDROID__
++    // Stars Deluxe: OpenGL ES uses non-separable programs, so there is no gl_PerVertex block above;
++    // the same fix there is a plain redeclaration (seen with OpenGL ES on a Mali-G720 too).
++    else if (is_output) {
++        out += "invariant gl_Position;\n";
++    }
++#endif
+ 
+     return out;
+ }

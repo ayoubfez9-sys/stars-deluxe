@@ -650,5 +650,113 @@
   "xmenu.short.trainer_passport": {
     "text": "Pass",
     "note": "Small X menu: one short word for Trainer Passport. Max 9"
+  },
+  "bag.pocket.berries": {
+    "text": "Beeren",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.free_space": {
+    "text": "Freies Fach",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.items": {
+    "text": "Items",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.key_items": {
+    "text": "Basis-Items",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.medicine": {
+    "text": "Medizin",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.rotom_powers": {
+    "text": "Rotom-Kräfte",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.tms": {
+    "text": "TM",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket.z_crystals": {
+    "text": "Z-Kristalle",
+    "note": "HD Bag pocket name, in its header pill. Max 14"
+  },
+  "bag.pocket_empty": {
+    "text": "{pocket}: leer",
+    "note": "HD Bag heading when a pocket is empty; {pocket} is its name. Max 28"
+  },
+  "battle_bag.pocket.balls": {
+    "text": "Pokébälle",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.battle_items": {
+    "text": "Kampf-Items",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.hp_pp": {
+    "text": "KP/AP-Heilung",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.rotom_powers": {
+    "text": "Rotom-Kräfte",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "battle_bag.pocket.status": {
+    "text": "Statusheilung",
+    "note": "Battle Bag pocket name. Max 16"
+  },
+  "linkcable.clamperl": {
+    "text": "Wozu entwickelt sich Perlu?",
+    "note": "Clamperl choice card title. Max 32"
+  },
+  "linkcable.description": {
+    "text": "Ein Kabel, das Spielsysteme verbindet. Pokémon,\ndie sich per Tausch entwickeln, tun das, wenn\nes bei ihnen eingesetzt wird. Nutzt sich nie ab.",
+    "note": "Item description in the Bag and the Poké Mart. Three lines, about 48 characters each, split with \\n"
+  },
+  "linkcable.gorebyss": {
+    "text": "Saganabyss",
+    "note": "Pokémon name on the choice button"
+  },
+  "linkcable.huntail": {
+    "text": "Aalabyss",
+    "note": "Pokémon name on the choice button"
+  },
+  "linkcable.name": {
+    "text": "Linkkabel",
+    "note": "Item name. Max 16"
+  },
+  "linkcable.plural": {
+    "text": "Linkkabel",
+    "note": "Item name, plural (\"2 Link Cables\"). Max 16"
+  },
+  "stars.ultra_space.mixed": {
+    "text": "Gemischt",
+    "note": "Stars menu value: Ultra Space has both versions' legendaries, half and half. Max 16"
+  },
+  "stars.ultra_space.moon": {
+    "text": "Nur Ultramond",
+    "note": "Stars menu value: Ultra Space has Ultra Moon's legendaries and Ultra Beasts. Max 16"
+  },
+  "stars.ultra_space.name": {
+    "text": "Ultraraum: {value}",
+    "note": "Stars menu entry; {value} is Mixed/Ultra Sun only/Ultra Moon only. Max 34"
+  },
+  "stars.ultra_space.note": {
+    "text": "Legendäre der Ultrapforten und Ultrabestien: Gemischt (aus Ultrasonne oder Ultramond, halb und halb), nur Ultrasonne oder nur Ultramond (die aus Ultrasonne, wenn du die aus Ultramond gefangen hast).",
+    "note": "Stars menu description. Max 200"
+  },
+  "stars.ultra_space.sun": {
+    "text": "Nur Ultrasonne",
+    "note": "Stars menu value: Ultra Space has only Ultra Sun's legendaries and Ultra Beasts. Max 16"
+  },
+  "stars.outlines.name": {
+    "text": "Konturen: {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.outlines.note": {
+    "text": "Die schwarzen Randlinien des Spiels um Pokémon und Figuren: an (wie im Spiel) oder aus. Modelle, die schon zu sehen sind, ändern sich beim nächsten Laden.",
+    "note": "Stars menu description. Max 200"
   }
 }

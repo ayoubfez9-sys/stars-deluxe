@@ -37,6 +37,13 @@ backend only (Android and Apple-silicon Macs); other backends clear as before. I
 `stars-deluxe.patch`, `SVC::InvalidateEntireInstructionCache` calls the new
 `InvalidateChangedCode` for the running process.
 
+In `stars-deluxe.patch`, the generated vertex shaders declare `gl_Position` invariant on Android
+as well as Apple (upstream does it on Apple only). Without it, Mali phones (seen on a Dimensity 8400,
+Dec 2026) drew black dithered patches on lit character and Pokémon models in cutscenes and battles:
+the game draws those models again in a later pass that keeps only pixels of equal depth, and the
+positions came out slightly different between shaders. Vulkan gets it in the `gl_PerVertex` block;
+OpenGL ES (non-separable programs, no such block) gets a plain `invariant gl_Position;`.
+
 Notes: without `git-lfs`, check out `externals/teakra` with the LFS filter disabled
 (`git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false reset --hard`).
 

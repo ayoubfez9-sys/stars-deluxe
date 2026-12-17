@@ -650,5 +650,13 @@
   "xmenu.short.trainer_passport": {
     "text": "Dresseur",
     "note": "Small X menu: one short word for Trainer Passport. Max 9"
+  },
+  "stars.outlines.name": {
+    "text": "Contours : {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.outlines.note": {
+    "text": "Les traits noirs du jeu autour des Pokémon et des personnages : oui (comme dans le jeu) ou non. Les modèles déjà affichés changent au prochain chargement.",
+    "note": "Stars menu description. Max 200"
   }
 }

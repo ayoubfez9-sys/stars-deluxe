@@ -904,10 +904,13 @@ namespace Theme
             if (tag != 0)
             {
                 // Tagged: always drawn (a sliver at zero), so the host can drain it to empty,
-                // turning yellow and red as it passes those levels.
+                // turning yellow and red as it passes those levels. The host paints a drain in the
+                // tag's colours and a bar at rest in its own, so the sliver is all but clear: an
+                // opaque one stayed on a fainted Pokemon's plate as a thin red "almost out" (alpha
+                // 0 would be dropped from the list, and the tag would land on the next shape).
                 canvas.TagHpFill(tag, ms, r.w, HpGreenR, HpYellowR, HpRedR);
                 canvas.FillRoundRect(Rect{ r.x, r.y, fill > 0 ? std::max<s32>(fill, r.h) : 1, r.h },
-                                     fill > 0 ? radius : 0, right);
+                                     fill > 0 ? radius : 0, fill > 0 ? right : Rgb(right.r, right.g, right.b, 1));
             }
             else if (fill > 0)
                 canvas.FillRoundRect(Rect{ r.x, r.y, std::max<s32>(fill, r.h), r.h }, radius, right);

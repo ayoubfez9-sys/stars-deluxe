@@ -250,7 +250,10 @@ Delete the file to get the defaults back.
 
 ## Known limits
 
-- No online play (Festival Plaza's Battle / Trade, Quick Link, QR Scanner).
+- No online play (Festival Plaza's Battle / Trade, Quick Link).
+- QR Scanner: the Android app has no camera access, so the scanner sees nothing there. On Mac
+  and Windows, the emulator's camera settings (System > Camera, Camera Image Source: Still Image)
+  can show the scanner a QR code saved as an image file; we haven't tested it ourselves.
 - Some rarely used screens are still the game's own, shown in a window: the Pokédex
   search's Shape picker, Poké Pelago's islands, the Photo Album (its menus in the corner,
   the photo in view), Pokémon Refresh and the Rotom map.
@@ -266,9 +269,10 @@ Delete the file to get the defaults back.
   Battle Box); L + R again when you're done.
 - The Ride Pager's + (a ride on the D-pad) is set on the game's own screen too: L + R, then tap +.
 - Opening the Pokédex takes about 4 seconds; most of it is the game's own opening animation.
-- The new HD menus are English only. If you pick another language when starting a new game, the
-  game's own text (names, dialogue, descriptions) follows it but our menu labels stay English,
-  and a few of them may read wrong.
+- The HD menus are translated into Spanish, French, German, Italian and Brazilian Portuguese
+  (by the community; thanks below). They follow your game's language; for Portuguese, set
+  `language = pt-BR` in usum-onescreen.ini. Menu texts added since the last translation show
+  in English until they're translated, and other game languages get English menus.
 - When a Pokémon is sent out, the camera can cut while it is still mid-leap (a large Pokémon for
   one frame) or after a small one has dropped below the close-up. That's the game's own timing.
 - Battles were checked wild, SOS, against trainers in singles and doubles, in a Battle Royal

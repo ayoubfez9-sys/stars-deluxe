@@ -4,6 +4,28 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.28]
+
+### Added
+
+- Stars menu (Select) > Outlines: the game's black edge lines around Pokémon and characters, on
+  (the game's own look) or off (Stars Deluxe's default). Saved to usum-onescreen.ini, where
+  `outlines = on` under [display] already worked. Models already on screen change the next time
+  they load (next area or battle).
+
+### Fixed
+
+- Android: on some phones (seen on Mali GPUs) people and Pokémon in cutscenes and battles were
+  covered in black speckled patches, with both Vulkan and OpenGL ES. The game draws those models
+  in more than one pass, and the emulator's shaders could place them very slightly differently
+  each time. They now compute positions the same way in every pass, as they already did on Mac,
+  which should stop the patches; we have no Mali phone to confirm it, so please tell us if you
+  still see them. Reported by j_080909 and ninjagi07_07241.
+- Battle: a fainted Pokémon's HP bar no longer keeps a thin red sliver at the end.
+- Menu translations: Spanish, German, Italian and Brazilian Portuguese now cover every HD-menu
+  text; 25 had still shown in English. The Known limits in PLAYING.md now describe the
+  translations and the QR Scanner as they are.
+
 ## [0.1.0-beta.27]
 
 ### Fixed

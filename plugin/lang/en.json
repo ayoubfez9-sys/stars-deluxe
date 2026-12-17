@@ -483,6 +483,14 @@
     "text": "Toggle instant typing. Page ends still need a press. Saved to usum-onescreen.ini.",
     "note": "Stars menu description. Max 200"
   },
+  "stars.outlines.name": {
+    "text": "Outlines: {value}",
+    "note": "Stars menu entry; {value} is on/off. Max 30"
+  },
+  "stars.outlines.note": {
+    "text": "The game's black edge lines around Pokemon and characters: on (the game's look) or off. Models already on screen change when they next load.",
+    "note": "Stars menu description. Max 200"
+  },
   "stars.panel.name": {
     "text": "Bottom screen on top",
     "note": "Stars menu entry (always-on switch). Max 30"

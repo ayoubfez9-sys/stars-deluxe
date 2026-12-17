@@ -13,6 +13,7 @@
 
 #include "UI/GameAssets.hpp"
 #include "UI/Layout.hpp"
+#include "UI/Record.hpp"
 #include "UI/Theme.hpp"
 #include "UI/ThemeDemo.hpp"
 
@@ -830,6 +831,62 @@ static void TestWrap(void)
     CHECK(T::WrapText("  two  spaces ", 1000, T::TextSize::Small, 3) == std::vector<std::string>{ "two spaces" });
 }
 
+// The tagged HP bar (battle plates, host-drawn): the fill after its HP tag, recorded for one value.
+static bool RecordedHpFill(u32 hp, u32 maxHp, Rect &fill, Color &colour)
+{
+    Record::Block &block = Record::BlockForTest();
+    Record::Init();
+    static std::vector<u8> pixels(400 * 240 * 3, 0);
+    const Surface surface{ pixels.data(), 3, 400 * 3, PixelFormat::BGR8, 400, 240 };
+    static int owner = 0;
+    const int slot = Record::Begin(&owner, Rect{ 0, 0, 400, 240 }, 0);
+    if (slot < 0)
+        return false;
+    Canvas canvas(surface);
+    canvas.SetRecord(slot);
+    Theme::DrawHpBar(canvas, Rect{ 10, 10, 120, 6 }, hp, maxHp, 101, 750);
+    const Record::Slot &s = block.slot[slot];
+    bool tagged = false, found = false;
+    for (u32 at = 0; at + 4 <= s.used;)
+    {
+        const u8 op = s.data[at];
+        const u32 size = (u32)s.data[at + 1] * 4;
+        if (size < 4 || at + size > s.used)
+            break;
+        if (op == Record::OpTag && size >= 8 && s.data[at + 6] == Record::TagHpFill)
+            tagged = true;
+        else if (tagged && op == Record::OpFillRect)
+        {
+            int16_t v[4];
+            std::memcpy(v, s.data + at + 4, 8);
+            fill = Rect{ v[0] / 8, v[1] / 8, v[2] / 8, v[3] / 8 };
+            colour = Color{ s.data[at + 12], s.data[at + 13], s.data[at + 14], s.data[at + 15] };
+            found = true;
+            break;
+        }
+        at += size;
+    }
+    Record::Hide(&owner);
+    return found;
+}
+
+static void TestTaggedHpBar(void)
+{
+    Rect fill{};
+    Color colour{};
+    // At 0 the tag still has its rect (the host drains to it), but it shows nothing once there:
+    // a red sliver stayed on a fainted Pokemon's plate.
+    CHECK(RecordedHpFill(0, 714, fill, colour));
+    CHECK(fill.w == 1 && colour.a <= 1);
+    CHECK(RecordedHpFill(0, 1, fill, colour));      // Shedinja
+    CHECK(fill.w == 1 && colour.a <= 1);
+    // 1 HP is still drawn, in full red.
+    CHECK(RecordedHpFill(1, 714, fill, colour));
+    CHECK(fill.w == 6 && colour.a == 255 && colour.r == 0xFF && colour.g == 0x00);
+    CHECK(RecordedHpFill(1, 1, fill, colour));
+    CHECK(fill.w == 120 && colour.a == 255);
+}
+
 int main(int argc, char **argv)
 {
     TestWrap();
@@ -839,6 +896,7 @@ int main(int argc, char **argv)
     TestFlim();
     TestFont();
     TestThemeHelpers();
+    TestTaggedHpBar();
     TestDraw(argc > 1 ? argv[1] : nullptr);
     if (s_failures != 0)
     {

@@ -681,6 +681,7 @@ namespace CTRPluginFramework
     static MenuEntry *s_battleSizeEntry = nullptr;
     static MenuEntry *s_textEntry = nullptr;
     static MenuEntry *s_speedEntry = nullptr;
+    static MenuEntry *s_outlineEntry = nullptr;
 
     static MenuEntry *s_shinyEntry = nullptr;
     static MenuEntry *s_uspaceEntry = nullptr;
@@ -1191,7 +1192,7 @@ namespace CTRPluginFramework
         {
             RefreshMenuNames();
             for (MenuEntry *e : { s_panelEntry, s_bottomEntry, s_autoEntry, s_layoutEntry, s_partyBarEntry, s_battleSizeEntry, s_textEntry,
-                                  s_resetNowEntry, s_quickEntry, s_shinyEntry, s_uspaceEntry, s_speedEntry, s_pcEntry, s_photoEntry, s_saveEntry,
+                                  s_resetNowEntry, s_quickEntry, s_shinyEntry, s_uspaceEntry, s_speedEntry, s_outlineEntry, s_pcEntry, s_photoEntry, s_saveEntry,
                                   s_viewEntry, s_reloadEntry })
                 if (e != nullptr)
                     WriteLog("menu: " + e->Name(), false);
@@ -2362,6 +2363,9 @@ namespace CTRPluginFramework
                                                            : TR("stars.battle_speed.normal", "Normal", "Stars menu value (battle speed). Max 10"));
         }
         note(s_speedEntry, TR("stars.battle_speed.note", "Cycle Normal, Fast, Instant for message waits and HP/EXP bars. Saved to usum-onescreen.ini.", "Stars menu description. Max 200"));
+        if (s_outlineEntry != nullptr)
+            s_outlineEntry->Name() = Titled(TR("stars.outlines.name", "Outlines: {value}", "Stars menu entry; {value} is on/off. Max 30"), OnOff(settings.outlines));
+        note(s_outlineEntry, TR("stars.outlines.note", "The game's black edge lines around Pokemon and characters: on (the game's look) or off. Models already on screen change when they next load.", "Stars menu description. Max 200"));
         if (s_autoEntry != nullptr)
             s_autoEntry->Name() = Titled(TR("stars.auto_panel.name", "Auto panel: {value}", "Stars menu entry; {value} is on/off. Max 30"), OnOff(OneScreen::AutoPanelEnabled()));
         note(s_autoEntry, TR("stars.auto_panel.note", "Switch between following the scene and staying as set. "
@@ -2499,6 +2503,18 @@ namespace CTRPluginFramework
     static void CycleBattleLayout(MenuEntry *entry)
     {
         SetBattleLayout(OneScreen::NextBattleLayout(OneScreen::BattleScreenLayout()), "menu");
+        RefreshMenuNames();
+    }
+
+    static void ToggleOutlines(MenuEntry *entry)
+    {
+        (void)entry;
+        OneScreen::Settings settings = OneScreen::GetSettings();
+        settings.outlines = !settings.outlines;
+        OneScreen::SetSettings(settings);
+        WriteLog(OneScreen::SetModelOutlines(settings.outlines), false);
+        std::string text;
+        SaveSetting("display", "outlines", settings.outlines ? "on" : "off", text);
         RefreshMenuNames();
     }
 
@@ -2673,6 +2689,9 @@ namespace CTRPluginFramework
         s_speedEntry = new MenuEntry("Battle speed", nullptr, CycleBattleSpeed,
             "Cycle Normal, Fast, Instant for message waits and HP/EXP bars. Saved to usum-onescreen.ini.");
         menu += s_speedEntry;
+        s_outlineEntry = new MenuEntry("Outlines", nullptr, ToggleOutlines,
+                                       "The game's black edge lines around Pokemon and characters: on or off. Saved to usum-onescreen.ini.");
+        menu += s_outlineEntry;
         menu += s_pcEntry = new MenuEntry("Open PC (Boxes)", nullptr, OpenPc,
                               "Open the PC boxes here, as at a Pokemon Center PC. Works in the overworld "
                               "when nothing else is going on; they open when this menu closes. "
