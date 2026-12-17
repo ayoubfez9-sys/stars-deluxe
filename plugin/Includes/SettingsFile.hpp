@@ -36,6 +36,13 @@ namespace OneScreen
     // in Options stays.
     bool MigrateOldRotomDefault(std::string &text);
 
+    // Up to beta.28 the default battle size was medium, written as `battle_size = medium` under
+    // the comment "medium (default), small (80 %, ...)". Small is the default from 17 Dec (owner:
+    // the HUD covered too much of the battle). When that old comment is still there, it becomes
+    // the new one and a `medium` value becomes `small`, once (true if changed); other values
+    // stay, and a file with the new comment is left alone, so a later choice of Medium stays.
+    bool MigrateOldBattleSizeDefault(std::string &text);
+
     // [battle] layout values: classic, bar, rail (case-insensitive, '-', '_'
     // and spaces ignored). Invalid input leaves `out` unchanged.
     bool ParseBattleLayout(const std::string &value, BattleLayout &out);

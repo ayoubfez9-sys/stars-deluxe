@@ -63,6 +63,7 @@ namespace OneScreen
         BattleMon clients[4][6];
         BattleKind kind = BattleKind::Unknown;
         u8 battleType = 0xFF, battleFormat = 0xFF;
+        bool link = false;      // a link battle (online builds set it; the game shows its match / move clock at the left)
         // The player's battle party in battle order (slot 0 = the active
         // battler); what the battle Pokémon list shows, slot by slot.
         BattleMon party[6];

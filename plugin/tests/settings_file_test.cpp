@@ -217,6 +217,40 @@ static void TestOldRotomDefault(void)
     CHECK(last.size() >= 18 && last.compare(last.size() - 18, 18, "rotom_style = game") == 0);
 }
 
+// beta.28 and older wrote `battle_size = medium` as the default: it becomes small once.
+static void TestOldBattleSizeDefault(void)
+{
+    const std::string oldBlock =
+        "[battle]\n"
+        "; Battle display size: medium (default), small (80 %, each part toward its corner),\n"
+        "; extra_small (65 %) or minimal (slim name / level / HP bars and compact choices).\n"
+        "; X menu > Options > Battle Size saves it here.\n";
+    std::string text = oldBlock + "battle_size = medium\n\n[speed]\ninstant_text = off\n";
+    CHECK(MigrateOldBattleSizeDefault(text));
+    std::vector<std::string> warnings;
+    CHECK(ParseSettings(text, warnings).battleSize == BattleSize::Small);
+    CHECK(text.find("battle_size = small\n\n[speed]") != std::string::npos);
+    // The comment is the fresh file's now, so a later Medium from Options stays.
+    CHECK(DefaultSettingsText().find("; Battle display size: small (default: 80 %") != std::string::npos);
+    CHECK(text.find("; Battle display size: small (default: 80 %") != std::string::npos);
+    CHECK(!MigrateOldBattleSizeDefault(text));
+    std::string chosen = SetIniValue(text, "battle", "battle_size", "medium");
+    CHECK(!MigrateOldBattleSizeDefault(chosen));
+    CHECK(ParseSettings(chosen, warnings).battleSize == BattleSize::Medium);
+    // Another size under the old comment keeps its value (the comment is still updated).
+    std::string minimal = oldBlock + "battle_size =  Minimal\n";
+    CHECK(MigrateOldBattleSizeDefault(minimal));
+    CHECK(ParseSettings(minimal, warnings).battleSize == BattleSize::Minimal);
+    // CRLF keeps CRLF; the fresh default is left alone.
+    std::string crlf = "[battle]\r\n; Battle display size: medium (default), small (80 %, each part toward its corner),\r\n"
+                       "battle_size = medium\r\n";
+    CHECK(MigrateOldBattleSizeDefault(crlf));
+    CHECK(crlf.find("battle_size = small\r\n") != std::string::npos);
+    CHECK(crlf.find("corner), medium,\r\n") != std::string::npos);
+    std::string fresh = DefaultSettingsText();
+    CHECK(!MigrateOldBattleSizeDefault(fresh) && fresh == DefaultSettingsText());
+}
+
 int main(void)
 {
     TestReplaceExisting();
@@ -227,6 +261,7 @@ int main(void)
     TestDefaultFile();
     TestLayoutNames();
     TestOldRotomDefault();
+    TestOldBattleSizeDefault();
 
     std::printf("%d checks, %d failed\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;

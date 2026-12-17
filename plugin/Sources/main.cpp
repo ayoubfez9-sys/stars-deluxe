@@ -244,6 +244,18 @@ namespace CTRPluginFramework
                 }
                 WriteLog("settings: the old default Rotom (vector) is now the game's art (rotom_style = game)", false);
             }
+            // A file from beta.28 or older: medium was the default battle size; small is now
+            // (owner, 17 Dec: the HUD covered too much of the battle). Once; Options keeps a later choice.
+            if (OneScreen::MigrateOldBattleSizeDefault(text))
+            {
+                File out;
+                if (File::Open(out, SettingsPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC) == File::SUCCESS)
+                {
+                    out.Write(text.data(), text.size());
+                    out.Close();
+                }
+                WriteLog("settings: the old default battle size (medium) is now small", false);
+            }
             // The 30 fps fix for lighter phones installed over an older build (owner, 5 Dec): their
             // file was written before lighter phones started at 30, so it still says 60 (testers on
             // a Helio G200 and a Dimensity 8300 ran at half speed). Once, on such a phone, the
@@ -1205,6 +1217,8 @@ namespace CTRPluginFramework
             WriteLog(OneScreen::BattleScreenStatus(), false);
         else if (line == "plates")
             WriteLog(OneScreen::BattlePlatesStatus(), false);
+        else if (line == "hudshare")
+            WriteLog(OneScreen::BattleScreenHudShare(), false);
         else if (line == "fasttext")
             WriteLog(OneScreen::FastTextStatus(), false);
         else if (line == "fasttext on" || line == "fasttext off")

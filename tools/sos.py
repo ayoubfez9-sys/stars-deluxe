@@ -106,7 +106,7 @@ def main():
             return 1
         p = plates()
         print(f"turn {turn}: {' '.join(p)}")
-        if "216,58" in p:
+        if "224,48" in p or "216,58" in p:   # the second foe plate (since 17 Dec; before)
             print("SOS")
             t.sh(t.THOR, "shot", "sos-ally")
             return 0

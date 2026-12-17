@@ -4,6 +4,21 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.29]
+
+### Changed
+
+- Battles: the battle display takes much less of the screen. In the same singles battle it
+  covered 32.7 % of the screen at its busiest (HP plates and two message cards) and now
+  covers 12.8 %; with the command menu up, 23.6 % before and 11.2 % now.
+  - Small is the new default Battle Size. If your settings were on the old default (Medium),
+    they move to Small once; pick Medium again in Options > Battle Size to keep it. Medium is
+    also smaller than before (20.0 % at its busiest).
+  - Slimmer HP plates: the foe plates are about a third shorter, your own card is shorter
+    with a smaller party strip under it, and in doubles your partner's plate sits just above
+    your card.
+  - One message card at a time (the newest), sized to its text, instead of a stack of cards.
+
 ## [0.1.0-beta.28]
 
 ### Added

@@ -250,7 +250,7 @@ static void TestBattleLayout(void)
     std::vector<std::string> warnings;
     CHECK(Settings{}.battleLayout == BattleLayout::Bar);
     CHECK(Settings{}.partyBar == PartyBarMode::Menu);
-    CHECK(Settings{}.battleSize == BattleSize::Medium);
+    CHECK(Settings{}.battleSize == BattleSize::Small);
     CHECK(Parse("[battle]\nbattle_size = small\n", warnings).battleSize == BattleSize::Small);
     CHECK(Parse("[battle]\nbattle_size = minimal\n", warnings).battleSize == BattleSize::Minimal);
     CHECK(std::string(BattleSizeName(BattleSize::Minimal)) == "minimal");

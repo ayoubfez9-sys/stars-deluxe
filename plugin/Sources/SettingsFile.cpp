@@ -1,6 +1,8 @@
 #include "SettingsFile.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 
 #include <vector>
 
@@ -301,6 +303,36 @@ namespace OneScreen
         if (pos == text.size() && (text.empty() || text.back() != '\n'))
             replacement.resize(replacement.size() - eol.size());
         text = text.substr(0, at) + replacement + text.substr(pos);
+        return true;
+    }
+
+    bool MigrateOldBattleSizeDefault(std::string &text)
+    {
+        static const char *const Old = "; Battle display size: medium (default), small (80 %, each part toward its corner),";
+        static const char *const New = "; Battle display size: small (default: 80 %, each part toward its corner), medium,";
+        const size_t at = text.find(Old);
+        if (at == std::string::npos || (at > 0 && text[at - 1] != '\n'))
+            return false;
+        const size_t end = at + std::strlen(Old);
+        if (end < text.size() && text[end] != '\n' && text[end] != '\r')
+            return false;
+        text = text.substr(0, at) + New + text.substr(end);
+        // The value as it is now, whatever its spacing or case: every `battle_size =` line.
+        bool medium = false;
+        for (size_t pos = 0; pos < text.size();)
+        {
+            const size_t nl = text.find('\n', pos);
+            const size_t stop = nl == std::string::npos ? text.size() : nl;
+            std::string line;
+            for (size_t i = pos; i < stop; i++)
+                if (text[i] != ' ' && text[i] != '\t' && text[i] != '\r')
+                    line += (char)std::tolower((unsigned char)text[i]);
+            if (line.compare(0, 12, "battle_size=") == 0)
+                medium = line == "battle_size=medium";
+            pos = stop + 1;
+        }
+        if (medium)
+            text = SetIniValue(text, "battle", "battle_size", "small");
         return true;
     }
 }

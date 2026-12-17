@@ -225,12 +225,14 @@ Read when the game starts. The useful ones:
 - `party_bar = menu` (default, `[battle]`): the party bar under your Pokémon in battle shows
   only while you choose a command (it also steps aside during attacks); `always` keeps it up,
   `off` never shows it (the Pokémon command still lists your party).
-- `battle_size = medium` (default, `[battle]`): `small` draws the battle display (plates, party
-  bar, command and move menus, messages) at 80 %, each part toward its own corner. `minimal`
-  draws one slim bar per Pokémon instead of the plates: name, level, HP (with the numbers on
-  your side), a status chip and the shiny star; no types, stat changes or party bar. Also in
-  the game's Options (X menu > Options), as "Battle Size" (Medium / Small / Minimal) under the
-  game's own settings.
+- `battle_size = small` (default, `[battle]`; medium until beta.29): draws the battle display
+  (plates, party bar, command and move menus, messages) at 80 %, each part toward its own
+  corner. `medium` draws it at full size, `extra_small` at 65 %. `minimal` draws one slim
+  bar per Pokémon instead of the plates: name, level, HP (with the numbers on your side), a
+  status chip and the shiny star; no types, stat changes or party bar. Also in the game's
+  Options (X menu > Options), as "Battle Size" (Medium / Small / Extra Small / Minimal) under
+  the game's own settings. A settings file still on the old default (medium) moves to small
+  once, the first time beta.29 or later starts; choosing Medium again keeps it.
 - `fps60 = field` (default): 60 frames per second while walking in the overworld (battles,
   menus, events and riding a Ride Pager Pokémon stay at 30, as the game made them). It runs the game's logic twice as often,
   so it needs the app's emulated CPU clock at 200% and the resolution at 4x or lower (both the

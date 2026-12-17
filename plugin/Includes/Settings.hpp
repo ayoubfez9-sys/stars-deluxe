@@ -90,7 +90,7 @@ namespace OneScreen
         float        aspect = 16.0f / 9.0f;            // Stars Deluxe: 16:9 by default (0: original camera)
         BattleLayout battleLayout = BattleLayout::Bar;   // Stars Deluxe: compact command strip
         PartyBarMode partyBar = PartyBarMode::Menu;      // Stars Deluxe: only while choosing a command
-        BattleSize   battleSize = BattleSize::Medium;
+        BattleSize   battleSize = BattleSize::Small;   // Medium until 17 Dec (MigrateOldBattleSizeDefault)
         MenuSize     menuSize = MenuSize::Medium;
         bool         crystalOnix = true;            // shiny Onix as crystal (the emulator's built-in recolour), owner, 5 Dec
         bool         whiteGengar = true;            // shiny Gengar in white after hex (6hex) (built-in recolour), owner, 6 Dec

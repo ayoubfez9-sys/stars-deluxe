@@ -352,8 +352,28 @@ namespace OneScreen
     // separate "Foe:" window is not needed in HD.
     // The player's plate carries a portrait and the party strip: wider and taller.
     // The foe's plates are a little wider than before: their icon takes the left end.
-    static constexpr UI::Rect PlateArea[PlateCount] = { { 8, 152, 204, 82 }, { 216, 6, 176, 50 },
-                                                        { 8, 104, 156, 50 }, { 216, 58, 176, 50 } };
+    // Slimmer since 17 Dec (owner: the HUD covered too much of the battle): the player's card is
+    // drawn from the bottom of its area up (party strip, then the card), your second Pokemon's
+    // plate grows up from its area's bottom, the foe's down from the top.
+    static constexpr UI::Rect PlateArea[PlateCount] = { { 8, 152, 188, 82 }, { 224, 6, 168, 50 },
+                                                        { 8, 110, 160, 50 }, { 224, 48, 168, 50 } };
+    // A link battle: the game's MATCH TIME / MOVE TIME clock sits at the left (layer y ~120-168),
+    // where your second plate goes; there it sits above the clock, under the message card.
+    static constexpr UI::Rect LinkAllyArea = { 8, 60, 160, 50 };
+    static volatile bool s_linkHud = false;
+
+    // Test (`hudshare`): the panels each HUD layer drew last (plates 0-3, the message card 4), in
+    // layer units, and the battle_size scale they were drawn at: the share of the screen they cover.
+    static constexpr int HudLayers = PlateCount + 1;
+    static UI::Rect s_hudRects[HudLayers][8];
+    static u8 s_hudCount[HudLayers] = {};
+    static float s_hudScale[HudLayers] = {};
+    static int s_hudLayer = -1;      // the layer being drawn now (-1: the Caught! card and others)
+    static void HudNote(const UI::Rect &r)
+    {
+        if (s_hudLayer >= 0 && s_hudLayer < HudLayers && s_hudCount[s_hudLayer] < 8)
+            s_hudRects[s_hudLayer][s_hudCount[s_hudLayer]++] = r;
+    }
 
     // [battle] battle_size = small: the layer drawn at 80 % toward its own screen corner (the
     // corner nearest its middle), so plates stay at the edges and nothing grows into the field.
@@ -543,7 +563,7 @@ namespace OneScreen
         // A status chip under the name pushes the foe's type row down (it ran into the chip and
         // past the plate's edge, seen on the "Caught!" card for a sleeping Necrozma).
         const bool statusRow = !player && PartyStatusName(plate.status)[0] != 0 && !plate.types.empty();
-        return (player ? 38 : plate.types.empty() ? 30 : 40) + (statusRow ? 4 : 0) + (plate.stages.empty() ? 0 : 11);
+        return (player || plate.types.empty() ? 25 : 36) + (statusRow ? 4 : 0) + (plate.stages.empty() ? 0 : 11);
     }
 
     static void DrawPlate(UI::Canvas &canvas, const Plate &plate, const UI::Rect &area, bool player)
@@ -552,18 +572,20 @@ namespace OneScreen
         // The player's plate grows upward from the bottom edge, the foe's downward.
         const s32 height = PlateHeight(plate, player);
         const UI::Rect r = { area.x, player ? area.Bottom() - height : area.y, area.w, height };
-        canvas.Shadow(r, 10);
-        AlolaGlass(canvas, r, 10);
-        canvas.StrokeRoundRect(r, 10, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
-        // Stars Deluxe: the Pokemon's pixel icon at the left, in a round Alola medallion.
-        s32 left = r.x + 10;
+        HudNote(r);
+        canvas.Shadow(r, 9);
+        AlolaGlass(canvas, r, 9);
+        canvas.StrokeRoundRect(r, 9, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
+        // Stars Deluxe: the Pokemon's pixel icon at the left, in a round Alola medallion (beside
+        // the name and the bar: the plate is only as tall as those two rows, plus the types).
+        s32 left = r.x + 9;
         if (plate.iconReady)
             if (const UI::PokeIcon *icon = UI::Icons::Find(plate.icon))
             {
-                const float mr = std::min(17.0f, r.h / 2.0f - 3.0f);
-                Medallion(canvas, r.x + 4 + mr, r.y + r.h / 2.0f, mr);
-                UI::DrawPokeIcon(canvas, *icon, (s32)(r.x + 4 + mr) - UI::PokeIconW / 2, r.y + (r.h - UI::PokeIconH) / 2 - 1);
-                left = r.x + 42;
+                const float mr = 11.0f, cx = r.x + 4 + mr, cy = r.y + 12.5f;
+                Medallion(canvas, cx, cy, mr);
+                UI::DrawPokeIconIn(canvas, *icon, UI::Rect{ (s32)cx - 14, (s32)cy - 11, 28, 21 }, 255);
+                left = r.x + 30;
             }
         T::TextStyle name;
         name.size = T::TextSize::Small;
@@ -572,7 +594,7 @@ namespace OneScreen
         const std::string level = "Lv." + std::to_string(plate.level);
         // The level as a gold chip, as on the player's card.
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) + 10;
-        const UI::Rect chip = { r.Right() - 8 - lvW, r.y + 3, lvW, 13 };
+        const UI::Rect chip = { r.Right() - 7 - lvW, r.y + 2, lvW, 12 };
         canvas.FillRoundRect(chip, 6, T::SunGold);
         T::TextStyle lv = name;
         lv.align = UI::Align::Center;
@@ -582,8 +604,8 @@ namespace OneScreen
         s32 x = left;
         if (plate.caught)   // the game's caught mark, as a small ball
         {
-            canvas.FillRoundRect(UI::Rect{ x, r.y + 5, 8, 8 }, 4, T::Coral);
-            canvas.FillRect(UI::Rect{ x, r.y + 8, 8, 2 }, T::WindowText);
+            canvas.FillRoundRect(UI::Rect{ x, r.y + 4, 8, 8 }, 4, T::Coral);
+            canvas.FillRect(UI::Rect{ x, r.y + 7, 8, 2 }, T::WindowText);
             x += 11;
         }
         // The name first: the HA pill only when the whole name still fits ("Ty..." on a doubles
@@ -596,23 +618,23 @@ namespace OneScreen
         const s32 nameBox = chip.x - 4 - marks - x;
         T::TextStyle nameStyle = name;
         nameStyle.fit = T::MeasureText(plate.name, T::TextSize::Small) * 11 / 10 > nameBox;
-        const s32 nameW = T::DrawText(canvas, plate.name, UI::Rect{ x, r.y + 2, nameBox, 14 }, nameStyle);
+        const s32 nameW = T::DrawText(canvas, plate.name, UI::Rect{ x, r.y + 1, nameBox, 14 }, nameStyle);
         x += nameW + 4;
         if (plate.gender < 2)
         {
             T::TextStyle g = name;
             g.color = plate.gender == 0 ? UI::Rgb(0x5A, 0xB4, 0xFF) : UI::Rgb(0xFF, 0x7A, 0xA8);
-            x += T::DrawText(canvas, plate.gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", UI::Rect{ x, r.y + 2, 12, 14 }, g) + 3;
+            x += T::DrawText(canvas, plate.gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", UI::Rect{ x, r.y + 1, 12, 14 }, g) + 3;
         }
         if (plate.shiny)
         {
-            T::DrawShiny(canvas, x, r.y + 4);
+            T::DrawShiny(canvas, x, r.y + 3);
             x += 12;
         }
         if (showHa)
         {
             // Its Hidden Ability, as a small pill (was a marker beside the commands).
-            const UI::Rect pill = { x, r.y + 3, 20, 11 };
+            const UI::Rect pill = { x, r.y + 2, 20, 11 };
             canvas.FillRoundRect(pill, 4, T::AccentText);
             T::TextStyle ha;
             ha.size = T::TextSize::Small;
@@ -625,21 +647,23 @@ namespace OneScreen
         s32 barX = left;
         // The status pill (letters inside, the game's colour), then the Pokérus mark.
         if (status[0] != 0)
-            barX += T::DrawStatusPill(canvas, status, barX, r.y + 15) + 4;
-        if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, r.y + 15))
+            barX += T::DrawStatusPill(canvas, status, barX, r.y + 13) + 4;
+        if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, r.y + 13))
             barX += pk + 4;
-        const UI::Rect bar = { barX, r.y + 18, r.Right() - 10 - barX, 6 };
+        // Your side: the HP numbers at the right of the bar's row (they had a row of their own).
+        const std::string hpText = std::to_string(plate.hp) + "/" + std::to_string(plate.maxHp);
+        const s32 hpW = player ? T::MeasureText(hpText, T::TextSize::Small) * 11 / 10 + 2 : 0;
+        const UI::Rect bar = { barX, r.y + 16, r.Right() - 9 - barX - (player ? hpW + 5 : 0), 5 };
         T::DrawHpBar(canvas, bar, plate.hp, plate.maxHp, (u16)(HpTag + (player ? 2 : 1)), HpMs);
         if (player)
         {
             T::TextStyle hp = name;
             hp.align = UI::Align::Right;
-            T::DrawText(canvas, std::to_string(plate.hp) + " / " + std::to_string(plate.maxHp),
-                        UI::Rect{ r.x + 10, r.y + 24, r.w - 20, 13 }, hp);
+            T::DrawText(canvas, hpText, UI::Rect{ r.Right() - 9 - hpW, r.y + 11, hpW, 14 }, hp);
         }
         T::TextStyle note = name;
         note.color = UI::Rgb(0xB8, 0xC4, 0xD6);
-        s32 y = r.y + (status[0] != 0 && !player ? 29 : 25);
+        s32 y = r.y + (status[0] != 0 && !player ? 26 : 22);
         if (!player && !plate.types.empty())
         {
             // Stars Deluxe: the types, quietly: a small dot in the type's colour and the name in
@@ -677,7 +701,7 @@ namespace OneScreen
             y += 13;
         }
         else if (player)
-            y = r.y + 36;
+            y = r.y + 23;
         if (!plate.stages.empty())
             DrawStageChips(canvas, plate.stages, UI::Rect{ left, y, r.Right() - 10 - left, 13 });
     }
@@ -687,18 +711,24 @@ namespace OneScreen
     static void DrawPlayerPlate(UI::Canvas &canvas, const Plate &plate, const Strip &strip, const UI::Rect &area)
     {
         namespace T = UI::Theme;
-        const UI::Rect card = { area.x, area.y, area.w, 50 };
-        canvas.Shadow(card, 12);
-        AlolaGlass(canvas, card, 12);
-        canvas.StrokeRoundRect(card, 12, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
+        // Slim since 17 Dec: name and level on one row, the HP bar with its numbers beside it and
+        // the EXP line under it on the next; the party strip (when shown) at the area's bottom
+        // with the card right above it, so nothing floats when the strip steps aside.
+        const s32 cardH = 36 + (plate.stages.empty() ? 0 : 13);
+        const s32 stripY = area.Bottom() - 24;
+        const UI::Rect card = { area.x, (strip.count > 0 ? stripY - 4 : area.Bottom()) - cardH, area.w, cardH };
+        HudNote(card);
+        canvas.Shadow(card, 10);
+        AlolaGlass(canvas, card, 10);
+        canvas.StrokeRoundRect(card, 10, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
         // Portrait: the game's own icon, crisp pixels, in a round Alola medallion.
-        const UI::Rect frame = { card.x + 4, card.y + 4, 42, 42 };
-        Medallion(canvas, frame.x + frame.w / 2.0f, frame.y + frame.h / 2.0f, 20.0f);
-        // The icon at its own size (the player prefers it to a 2x crop, 2026-11-21).
+        const UI::Rect frame = { card.x + 3, card.y + 3, 30, 30 };
+        const float cx = frame.x + frame.w / 2.0f, cy = frame.y + frame.h / 2.0f;
+        Medallion(canvas, cx, cy, 14.0f);
         if (plate.iconReady)
             if (const UI::PokeIcon *icon = UI::Icons::Find(plate.icon))
-                UI::DrawPokeIcon(canvas, *icon, frame.x + (frame.w - UI::PokeIconW) / 2, frame.y + (frame.h - UI::PokeIconH) / 2 - 1);
-        const s32 x = frame.Right() + 6, right = card.Right() - 8;
+                UI::DrawPokeIconIn(canvas, *icon, UI::Rect{ (s32)cx - 16, (s32)cy - 13, 32, 24 }, 255);
+        const s32 x = frame.Right() + 5, right = card.Right() - 7;
         T::TextStyle name;
         name.size = T::TextSize::Small;
         name.color = T::WindowText;
@@ -706,37 +736,40 @@ namespace OneScreen
         // Level chip, gold, at the right of the name row.
         const std::string level = "Lv." + std::to_string(plate.level);
         const s32 lvW = T::MeasureText(level, T::TextSize::Small) + 10;
-        const UI::Rect chip = { right - lvW, card.y + 4, lvW, 14 };
-        canvas.FillRoundRect(chip, 7, T::SunGold);
+        const UI::Rect chip = { right - lvW, card.y + 3, lvW, 13 };
+        canvas.FillRoundRect(chip, 6, T::SunGold);
         T::TextStyle lv = name;
         lv.color = UI::Rgb(0x0E, 0x1B, 0x2E);
         lv.align = UI::Align::Center;
         lv.outline = UI::Rgb(0, 0, 0, 0);
-        T::DrawText(canvas, level, UI::Rect{ chip.x, chip.y - 1, chip.w, 15 }, lv);
+        T::DrawText(canvas, level, UI::Rect{ chip.x, chip.y - 1, chip.w, 14 }, lv);
         s32 nx = x;
-        const s32 nameW = T::DrawText(canvas, plate.name, UI::Rect{ nx, card.y + 3, chip.x - 18 - nx, 15 }, name);
+        const s32 nameW = T::DrawText(canvas, plate.name, UI::Rect{ nx, card.y + 2, chip.x - 18 - nx, 15 }, name);
         nx += nameW + 3;
         if (plate.gender < 2)
         {
             T::TextStyle g = name;
             g.color = plate.gender == 0 ? UI::Rgb(0x5A, 0xB4, 0xFF) : UI::Rgb(0xFF, 0x7A, 0xA8);
-            nx += T::DrawText(canvas, plate.gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", UI::Rect{ nx, card.y + 3, 12, 15 }, g) + 2;
+            nx += T::DrawText(canvas, plate.gender == 0 ? "\xE2\x99\x82" : "\xE2\x99\x80", UI::Rect{ nx, card.y + 2, 12, 15 }, g) + 2;
         }
         if (plate.shiny)
-            T::DrawShiny(canvas, nx, card.y + 5);
-        // Status chip, then the HP bar (drains on the host).
+            T::DrawShiny(canvas, nx, card.y + 4);
+        // Status chip, then the HP bar (drains on the host) with the HP numbers at its right.
+        const std::string hpText = std::to_string(plate.hp) + "/" + std::to_string(plate.maxHp);
+        const s32 hpW = T::MeasureText(hpText, T::TextSize::Small) * 11 / 10 + 2;
         s32 barX = x;
         const char *status = PartyStatusName(plate.status);
         if (status[0] != 0)
-            barX += T::DrawStatusPill(canvas, status, barX, card.y + 21) + 4;
-        if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, card.y + 21))
+            barX += T::DrawStatusPill(canvas, status, barX, card.y + 18) + 4;
+        if (const s32 pk = T::DrawPokerusMark(canvas, plate.pokerus, barX, card.y + 18))
             barX += pk + 4;
-        T::DrawHpBar(canvas, UI::Rect{ barX, card.y + 25, right - barX, 6 }, plate.hp, plate.maxHp, HpTag, HpMs);
+        const s32 barW = right - hpW - 6 - barX;
+        T::DrawHpBar(canvas, UI::Rect{ barX, card.y + 21, barW, 5 }, plate.hp, plate.maxHp, HpTag, HpMs);
         // EXP: a bright line under the HP bar, filling as the game's own gauge does (3 px: the
         // 2 px line was hard to see, tester .tosenn).
         if (plate.exp >= 0 && plate.level < 100)
         {
-            const UI::Rect track = { barX, card.y + 32, right - barX - 62, 3 };
+            const UI::Rect track = { barX, card.y + 28, barW, 3 };
             canvas.FillRect(track, UI::Rgb(0x05, 0x0C, 0x18, 0xE0));
             // Tagged: the bar fills smoothly as EXP comes in (the game fills it over a
             // second or so; this glides between the steps it reads).
@@ -747,33 +780,33 @@ namespace OneScreen
         hp.align = UI::Align::Right;
         // Counts down with the bar; a new id per Pokemon, so switching doesn't count across.
         canvas.TagNumber((u16)(400 + plate.species % 400), HpMs);
-        T::DrawText(canvas, std::to_string(plate.hp) + " / " + std::to_string(plate.maxHp),
-                    UI::Rect{ x, card.y + 33, right - x, 14 }, hp);
+        T::DrawText(canvas, hpText, UI::Rect{ right - hpW, card.y + 16, hpW, 14 }, hp);
         if (!plate.stages.empty())
-            DrawStageChips(canvas, plate.stages, UI::Rect{ x, card.y + 35, right - x - 62, 13 });
+            DrawStageChips(canvas, plate.stages, UI::Rect{ x, card.y + 34, right - x, 13 });
         // The party strip: icon and HP per Pokemon, the active one framed in gold. No entries
         // means it is hidden ([battle] party_bar, or the HUD stepping aside): no empty outlines.
         for (int i = 0; i < 6 && strip.count > 0; i++)
         {
-            const UI::Rect cell = { area.x + i * 34, area.y + 54, 32, 28 };
+            const UI::Rect cell = { area.x + i * 31, stripY, 28, 24 };
             canvas.Group((u16)(60 + i));     // the strip comes in tile by tile
             if (i >= strip.count)
             {
-                canvas.StrokeRoundRect(cell, 8, UI::Rgb(0xFF, 0xFF, 0xFF, 0x1C), 1);
+                canvas.StrokeRoundRect(cell, 7, UI::Rgb(0xFF, 0xFF, 0xFF, 0x1C), 1);
                 continue;
             }
+            HudNote(cell);
             const bool fainted = strip.hp[i] == 0 && !strip.egg[i];
             // Small lagoon tiles, like the card above them.
-            if (!canvas.Gradient(cell, 8, UI::Rgb(0x2A, 0xB3, 0xC9, 0xD8), UI::Rgb(0x16, 0x84, 0xBC, 0xE0), UI::Rgb(0x15, 0x4F, 0x99, 0xE8)))
-                canvas.FillRoundRect(cell, 8, HudGlass);
-            canvas.StrokeRoundRect(cell, 8, i == 0 ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0x90), i == 0 ? 2 : 1);
+            if (!canvas.Gradient(cell, 7, UI::Rgb(0x2A, 0xB3, 0xC9, 0xD8), UI::Rgb(0x16, 0x84, 0xBC, 0xE0), UI::Rgb(0x15, 0x4F, 0x99, 0xE8)))
+                canvas.FillRoundRect(cell, 7, HudGlass);
+            canvas.StrokeRoundRect(cell, 7, i == 0 ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0x90), i == 0 ? 2 : 1);
             if (strip.ready[i])
                 if (const UI::PokeIcon *icon = UI::Icons::Find(strip.icon[i]))
-                    UI::DrawPokeIconIn(canvas, *icon, UI::Rect{ cell.x, cell.y, 32, 24 }, fainted ? 90 : 255);
+                    UI::DrawPokeIconIn(canvas, *icon, UI::Rect{ cell.x + 1, cell.y, 26, 20 }, fainted ? 90 : 255);
             // Fainted: an empty track (the tagged bar keeps a red sliver at 0 for its drain, which
             // read as "almost out" on a Pokémon that already fainted).
             if (!strip.egg[i])
-                T::DrawHpBar(canvas, UI::Rect{ cell.x + 4, cell.Bottom() - 5, cell.w - 8, 3 }, strip.hp[i], strip.maxHp[i],
+                T::DrawHpBar(canvas, UI::Rect{ cell.x + 3, cell.Bottom() - 4, cell.w - 6, 3 }, strip.hp[i], strip.maxHp[i],
                              fainted ? (u16)0 : (u16)(StripTag + i), HpMs);
             canvas.Group(0);
         }
@@ -795,12 +828,14 @@ namespace OneScreen
     static UI::Rect PlateAreaFor(int i)
     {
         if (s_royalHud && i == 0) return RoyalPlayerArea;
-        return MinimalHud() ? MinimalArea[i] : PlateArea[i];
+        if (MinimalHud()) return MinimalArea[i];
+        return i == 2 && s_linkHud ? LinkAllyArea : PlateArea[i];
     }
 
     static void DrawMinimalPlate(UI::Canvas &canvas, const Plate &plate, const UI::Rect &r, bool mine, u16 hpTag)
     {
         namespace T = UI::Theme;
+        HudNote(r);
         canvas.Shadow(r, 8);
         AlolaGlass(canvas, r, 8);
         canvas.StrokeRoundRect(r, 8, plate.active ? T::SunGold : UI::Rgb(0xFF, 0xFF, 0xFF, 0xB0), plate.active ? 2 : 1);
@@ -966,11 +1001,14 @@ namespace OneScreen
             s_levelDirty = false;
             for (int i = 0; i < PlateCount; i++)
             {
-                if (!s_drawPlates[i].valid) { s_plateLayer[i].Hide(); continue; }
+                if (!s_drawPlates[i].valid) { s_plateLayer[i].Hide(); s_hudCount[i] = 0; continue; }
                 bool fresh = s_platesDirty;
-                // The layer's area follows battle_size (minimal strips are smaller, elsewhere).
+                // The layer's area follows battle_size (minimal strips are smaller, elsewhere) and,
+                // for your second plate, a link battle's clock.
                 const bool minimal = MinimalHud();
-                if (!s_plateLayer[i].Matches(fb) || s_plateMinimal[i] != minimal || s_plateArea[i].w != PlateAreaFor(i).w)
+                const UI::Rect area = PlateAreaFor(i);
+                if (!s_plateLayer[i].Matches(fb) || s_plateMinimal[i] != minimal || s_plateArea[i].x != area.x
+                    || s_plateArea[i].y != area.y || s_plateArea[i].w != area.w)
                 {
                     s_plateLayer[i].Setup(fb, PlateAreaFor(i), 0, nullptr, 0);
                     s_plateMinimal[i] = minimal;
@@ -980,17 +1018,21 @@ namespace OneScreen
                 if (fresh)
                 {
                     UI::Canvas canvas = s_plateLayer[i].Begin();
-                    ScaleBattleLayer(canvas, PlateArea[i]);
+                    ScaleBattleLayer(canvas, area);
                     if (canvas.Recording())
                     {
                         UI::Icons::Lock();
+                        s_hudCount[i] = 0;
+                        s_hudScale[i] = BattleScale();
+                        s_hudLayer = i;
                         if (minimal)
-                            DrawMinimalPlate(canvas, s_drawPlates[i], PlateAreaFor(i), i == 0 || i == 2,
+                            DrawMinimalPlate(canvas, s_drawPlates[i], area, i == 0 || i == 2,
                                              (u16)(HpTag + (i == 0 ? 0 : i == 2 ? 2 : 1)));
                         else if (i == 0)
-                            DrawPlayerPlate(canvas, s_drawPlates[0], s_drawStrip, PlateArea[0]);
+                            DrawPlayerPlate(canvas, s_drawPlates[0], s_drawStrip, area);
                         else
-                            DrawPlate(canvas, s_drawPlates[i], PlateArea[i], i == 2);
+                            DrawPlate(canvas, s_drawPlates[i], area, i == 2);
+                        s_hudLayer = -1;
                         UI::Icons::Unlock();
                     }
                 }
@@ -1000,7 +1042,10 @@ namespace OneScreen
 
             const bool message = s_drawToastCount > 0;
             if (!message)
+            {
                 s_msgLayer.Hide();
+                s_hudCount[PlateCount] = 0;
+            }
             else
             {
                 bool fresh = s_msgDirty;
@@ -1017,51 +1062,49 @@ namespace OneScreen
                     {
                         namespace T = UI::Theme;
                         UI::Icons::Lock();
-                        s32 y = MsgArea.y;
-                        for (int k = 0; k < s_drawToastCount; k++)
+                        s_hudCount[PlateCount] = 0;
+                        s_hudScale[PlateCount] = BattleScale();
+                        // One card since 17 Dec (owner: two stacked cards covered the field): the
+                        // newest message only, as wide as its text, its side shown by the edge
+                        // colour (the Pokemon's icon is on its plate already).
+                        if (s_drawToastCount > 0 && HasInk(s_drawToasts[0].text))
                         {
-                            const Toast &t = s_drawToasts[k];
-                            const UI::PokeIcon *icon = t.side != 0 ? UI::Icons::Find(t.icon) : nullptr;
-                            const s32 textX = icon != nullptr ? 40 : 16;
+                            const Toast &t = s_drawToasts[0];
+                            const s32 textX = 14;
                             const std::vector<std::string> lines = WrapMessage(t.text, MsgArea.w - textX - 8);
                             const s32 n = (s32)lines.size();
-                            if (!HasInk(t.text))
-                                continue;
-                            const s32 h = std::max<s32>(n * 15 + 10, icon != nullptr ? 30 : 0);
-                            if (y + h > MsgArea.Bottom())
-                                break;
-                            const UI::Rect box = { MsgArea.x, y, MsgArea.w, h };
+                            s32 widest = 0;
+                            for (const std::string &line : lines)
+                                widest = std::max<s32>(widest, T::MeasureText(line, T::TextSize::Small) * 11 / 10);
+                            const s32 h = n * 14 + 6;
+                            const UI::Rect box = { MsgArea.x, MsgArea.y, std::min<s32>(MsgArea.w, textX + widest + 14), h };
                             // Seven tags a toast (box, edge, bar, icon, three lines), in the
                             // 300..539 range the toasts have always used.
                             const u16 tag = (u16)(300 + (t.id % 34) * 7);
-                            const bool old = k > 0;
-                            if (!old) canvas.Shadow(box, 12);
+                            s_hudLayer = PlateCount;
+                            HudNote(box);
+                            s_hudLayer = -1;
+                            canvas.Shadow(box, 9);
                             canvas.Tag(tag, 180);
-                            canvas.FillRoundRect(box, 12, old ? UI::Rgb(0x0E, 0x1B, 0x2E, 0x88) : HudGlass);
+                            canvas.FillRoundRect(box, 9, HudGlass);
                             canvas.Tag((u16)(tag + 1), 180);
-                            canvas.StrokeRoundRect(box, 12, T::SurfaceEdge, 1);
+                            canvas.StrokeRoundRect(box, 9, T::SurfaceEdge, 1);
                             // Edge colour by side: lagoon yours, coral the foe's, gold news.
                             const UI::Color edge = t.side == 1 ? T::Lagoon : t.side == 2 ? T::Coral : T::SunGold;
                             canvas.Tag((u16)(tag + 2), 180);
-                            canvas.FillRoundRect(UI::Rect{ box.x + 5, box.y + 6, 3, box.h - 12 }, 1, edge);
-                            if (icon != nullptr)
-                            {
-                                canvas.Tag((u16)(tag + 3), 180);
-                                UI::DrawPokeIcon(canvas, *icon, box.x + 9, box.y + (box.h - UI::PokeIconH) / 2, old ? 150 : 255);
-                            }
+                            canvas.FillRoundRect(UI::Rect{ box.x + 5, box.y + 5, 3, box.h - 10 }, 1, edge);
                             T::TextStyle style;
                             style.size = T::TextSize::Small;
-                            style.color = old ? UI::Rgb(0xB8, 0xC4, 0xD6) : T::WindowText;
-                            canvas.SetReveal(!old);
+                            style.color = T::WindowText;
+                            canvas.SetReveal(true);
                             // Every line the box was sized for: it stopped at two, so a third
                             // line never showed (HXW, beta.9: Kukui's catching tip lost "Ball at it!").
                             for (s32 i = 0; i < n && i < 3; i++)
                             {
                                 canvas.Tag((u16)(tag + 4 + i), 180);
-                                T::DrawText(canvas, lines[i], UI::Rect{ box.x + textX, box.y + 4 + i * 15, box.w - textX - 8, 16 }, style);
+                                T::DrawText(canvas, lines[i], UI::Rect{ box.x + textX, box.y + 2 + i * 14, box.w - textX - 6, 16 }, style);
                             }
                             canvas.SetReveal(false);
-                            y += h + 4;
                         }
                         UI::Icons::Unlock();
                     }
@@ -1559,6 +1602,7 @@ namespace OneScreen
             const bool showMine2 = doubles && state.kind != BattleKind::Royal && LiveBattleRecord(mine2);
             s_twoOwn = doubles && !multi && state.kind != BattleKind::Royal;
             s_royalHud = state.kind == BattleKind::Royal;
+            if (s_linkHud != state.link) { s_linkHud = state.link; s_platesDirty = true; }
             // The player's first plate is always its first active record (state.player can be the
             // second one, while it chooses a move in doubles).
             const BattleMon *mons[PlateCount] = { &state.clients[0][0], &state.opponent, &mine2, &foe2 };
@@ -2294,6 +2338,34 @@ namespace OneScreen
         // True only if the CPU wrote to the frame (see UI::Layer::Present).
         const bool battleDrew = s_layerArea.w > 0 && s_visible && s_layer.Present(fb);
         return learnDrew | battleDrew | infoDrew;
+    }
+
+    // The panels as drawn, each scaled by its layer's battle_size (toward a corner: the area
+    // shrinks by the scale squared), against the 400 x 240 top screen the HUD is laid out on
+    // (shown stretched to the 16:9 screen, which keeps the shares). Rounded corners count as
+    // square, the same way before and after.
+    std::string BattleScreenHudShare(void)
+    {
+        float plates = 0, card = 0;
+        int panels = 0;
+        std::string out = "hudshare:";
+        for (int l = 0; l < HudLayers; l++)
+        {
+            float sum = 0;
+            for (int k = 0; k < s_hudCount[l]; k++)
+            {
+                const UI::Rect &r = s_hudRects[l][k];
+                sum += (float)r.w * r.h;
+                out += Utils::Format(" %c%d[%ld,%ld %ldx%ld]", l == PlateCount ? 'm' : 'p', l, r.x, r.y, r.w, r.h);
+                panels++;
+            }
+            sum *= s_hudScale[l] * s_hudScale[l];
+            (l == PlateCount ? card : plates) += sum;
+        }
+        out += Utils::Format("\n  plates %.1f%%, message card %.1f%%, total %.1f%% of the screen (%d panels, size %s)",
+                             plates * 100.0f / 96000.0f, card * 100.0f / 96000.0f, (plates + card) * 100.0f / 96000.0f, panels,
+                             BattleSizeName(GetSettings().battleSize));
+        return out;
     }
 
     void BattleScreenSetEnabled(bool enabled)

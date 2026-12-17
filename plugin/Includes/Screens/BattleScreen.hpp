@@ -43,6 +43,8 @@ namespace OneScreen
 
     // `battleui`: on/off, the page, and what the menu sees.
     std::string BattleScreenStatus(void);
+    // Test: the share of the screen the HUD's plates and message card cover now (`hudshare`).
+    std::string BattleScreenHudShare(void);
     std::string BattlePlatesStatus(void);
     bool BattleScreenFullTypeBadges(void);
     // The battle menu takes taps itself (phones, Mac): the host's tap block can be lifted.
