@@ -522,14 +522,17 @@ namespace OneScreen
                 m_tapFrame = 0;
                 m_taps = 0;
             }
-            // Page arrow, probe (45 frames, two retries), settle, then slot.
+            // Page arrow, probe (45 frames, two retries), settle (XMenuPageSettle, or
+            // XMenuSamePageSettle with no page turn), then slot.
             const bool page2 = (world.flags & WorldXMenuPage2) != 0;
             if (m_menuPhase == 0)
             {
                 if (m_tapFrame == 0 && world.scene == SceneField && (world.flags & WorldXMenu)
                     && page2 == (m_menuPage == 1))
                 {
+                    // Already on the page: only the short settle (phase 2 counts up to XMenuPageSettle).
                     m_menuPhase = 2;
+                    m_tapFrame = XMenuPageSettle - XMenuSamePageSettle;
                     break;
                 }
                 const LayoutButton *arrow = FindLayoutButton(m_menuPage ? "xmenu.next_page" : "xmenu_page2.prev_page");
@@ -565,7 +568,7 @@ namespace OneScreen
             }
             else if (m_menuPhase == 2)
             {
-                if (++m_tapFrame >= 10)
+                if (++m_tapFrame >= XMenuPageSettle)
                 {
                     m_menuPhase = 3;
                     m_tapFrame = 0;

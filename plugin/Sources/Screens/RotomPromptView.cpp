@@ -46,6 +46,12 @@ namespace OneScreen
         }
     }
 
+    RotoLotoStep RotoLotoStepLoose(u32 state)
+    {
+        const RotoLotoStep step = RotoLotoStepFrom(state);
+        return step == RotoLotoStep::None && (state & 0xFF) != 0 ? RotoLotoStep::Waiting : step;
+    }
+
     // Tags (0x0010, word count, tag ID, arguments) that Rotom's lines use.
     static const u16 TagPlayerName = 0x0100;
     static const u16 TagRotomName = 0x0189;     // what Rotom calls the player
@@ -263,6 +269,17 @@ namespace OneScreen
         }
     }
 
+    RotomKey RotomBadgeTap(const RotomView &view, int x, int y, bool anywhere)
+    {
+        if (view.mode != RotomMode::Ready)
+            return RotomKey::None;
+        if (anywhere)
+            return RotomKey::Talk;
+        const UI::Rect r = RotomArea(view);
+        const UI::Rect near = { r.x - RotomBadgeSlop, r.y - RotomBadgeSlop, r.w + 2 * RotomBadgeSlop, r.h + 2 * RotomBadgeSlop };
+        return Inside(near, x, y) ? RotomKey::Talk : RotomKey::None;
+    }
+
     static std::string Joined(const RotomView &view)
     {
         std::string out;
@@ -286,7 +303,7 @@ namespace OneScreen
             return "reply \"" + Joined(view) + "\"";
         case RotomMode::Loto:
         {
-            static const char *const steps[] = { "none", "intro", "spinning", "result", "fading", "power" };
+            static const char *const steps[] = { "none", "intro", "spinning", "result", "fading", "power", "waiting" };
             return std::string("roto loto ") + steps[(int)view.loto] + " \"" + Joined(view) + "\"";
         }
         }

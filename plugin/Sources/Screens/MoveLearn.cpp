@@ -21,6 +21,8 @@
 #include "UI/ScreenBuffer.hpp"
 #include "Widescreen.hpp"
 
+#include <map>
+
 namespace OneScreen
 {
     using namespace CTRPluginFramework;
@@ -185,6 +187,93 @@ namespace OneScreen
             log.push_back(Utils::Format("move-learn: move data: %u moves from %s", s_moveData.size(), MoveDataGarc));
     }
 
+    // --- Who learns, from the learnsets (beta.29 tester report) ---
+    // In battle the game's question and forget screen named the Pokémon on the field (or the one
+    // before it) while another one learned the move through the EXP Share (Mudbray learning Double
+    // Kick showed Pinsir). The one whose level-up moves teach the new move at its level now is
+    // the learner (PickLearner); -1 when that isn't clear, and then the game's own pointers stand.
+    static std::map<u32, std::vector<LevelMove>> s_learnsets;     // species | form << 16
+
+    static int PickFromLearnsets(u32 sceneManager, u16 move, std::vector<std::string> &log)
+    {
+        const BattleState state = ReadBattle(sceneManager);
+        if (!state.valid || move == 0) return -1;
+        Handle handle = 0;
+        bool opened = false, failed = false;
+        std::vector<LearnCandidate> party;
+        std::string line;
+        for (u32 slot = 0; slot < 6 && slot < state.partyCount[0]; slot++)
+        {
+            const BattleMon &mon = state.party[slot];
+            if (mon.address == 0 || mon.species == 0 || mon.partyIndex > 5) continue;
+            u8 form = 0;
+            if (mon.pokemonParam != 0)
+            {
+                const Pk7 param = ReadPokemonParam(mon.pokemonParam);
+                if (param.form != Pk7Form::Invalid && param.species == mon.species) form = param.altForm;
+            }
+            const u32 key = mon.species | ((u32)form << 16);
+            auto it = s_learnsets.find(key);
+            if (it == s_learnsets.end() && !failed)
+            {
+                if (!opened)
+                {
+                    static const u32 lowPath[3] = { 0, 0, 0 };
+                    const FS_Path archive = { PATH_EMPTY, 1, "" };
+                    const FS_Path file = { PATH_BINARY, sizeof(lowPath), lowPath };
+                    opened = R_SUCCEEDED(FSUSER_OpenFileDirectly(&handle, ARCHIVE_ROMFS, archive, file, FS_OPEN_READ, 0));
+                    failed = !opened;
+                }
+                std::vector<LevelMove> moves;
+                if (opened)
+                {
+                    const RomfsRead read = [handle](uint64_t offset, void *dst, u32 size) {
+                        u32 got = 0;
+                        return R_SUCCEEDED(FSFILE_Read(handle, &got, offset, dst, size)) && got == size;
+                    };
+                    std::string error;
+                    if (!ReadLearnset(read, mon.species, form, moves, error))
+                        log.push_back(Utils::Format("move-learn: learnset %u/%u: ", mon.species, form) + error);
+                }
+                it = s_learnsets.emplace(key, moves).first;
+            }
+            LearnCandidate c;
+            c.id = mon.partyIndex;
+            c.level = mon.level;
+            for (int i = 0; i < 4; i++) c.moves[i] = mon.moves[i];
+            c.learnLevel = it != s_learnsets.end() ? LearnLevel(it->second, move, mon.level) : 0;
+            party.push_back(c);
+            line += Utils::Format(" %u:%u L%u@%u", c.id, mon.species, c.level, c.learnLevel);
+        }
+        if (opened) FSFILE_Close(handle);
+        const int pick = PickLearner(party, move);
+        log.push_back(Utils::Format("move-learn: learnsets for move %u:", move) + line + Utils::Format(" -> %d", pick));
+        return pick;
+    }
+
+    // Console `learnset SPECIES [FORM]`: its level-up moves, read the way PickFromLearnsets does.
+    std::string MoveLearnLearnsetForTest(u16 species, u8 form)
+    {
+        static const u32 lowPath[3] = { 0, 0, 0 };
+        const FS_Path archive = { PATH_EMPTY, 1, "" };
+        const FS_Path file = { PATH_BINARY, sizeof(lowPath), lowPath };
+        Handle handle = 0;
+        if (R_FAILED(FSUSER_OpenFileDirectly(&handle, ARCHIVE_ROMFS, archive, file, FS_OPEN_READ, 0)))
+            return "learnset: can't open the RomFS";
+        const RomfsRead read = [handle](uint64_t offset, void *dst, u32 size) {
+            u32 got = 0;
+            return R_SUCCEEDED(FSFILE_Read(handle, &got, offset, dst, size)) && got == size;
+        };
+        std::vector<LevelMove> moves;
+        std::string error;
+        const bool ok = ReadLearnset(read, species, form, moves, error);
+        FSFILE_Close(handle);
+        if (!ok) return "learnset: " + error;
+        std::string out = Utils::Format("learnset %u/%u:", species, form);
+        for (const LevelMove &m : moves) out += Utils::Format(" %u@%u", m.move, m.level);
+        return out;
+    }
+
     // --- The screen ---
 
     static Screens::MoveLearnMenu s_menu;
@@ -276,6 +365,8 @@ namespace OneScreen
         // The battle's question names the learner from its own message: the most reliable read.
         static u8 askLearner = 0xFF;
         static u16 askMove = 0;
+        static u16 pickMove = 0;        // the move the learnsets were asked about
+        static int pick = -1;           // their answer (a battle-team index), -1 not clear
         s_snap.stage = read.stage;
         if (read.stage == Screens::LearnStage::None)
         {
@@ -285,6 +376,8 @@ namespace OneScreen
             lastParam = 0;
             askLearner = 0xFF;
             askMove = 0;
+            pickMove = 0;
+            pick = -1;
             return;
         }
         if (read.stage == Screens::LearnStage::Ask)
@@ -329,6 +422,31 @@ namespace OneScreen
             learner = askLearner;
             sure = true;
             fieldSlot = false;
+        }
+        // The learnsets name the learner more surely than either pointer (see PickFromLearnsets).
+        if (!read.field && read.newMove != 0)
+        {
+            if (pickMove != read.newMove)
+            {
+                pickMove = read.newMove;
+                pick = PickFromLearnsets(sceneManager, read.newMove, log);
+            }
+            if (pick >= 0)
+            {
+                if (learner != (u8)pick || fieldSlot)
+                {
+                    static u16 s_pickLogged = 0;
+                    if (s_pickLogged != read.newMove)
+                    {
+                        s_pickLogged = read.newMove;
+                        log.push_back(Utils::Format("move-learn: the game pointed at %s %u, the learnsets name %d: kept %d",
+                                                    fieldSlot ? "field slot" : "team", learner, pick, pick));
+                    }
+                }
+                learner = (u8)pick;
+                sure = true;
+                fieldSlot = false;
+            }
         }
         // One learning (question, list, confirmation) is about one Pokémon: keep it until the
         // stage goes back to None. In battle the id read at the confirmation step pointed at

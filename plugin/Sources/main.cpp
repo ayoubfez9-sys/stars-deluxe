@@ -966,6 +966,8 @@ namespace CTRPluginFramework
             const u16 mv[4] = { (u16)f1, (u16)f2, (u16)f3, (u16)f4 };   // test only, Mac instance
             WriteLog(OneScreen::EditFoeMovesForTest(s_game->offsets.sceneManager, mv, 0), false);
         }
+        else if (unsigned lf = 0; line.compare(0, 9, "learnset ") == 0 && std::sscanf(line.c_str(), "learnset %u %u", &a, &lf) >= 1)
+            WriteLog(OneScreen::MoveLearnLearnsetForTest((u16)a, (u8)lf), false);
         else if (line == "movelist")
             WriteLog(OneScreen::MoveListDumpForTest(s_game->offsets.sceneManager), false);
         else if (std::sscanf(line.c_str(), "partyhp %u %u", &a, &b) == 2)
@@ -1951,8 +1953,13 @@ namespace CTRPluginFramework
             WriteLog(OneScreen::CursorStatus(), false);
         }
 
-        // Scene changes are checked four times a second.
-        if (frames % 15 == 0)
+        // Scene changes: every ScenePollFrames frames. They were checked four times a second
+        // (every 15), from before SceneModule kept its answer for the frame and CroModuleOf
+        // remembered modules (Scene.cpp), so every HD screen (Party, Bag, Pokedex, Options,
+        // Passport, Battle Video, Boxes) and the X menu saw its scene up to 15 frames late
+        // (~0.5 s at the menus' 30 fps). The battle line below keeps the old cadence.
+        static const u32 ScenePollFrames = 1;
+        if (frames % ScenePollFrames == 0)
         {
             const std::string now = OneScreen::SceneModule(s_game->offsets.sceneManager);
             if (now != scene)
@@ -1960,7 +1967,9 @@ namespace CTRPluginFramework
                 scene = now;
                 WriteLog("scene: " + (now.empty() ? std::string("(none)") : now), false);
             }
-
+        }
+        if (frames % 15 == 0)
+        {
             static std::string battle;
             const std::string state = scene == "Battle"
                 ? OneScreen::DescribeBattle(OneScreen::ReadBattle(s_game->offsets.sceneManager)) : "";

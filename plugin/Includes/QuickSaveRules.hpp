@@ -17,6 +17,23 @@ namespace OneScreen
         return "";
     }
 
+    // Saving from the open X menu (its own Y, as the player would press it; the native X menu's
+    // Save and Y). The field rules that guard pressing X (walking, talking, an event) are the
+    // game's own here: its menu is up, and its Y decides whether saving is allowed. The X menu
+    // must be up and nothing else running. Before, the native menu closed the game's menu, waited
+    // 20 frames and had the quick save press X to open it again (~70-90 frames more).
+    inline std::string SaveFromMenuRefusal(const PcWorld &w, bool menuUp, bool pending)
+    {
+        if (pending) return "already saving";
+        if (w.pending) return "the PC is opening";
+        if (w.scene.empty()) return "loading";
+        if (w.scene != "FieldRo") return "not in the field (scene " + w.scene + ")";
+        if (w.actionRunning) return "a plugin action is running";
+        if (w.festivalPlaza) return "in Festival Plaza";
+        if (!menuUp || w.fieldState != PcFieldMenu) return "the X menu is not up";
+        return "";
+    }
+
     // FieldMenu ReportDraw +0xE9, established by its SaveStart/SaveMain
     // branches (docs/OFFSETS.md). Unknown values never authorize input.
     inline bool SaveAsk(int state, int choice) { return state == 3 && choice == 0xFF; }
@@ -33,4 +50,6 @@ namespace OneScreen
         }
     };
     const ActionDef &QuickSaveAction(void);
+    // The same from the save question on, started from the open X menu (its Y).
+    const ActionDef &QuickSaveFromMenuAction(void);
 }

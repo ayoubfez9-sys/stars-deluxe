@@ -2,6 +2,12 @@
 
 namespace OneScreen
 {
+    void LetGoPadKeys(PadCaptureState &state, u32 keys)
+    {
+        state.applied &= ~keys;
+        state.suppressed &= ~keys;
+    }
+
     void MaskPadSamples(PadCaptureState &state, u32 request, PadSample *samples, s32 count)
     {
         // Keys dropped from the request since the last read may still be held.

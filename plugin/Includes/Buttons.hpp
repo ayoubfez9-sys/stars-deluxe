@@ -45,6 +45,9 @@ namespace OneScreen
     // fresh press of it; touch likewise until lifted.
     void InputCaptureBegin(u32 keys, bool captureStick, bool captureTouch);
     void InputCaptureEnd(void);
+    // Ends capture, and `keys` still held are not hidden until released (LetGoPadKeys): for
+    // walking keys once a menu closes. The next Begin or End ends the exception.
+    void InputCaptureEndLetGo(u32 keys);
 
     // The current request as one word: keys, plus CaptureStickBits and
     // CaptureTouchBit (InputCapture.hpp). Read by the touch hook.

@@ -95,6 +95,10 @@
     "text": "Photo mode: refused - frame/input unavailable or state changed",
     "note": "Notice when photo mode can't start. Max 64"
   },
+  "notice.rotom_not_ready": {
+    "text": "Rotom isn't ready to chat yet",
+    "note": "Notice when the player presses Up or clicks to talk to Rotom before Rotom wants to talk. Max 40"
+  },
   "notice.save_problem": {
     "text": "Save: {result}",
     "note": "Notice when a quick save didn't happen; {result} is a reason in English. Keep it short"
@@ -398,6 +402,10 @@
   "prompt.yes": {
     "text": "Yes",
     "note": "Answer Yes. Max 10"
+  },
+  "rotom.loto_waiting": {
+    "text": "Roto Loto: press A to go on.",
+    "note": "Rotom's box when the Roto Loto waits for a tap the plugin doesn't know. Max 60"
   },
   "stars.auto_panel.name": {
     "text": "Auto panel: {value}",

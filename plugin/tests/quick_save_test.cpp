@@ -21,6 +21,20 @@ static void Rules()
     w.festivalPlaza = true; CHECK(SaveRefusal(w, false) == "in Festival Plaza"); w.festivalPlaza = false;
     w.eventRunning = true; CHECK(!SaveRefusal(w, false).empty()); w.eventRunning = false;
     w.actionRunning = true; CHECK(!SaveRefusal(w, false).empty());
+    // From the open X menu: the menu state is required, the field-only rules are the game's.
+    {
+        PcWorld m; m.scene = "FieldRo"; m.fieldState = PcFieldMenu;
+        CHECK(SaveFromMenuRefusal(m, true, false).empty());
+        m.eventRunning = true; CHECK(SaveFromMenuRefusal(m, true, false).empty()); m.eventRunning = false;
+        CHECK(SaveFromMenuRefusal(m, false, false) == "the X menu is not up");
+        CHECK(SaveFromMenuRefusal(m, true, true) == "already saving");
+        m.fieldState = 0; CHECK(!SaveFromMenuRefusal(m, true, false).empty()); m.fieldState = PcFieldMenu;
+        m.actionRunning = true; CHECK(!SaveFromMenuRefusal(m, true, false).empty()); m.actionRunning = false;
+        m.festivalPlaza = true; CHECK(!SaveFromMenuRefusal(m, true, false).empty()); m.festivalPlaza = false;
+        m.pending = true; CHECK(!SaveFromMenuRefusal(m, true, false).empty()); m.pending = false;
+        for (const char *scene : { "Battle", "Box", "", "Zukan" })
+        { m.scene = scene; CHECK(!SaveFromMenuRefusal(m, true, false).empty()); }
+    }
     SaveProgress progress;
     progress.Observe(6, 0); CHECK(!progress.done);
     progress.Observe(5, 0); progress.Observe(7, 0); CHECK(!progress.done);
@@ -66,11 +80,12 @@ static void Keys()
 
 // The fake accepts X/Y/A/B only on the correct screens. Delays let the
 // runner exercise real waits, including a write slower than key hold/gap.
-static void Sequence(bool offer, bool complete, bool changePrompt, bool menuRemains, bool rotomChat = false)
+static void Sequence(bool offer, bool complete, bool changePrompt, bool menuRemains, bool rotomChat = false,
+                     bool fromMenu = false)
 {
     ActionRunner runner; std::vector<std::string> log;
-    ActionWorld world{ SceneField, WorldSaveIdle };
-    CHECK(runner.Start(QuickSaveAction(), world, log));
+    ActionWorld world{ SceneField, fromMenu ? WorldXMenu : WorldSaveIdle };
+    CHECK(runner.Start(fromMenu ? QuickSaveFromMenuAction() : QuickSaveAction(), world, log));
     unsigned prev = 0, aCount = 0, xCount = 0, yCount = 0, bCount = 0;
     int saveAt = -1;
     bool changed = false;
@@ -80,7 +95,7 @@ static void Sequence(bool offer, bool complete, bool changePrompt, bool menuRema
         if (saveAt >= 0 && frame == saveAt + 60 && complete)
             world.flags = WorldSaveDone | (menuRemains ? WorldXMenu : rotomChat ? 0 : WorldSaveIdle);
         // Change precisely between WaitFor and the guarded confirmation.
-        if (changePrompt && (world.flags & WorldSaveAsk) && !changed && runner.Status().find("step 5/") != std::string::npos)
+        if (changePrompt && (world.flags & WorldSaveAsk) && !changed && runner.Status().find(fromMenu ? "step 2/" : "step 5/") != std::string::npos)
         {
             const auto out = runner.Update(world, log);
             CHECK(out.keys == 0); world.flags = 0; changed = true; continue;
@@ -97,7 +112,7 @@ static void Sequence(bool offer, bool complete, bool changePrompt, bool menuRema
             world.flags = WorldSaveDone; // No idle-field acknowledgement required.
         }
     }
-    CHECK(!runner.Running()); CHECK(xCount == 1); CHECK(yCount == 1);
+    CHECK(!runner.Running()); CHECK(xCount == (fromMenu ? 0u : 1u)); CHECK(yCount == 1);
     CHECK(aCount == (offer && !changePrompt ? 1u : 0u));
     CHECK(bCount == (offer && complete && !changePrompt && menuRemains ? 1u : 0u));
     CHECK(runner.Succeeded() == (offer && complete && !changePrompt));
@@ -114,6 +129,21 @@ int main()
     Sequence(true, true, true, true);
     Sequence(true, true, false, false);
     Sequence(true, true, false, false, true); // Rotom chat: no X menu or idle flag.
+    // From the open X menu: no X, straight to Y; the same ending.
+    CHECK(CheckAction(QuickSaveFromMenuAction()).empty());
+    for (const auto &step : QuickSaveFromMenuAction().steps) CHECK(step.retries == 0 && !step.optional);
+    CHECK(QuickSaveFromMenuAction().steps.size() + 3 == QuickSaveAction().steps.size());
+    Sequence(true, true, false, true, false, true);
+    Sequence(false, false, false, true, false, true);
+    Sequence(true, true, true, true, false, true);
+    Sequence(true, true, false, false, false, true);
+    Sequence(true, true, false, false, true, true);
+    {
+        ActionRunner m; std::vector<std::string> mlog;
+        CHECK(!m.Start(QuickSaveFromMenuAction(), { SceneField, WorldSaveIdle }, mlog));   // no X menu
+        CHECK(m.Start(QuickSaveFromMenuAction(), { SceneField, WorldXMenu }, mlog));
+        m.Cancel(mlog);
+    }
     ActionRunner r; std::vector<std::string> log;
     CHECK(!r.Start(QuickSaveAction(), { SceneField, 0 }, log));
     CHECK(r.Start(QuickSaveAction(), { SceneField, WorldSaveIdle }, log));

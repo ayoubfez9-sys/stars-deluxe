@@ -522,13 +522,15 @@ namespace OneScreen
         OSD::Run(ActionsOnScreen);
     }
 
-    // Scene names cost a walk over the CRO headers, so read them every few
-    // frames (the probe is per frame).
+    // The scene every frame: SceneModule keeps its answer for the frame pass and CroModuleOf
+    // remembers modules (Scene.cpp), so this is a few checked reads, and a step waiting for a
+    // scene (every X menu entry: "wait-for <scene>") no longer ends up to 4 frames late.
+    // The battle and move-learn reads stay on every 5th frame (the probe is per frame).
     static void ReadWorld(u32 sceneManager, bool now)
     {
+        s_world.scene = SceneModule(sceneManager);
         if (now || QuickSaveRunning() || s_frames % 5 == 0)
         {
-            s_world.scene = SceneModule(sceneManager);
             s_world.flags &= ~(WorldBattleCommand | WorldBattleMoves | WorldLearnAsk | WorldLearnList | WorldLearnConfirm
                                | WorldTrainerBattle | WorldRoyalBattle);
             const BattleState battle = s_world.scene == SceneBattle ? ReadBattle(sceneManager) : BattleState();
@@ -695,7 +697,7 @@ namespace OneScreen
 
     bool ActionStart(const ActionDef &def, u32 sceneManager, std::vector<std::string> &log)
     {
-        if (QuickSaveRunning() && &def != &QuickSaveAction())
+        if (QuickSaveRunning() && &def != &QuickSaveAction() && &def != &QuickSaveFromMenuAction())
         {
             log.push_back("action: refused: quick save is running");
             return false;

@@ -38,8 +38,13 @@ namespace OneScreen
     // Roto Loto (applet +0x100, docs/ROTOM-FIELD.md): 0 none, 3 "It's Roto
     // Loto time!", 5 the reel spins, 6/7 "That's an amazing power!", 8 fading,
     // 9 the power's description. Every step but 8 waits for a touch.
-    enum class RotoLotoStep : u8 { None, Intro, Spinning, Result, Fading, Power };
+    enum class RotoLotoStep : u8 { None, Intro, Spinning, Result, Fading, Power, Waiting };
     RotoLotoStep RotoLotoStepFrom(u32 state);
+    // Job 21 (bug A: "Roto Loto acts up until a restart"): as RotoLotoStepFrom, but any other
+    // non-zero state is Waiting instead of None. Only 0, 3, 5-9 were ever seen; in any other the
+    // plugin showed nothing and took no A while the game waited for a touch on the hidden bottom
+    // screen (any touch goes on while +0x100 is not 0: docs/ROTOM-FIELD.md:163-165).
+    RotoLotoStep RotoLotoStepLoose(u32 state);
 
     // What the plugin reads of Rotom's applet each frame.
     struct RotomReading
@@ -129,6 +134,11 @@ namespace OneScreen
     // question, Answer with `answer` set to the pill under it; on a Roto Loto box, Next anywhere on
     // the box, as A does. None elsewhere, and whenever the keys would do nothing (busy, fading).
     RotomKey RotomTap(const RotomView &view, int x, int y, int &answer);
+    // Job 21: a tap while the "Rotom wants to talk" badge shows. `anywhere` (PC and Mac, where a
+    // click anywhere on the game already meant "talk to Rotom") talks wherever it lands; otherwise
+    // (phones) only on the badge, give or take RotomBadgeSlop pixels. Talk or None.
+    static constexpr int RotomBadgeSlop = 16;
+    RotomKey RotomBadgeTap(const RotomView &view, int x, int y, bool anywhere);
 
     void DrawRotomPrompt(UI::Canvas &canvas, const RotomView &view);
 }

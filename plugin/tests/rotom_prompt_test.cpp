@@ -73,6 +73,26 @@ static void TestTable(void)
     CHECK(RotoLotoStepFrom(0x00010008) == RotoLotoStep::Fading);     // as the u32 read showed it
     CHECK(RotoLotoStepFrom(9) == RotoLotoStep::Power);
     CHECK(RotoLotoStepFrom(1) == RotoLotoStep::None);
+    // Job 21: the loose mapping keeps every known state and calls the rest Waiting.
+    CHECK(RotoLotoStepLoose(0) == RotoLotoStep::None);
+    CHECK(RotoLotoStepLoose(0x00010000) == RotoLotoStep::None);      // low byte 0: no Roto Loto
+    CHECK(RotoLotoStepLoose(3) == RotoLotoStep::Intro);
+    CHECK(RotoLotoStepLoose(0x00010008) == RotoLotoStep::Fading);
+    CHECK(RotoLotoStepLoose(9) == RotoLotoStep::Power);
+    CHECK(RotoLotoStepLoose(1) == RotoLotoStep::Waiting);
+    CHECK(RotoLotoStepLoose(4) == RotoLotoStep::Waiting);
+    CHECK(RotoLotoStepLoose(10) == RotoLotoStep::Waiting);
+    {
+        RotomView w;
+        w.mode = RotomMode::Loto;
+        w.loto = RotoLotoStep::Waiting;
+        RotomSetText(w, "Roto Loto: press A to go on.");
+        CHECK(RotomKeys(w, RotomKeyA, RotomKeyUp) == RotomKey::Next);
+        int answer = -1;
+        const UI::Rect area = RotomArea(w);
+        CHECK(RotomTap(w, area.x + area.w / 2, area.y + area.h / 2, answer) == RotomKey::Next);
+        CHECK(DescribeRotomView(w) == "roto loto waiting \"Roto Loto: press A to go on.\"");
+    }
 }
 
 static void TestLineText(void)
@@ -233,6 +253,24 @@ static void TestTap(void)
     CHECK(RotomTap(badge, RotomBadge.x + 4, RotomBadge.y + 4, answer) == RotomKey::None);
     RotomView none;
     CHECK(RotomTap(none, 200, 120, answer) == RotomKey::None);
+}
+
+// Job 21: taps on the "Rotom wants to talk" badge (phones: on the badge only; PC and Mac: anywhere).
+static void TestBadgeTap(void)
+{
+    RotomView ready;
+    ready.mode = RotomMode::Ready;
+    const UI::Rect b = RotomArea(ready);
+    CHECK(RotomBadgeTap(ready, b.x + b.w / 2, b.y + b.h / 2, false) == RotomKey::Talk);
+    CHECK(RotomBadgeTap(ready, b.x - RotomBadgeSlop, b.y, false) == RotomKey::Talk);
+    CHECK(RotomBadgeTap(ready, b.x - RotomBadgeSlop - 1, b.y, false) == RotomKey::None);
+    CHECK(RotomBadgeTap(ready, 20, 200, false) == RotomKey::None);
+    CHECK(RotomBadgeTap(ready, 20, 200, true) == RotomKey::Talk);
+    RotomView none;
+    CHECK(RotomBadgeTap(none, b.x + 2, b.y + 2, true) == RotomKey::None);
+    RotomView choice;
+    choice.mode = RotomMode::Choice;
+    CHECK(RotomBadgeTap(choice, b.x + 2, b.y + 2, true) == RotomKey::None);
 }
 
 static void TestDescribe(void)
@@ -459,6 +497,7 @@ int main(int argc, char **argv)
     TestWrap();
     TestKeys();
     TestTap();
+    TestBadgeTap();
     TestDescribe();
     TestLayout();
     TestDraw(argc > 1 ? argv[1] : nullptr);

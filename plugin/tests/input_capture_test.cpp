@@ -241,6 +241,29 @@ static void TestEmptyReads()
     CHECK(touch.suppressed);
 }
 
+// The X menu closed with B while Up (and the circle pad) are held: with LetGoPadKeys the game
+// sees them held from the next read (walking goes on); A stays hidden until released.
+static void TestLetGoAtEnd()
+{
+    PadStream pad;
+    ReadConsumer read;
+    pad.Read(0, A | Up | CPadUp);
+    pad.Read(Up | CPadUp | A, A | Up | CPadUp, 0, 120);   // held inside the menu: hidden
+    LetGoPadKeys(pad.state, Up | CPadUp);
+    const PadSample s = pad.Read(Up | CPadUp | A, 0, 0, 120);   // capture ended
+    CHECK((s.held & (Up | CPadUp)) == (Up | CPadUp));
+    CHECK(s.stickY == 120);
+    CHECK((s.held & A) == 0);
+    CHECK(pad.state.suppressed == A);
+    read.Feed(pad.Read(Up | CPadUp, 0, 0, 120));
+    CHECK(pad.state.suppressed == 0);
+    // Without it, the held direction stays hidden (as before).
+    PadStream old;
+    old.Read(Up, Up);
+    const PadSample o = old.Read(Up, 0);
+    CHECK((o.held & Up) == 0 && old.state.suppressed == Up);
+}
+
 int main()
 {
     TestPassThrough();
@@ -253,6 +276,7 @@ int main()
     TestStickMasking();
     TestTouchMasking();
     TestEmptyReads();
+    TestLetGoAtEnd();
 
     if (s_failures == 0)
         std::printf("input_capture_test: all passed\n");

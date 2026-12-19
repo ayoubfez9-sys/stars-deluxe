@@ -34,4 +34,29 @@ namespace OneScreen
 
     // "Physical", "Special", "Status", or "?".
     const char *MoveCategoryName(u8 category);
+
+    // --- Level-up learnsets (move-learn: who is learning, beta.29 tester report) ---
+    // GARC `a/0/1/3`: one entry per species (forms after them), {u16 move, u16 level} pairs ended
+    // by a 0xFFFF move. A form's entry: the personal table (`a/0/1/7`, one 0x54-byte entry per
+    // species) has its first alternate form's index at +0x1C and the form count at +0x20.
+    extern const char *const LearnsetGarc;  // "a/0/1/3"
+    extern const char *const PersonalGarc;  // "a/0/1/7"
+
+    struct LevelMove { u16 move = 0; u16 level = 0; };
+
+    bool ParseLearnset(const std::vector<u8> &entry, std::vector<LevelMove> &moves);
+    // The learnset entry of `form` (0 = the species' own entry) from a personal entry.
+    u32 LearnsetIndex(u16 species, u8 form, const std::vector<u8> &personal);
+    // Reads species + form's level-up moves from a RomFS image.
+    bool ReadLearnset(const RomfsRead &read, u16 species, u8 form, std::vector<LevelMove> &moves, std::string &error);
+    // The level `moves` teaches `move` at: the highest one not above `level`, 0 if none.
+    u16 LearnLevel(const std::vector<LevelMove> &moves, u16 move, u16 level);
+
+    // A party member in battle, for PickLearner: its battle-team id, level, moves and the level
+    // its learnset teaches the new move at (LearnLevel, 0 = never).
+    struct LearnCandidate { u8 id = 0xFF; u16 level = 0; u16 moves[4] = {}; u16 learnLevel = 0; };
+    // Who is learning `move`: a Pokémon with four moves, none of them `move`, whose learnset
+    // teaches it at its level now; else, if no one has it at exactly its level, the only one that
+    // learns it by its level. -1 if no one or more than one (then the game's own screen shows).
+    int PickLearner(const std::vector<LearnCandidate> &party, u16 move);
 }

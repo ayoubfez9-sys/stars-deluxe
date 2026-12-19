@@ -124,6 +124,12 @@ namespace OneScreen
     // next one is a new touch / press.
     const u32 ActionHoldFrames = 6;
     const u32 ActionGapFrames  = 2;
+    // An X menu entry step waits this long after the game turned its page (the page slides in),
+    // and only XMenuSamePageSettle when the entry is on the page already showing: the menu
+    // probe then matches the menu at rest, so the 10 frames (~0.33 s at the menu's 30 fps)
+    // bought nothing. A tap the game drops is tapped again by the X menu (XMenu.cpp).
+    const u32 XMenuPageSettle     = 10;
+    const u32 XMenuSamePageSettle = 2;
 
     ActionStep StepTap(const char *button, u32 frames = ActionHoldFrames);
     ActionStep StepBattlePower(bool z);

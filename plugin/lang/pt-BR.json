@@ -758,5 +758,13 @@
   "stars.outlines.note": {
     "text": "As linhas pretas do jogo em volta de Pokémon e personagens: sim (como no jogo) ou não. Modelos já na tela mudam ao carregar de novo.",
     "note": "Stars menu description. Max 200"
+  },
+  "notice.rotom_not_ready": {
+    "text": "Rotom ainda não quer conversar",
+    "note": "Notice when the player presses Up or clicks to talk to Rotom before Rotom wants to talk. Max 40"
+  },
+  "rotom.loto_waiting": {
+    "text": "Roto Loto: aperte A para continuar.",
+    "note": "Rotom's box when the Roto Loto waits for a tap the plugin doesn't know. Max 60"
   }
 }

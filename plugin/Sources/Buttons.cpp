@@ -28,6 +28,7 @@ namespace OneScreen
     // Capture request, written by the plugin thread with one store. Only the
     // hook touches s_capture, so ending capture can't race with its update.
     static volatile u32 s_captureRequest = 0;
+    static volatile u32 s_captureLetGo = 0;    // InputCaptureEndLetGo: not hidden after the end
     static PadCaptureState s_capture;
 
     // The latest read before masking (real input plus injected), for plugin menus.
@@ -202,6 +203,11 @@ namespace OneScreen
                 out[i].pressed &= ~hide;
             }
         }
+        {
+            const u32 letGo = s_captureLetGo;
+            if (letGo != 0)
+                LetGoPadKeys(s_capture, letGo & ~s_captureRequest);
+        }
         MaskPadSamples(s_capture, s_captureRequest, out, n);
         {
             PadLogEntry &e = s_padLog[s_padLogPos++ & 63];
@@ -349,6 +355,7 @@ namespace OneScreen
 
     void InputCaptureBegin(u32 keys, bool captureStick, bool captureTouch)
     {
+        s_captureLetGo = 0;
         s_captureRequest = (keys & ~(CaptureStickBits | CaptureTouchBit))
                            | (captureStick ? CaptureStickBits : 0)
                            | (captureTouch ? CaptureTouchBit : 0);
@@ -356,6 +363,13 @@ namespace OneScreen
 
     void InputCaptureEnd(void)
     {
+        s_captureLetGo = 0;
+        s_captureRequest = 0;
+    }
+
+    void InputCaptureEndLetGo(u32 keys)
+    {
+        s_captureLetGo = keys;
         s_captureRequest = 0;
     }
 

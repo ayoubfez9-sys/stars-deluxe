@@ -17,6 +17,7 @@
 #include "Screens/Map.hpp"
 #include "Screens/RotomPromptView.hpp"
 #include "Screens/Dialogue.hpp"
+#include "Lang.hpp"
 #include "UI/Record.hpp"
 #include "UI/Device.hpp"
 #include "UI/Assets.hpp"
@@ -99,6 +100,21 @@ namespace OneScreen
     static u32  s_captureMask = 0;
     static bool s_reopenMap = false;        // the map was open when a box came: open it again after
     static std::string s_lastLog;           // the last "rotom: <view>" line, so each view is logged once
+    // Job 21 (bug A, "Rotom ignores me"): Up or a click while Rotom isn't ready did nothing at all, with
+    // no sign why (Rotom is only ready about every 5 minutes, and never in the first minutes after
+    // Continue: docs/ROTOM-FIELD.md:121-124). A short notice says so. "rotom hint on|off".
+    static bool s_notReadyHint = true;
+    static u32  s_hintAt = 0;               // frame of the last hint (0: none yet)
+    static const u32 HintEvery = 150;       // at most one hint per 5 s
+    static bool s_inFieldNow = false, s_menuNow = false;
+    // Job 21 (bug A): a Roto Loto state the plugin doesn't know (not 3, 5-9) left the Loto waiting on
+    // the hidden bottom screen with nothing shown and A not taken. With this on, such a state that
+    // holds LotoWaitFrames shows a Roto Loto box whose A taps the text box. Off by default (the
+    // unknown states were never seen); "rotom lotoany on|off". The log line below is always on.
+    static bool s_lotoAny = false;
+    static u32  s_lotoSince = 0;            // frame the Roto Loto state last changed
+    static u32  s_lotoLogged = 0;           // the unknown state last logged as held (0: none)
+    static const u32 LotoWaitFrames = 30, LotoStuckFrames = 300;
 
     // --- OSD callback ---
 
@@ -415,6 +431,30 @@ namespace OneScreen
     static const u32 BadgeFullFrames = 300;
     static u32 s_readySince = 0;            // frame the badge first came up (0: not up)
 
+    // Rotom is there, the field is free (no box, badge, menu, map, HD screen, action or other
+    // speaker's message) and Rotom simply isn't ready: the case where Up or a click did nothing.
+    static bool NotReadyNow(void)
+    {
+        const RotomReading &r = s_reading;
+        if (!s_enabled || !s_inFieldNow || s_menuNow || !r.applet || r.ready || r.entry >= 0 || r.loto != 0)
+            return false;
+        if (s_frames < s_replyUntil || MapIsOpen() || ActionRunning() || SubScreenUp() || s_fieldFrames < BadgeSettleFrames)
+            return false;
+        std::string l1, l2, who;
+        return !FieldDialogueLines(l1, l2, who);
+    }
+
+    static void NotReadyHint(const char *how, std::vector<std::string> &log)
+    {
+        if (!s_notReadyHint || (s_hintAt != 0 && s_frames - s_hintAt < HintEvery))
+            return;
+        s_hintAt = s_frames;
+        log.push_back(std::string("rotom: not ready, hint shown (") + how + ")");
+        ShowNotice(TR("notice.rotom_not_ready", "Rotom isn't ready to chat yet",
+                      "Notice when the player presses Up or clicks to talk to Rotom before Rotom wants to talk. Max 40"),
+                   NoticeKind::Done, 120);
+    }
+
     static RotomView MakeView(bool inField, bool menu)
     {
         RotomView view;
@@ -452,7 +492,9 @@ namespace OneScreen
             return view;
         }
 
-        const RotoLotoStep step = RotoLotoStepFrom(r.loto);
+        RotoLotoStep step = s_lotoAny ? RotoLotoStepLoose(r.loto) : RotoLotoStepFrom(r.loto);
+        if (step == RotoLotoStep::Waiting && s_frames - s_lotoSince < LotoWaitFrames)
+            step = RotoLotoStep::None;      // a state passed through on the way: leave it to the game
         if (step != RotoLotoStep::None)
         {
             view.mode = RotomMode::Loto;
@@ -470,6 +512,9 @@ namespace OneScreen
                     text = Line(Read16(s_module + PowerTable + r.lotoPower * PowerEntryBytes + PowerDescription));
                 else if (step == RotoLotoStep::Spinning)
                     text = "The reel is spinning!";
+                else if (step == RotoLotoStep::Waiting)
+                    text = TR("rotom.loto_waiting", "Roto Loto: press A to go on.",
+                              "Rotom's box when the Roto Loto waits for a tap the plugin doesn't know. Max 60");
                 Text(key, RotomMode::Loto, text);
             }
             CopyText(view, s_text);
@@ -507,12 +552,18 @@ namespace OneScreen
     // few frames.
     static bool s_takesTaps = false;
     bool RotomPromptTakesTaps(void) { return s_takesTaps; }
+    // Job 21 (bug A): while the badge shows, the host blocks touches (main.cpp SetTouchBlock) and only
+    // the PC/Mac host turns a blocked click into "rotom talk"; Android drops the touch, so tapping
+    // Rotom's badge on a phone did nothing. With this on, the badge takes taps itself (the game still
+    // sees none). Off by default; "rotom badgetaps on|off".
+    static bool s_badgeTaps = false;
 
     static void RotomTaps(RotomView &view, u32 mask, u32 sceneManager, std::vector<std::string> &log)
     {
         static bool s_was = false;
         static u32 s_after = 0;
-        const bool take = mask != 0 && UI::Record::HostActive() && UI::Record::HostTapsOnPicture();
+        const bool badge = s_badgeTaps && view.mode == RotomMode::Ready && GetPanelMode() == PanelMode::Off;
+        const bool take = (mask != 0 || badge) && UI::Record::HostActive() && UI::Record::HostTapsOnPicture();
         if (take)
             s_after = 12;
         else if (s_after > 0)
@@ -527,6 +578,14 @@ namespace OneScreen
             return;
         float fx, fy;
         TouchToLayer(tx, ty, fx, fy);
+        if (badge)
+        {
+            // Phones (the host that follows the ini's aspect, Android) only on the badge: a stray
+            // touch shouldn't start a chat. PC and Mac anywhere, as their host's click did.
+            if (RotomBadgeTap(view, (int)fx, (int)fy, !UI::Record::HostFollowsAspect()) == RotomKey::Talk)
+                Talk("tap", sceneManager, log);
+            return;
+        }
         int answer = -1;
         switch (RotomTap(view, (int)fx, (int)fy, answer))
         {
@@ -551,6 +610,8 @@ namespace OneScreen
         s_frames++;
         const bool inField = scene == SceneField;
         const bool menu = inField && fieldState == FieldStateMenu;
+        s_inFieldNow = inField;
+        s_menuNow = menu;
         s_fieldFrames = inField && fieldState == 0 ? s_fieldFrames + 1 : 0;
         const RotomReading before = s_reading;
         s_reading = inField && s_enabled ? Read(sceneManager, log) : RotomReading();
@@ -581,7 +642,18 @@ namespace OneScreen
         {
             log.push_back(Utils::Format("rotom: roto loto state %u", r.loto));
             s_busyUntil = 0;
+            s_lotoSince = s_frames;
         }
+        if (r.loto != 0 && RotoLotoStepFrom(r.loto) == RotoLotoStep::None && s_frames - s_lotoSince >= LotoStuckFrames
+            && s_lotoLogged != r.loto)
+        {
+            s_lotoLogged = r.loto;
+            log.push_back(Utils::Format("rotom: roto loto state %u (word %08lX) held %lu frames, not mapped%s", r.loto,
+                                        Read32(s_applet + AppletLoto), s_frames - s_lotoSince,
+                                        s_lotoAny ? "" : " (\"rotom lotoany on\" lets A go on)"));
+        }
+        else if (r.loto == 0)
+            s_lotoLogged = 0;
         if (s_talkPending && !ActionRunning())
         {
             s_talkPending = false;
@@ -661,6 +733,17 @@ namespace OneScreen
             if (RotomKeys(view, pressed, TalkKey) == RotomKey::Talk)
                 Talk(TalkKeyName, sceneManager, log);
         }
+        else if (view.mode == RotomMode::None && s_notReadyHint)
+        {
+            // Up is free in the field (docs/ROTOM-FIELD.md:139-145): only a real press, not held.
+            // The press first: NotReadyNow (map, sub-screen, dialogue capture) only on that frame,
+            // not every frame Rotom isn't ready (most of the game).
+            u32 pressed = CaptureRealPressed();
+            if (Controller::IsKeysPressed(TalkKey))
+                pressed |= TalkKey;
+            if ((pressed & TalkKey) == TalkKey && NotReadyNow())
+                NotReadyHint(TalkKeyName, log);
+        }
 
         RotomTaps(view, mask, sceneManager, log);
 
@@ -722,6 +805,21 @@ namespace OneScreen
         }
         else if (args == "status")
             log.push_back(RotomPromptStatus());
+        else if (args == "hint on" || args == "hint off")
+        {
+            s_notReadyHint = args == "hint on";
+            log.push_back(std::string("rotom: not-ready hint ") + (s_notReadyHint ? "on" : "off"));
+        }
+        else if (args == "badgetaps on" || args == "badgetaps off")
+        {
+            s_badgeTaps = args == "badgetaps on";
+            log.push_back(std::string("rotom: badge taps ") + (s_badgeTaps ? "on" : "off"));
+        }
+        else if (args == "lotoany on" || args == "lotoany off")
+        {
+            s_lotoAny = args == "lotoany on";
+            log.push_back(std::string("rotom: unknown Roto Loto states ") + (s_lotoAny ? "shown (A goes on)" : "left to the game"));
+        }
         else if (args == "read")
         {
             std::vector<std::string> scan;
@@ -759,7 +857,11 @@ namespace OneScreen
         else if (args == "talk")
         {
             if (s_view.mode != RotomMode::Ready || ActionRunning())
+            {
                 log.push_back("rotom: talk refused: Rotom doesn't want to talk now");
+                if (s_view.mode == RotomMode::None && NotReadyNow())
+                    NotReadyHint("click", log);
+            }
             else
                 Talk("command", sceneManager, log);
         }

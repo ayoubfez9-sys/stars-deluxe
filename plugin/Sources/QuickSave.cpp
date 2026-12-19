@@ -107,17 +107,18 @@ namespace OneScreen
                    result == "saved" ? NoticeKind::Done : NoticeKind::Problem, result == "saved" ? 150 : 240);
     }
 
-    void QuickSaveRequest(u32 sceneManager, std::vector<std::string> &log)
+    void QuickSaveRequest(u32 sceneManager, std::vector<std::string> &log, bool fromMenu)
     {
         PcWorld world = ReadPcWorld(sceneManager);
         if (MapIsOpen()) world.fieldState = PcFieldMenu;
-        const std::string why = SaveRefusal(world, s_running);
+        const bool menuUp = (ActionProbeFlags() & WorldXMenu) != 0 && !MapIsOpen();
+        const std::string why = fromMenu ? SaveFromMenuRefusal(world, menuUp, s_running) : SaveRefusal(world, s_running);
         if (!why.empty()) { ReportResult("refused (" + why + ")", log); return; }
         s_progress = SaveProgress();
         s_reportState = s_loggedState = -1;
         s_problem.clear();
         s_running = true; // enables fresh world sampling in ActionStart
-        if (!ActionStart(QuickSaveAction(), sceneManager, log))
+        if (!ActionStart(fromMenu ? QuickSaveFromMenuAction() : QuickSaveAction(), sceneManager, log))
         {
             s_running = false;
             ReportResult("refused (the field changed before starting)", log);

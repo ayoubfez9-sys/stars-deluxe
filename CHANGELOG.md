@@ -4,6 +4,24 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.30]
+
+A fixes-only release: fixes from the testers' build that also apply to the public game.
+
+### Fixed
+
+- Battle: when a Pokémon that wasn't on the field learned a move (for example through the
+  Exp. Share), the "forget a move" screen could show the wrong Pokémon and its moves, often
+  the one in battle. The screen now works out the learner from the game's own level-up
+  move lists, so it shows the Pokémon that is actually learning the move.
+- Rotom: pressing Up or clicking to talk while Rotom isn't ready used to do nothing at all.
+  A short notice now says "Rotom isn't ready to chat yet" (Rotom only wants to talk every
+  few minutes, and not right after Continue).
+- X menu: Quick Save works from the open menu (it saves and closes the menu), and the menu
+  reacts sooner when opened and gives the controls back sooner when closed.
+- Battle Video: the "Open the Vs. Recorder" prompt shows the A button icon like the other
+  prompts, instead of a plain letter A.
+
 ## [0.1.0-beta.29]
 
 ### Changed

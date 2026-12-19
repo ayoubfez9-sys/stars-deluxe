@@ -64,6 +64,15 @@ namespace OneScreen
     // vanished ~0.4 s later with no menu sound). Still free in the field when the early draw
     // runs out: press X once more for the player (s_retryX marks that press as ours).
     static bool s_earlyRetried = false, s_retryX = false;
+    // Input during the early draw (Stars Deluxe, speed pass): the menu's keys are taken from the
+    // X press on, not ~12 frames later when the game's menu is up. Moves show at once; A or Y is
+    // kept (s_buffered: 1 open the cursor's entry, 2 save) and carried out BufferedDelay frames
+    // after the game's menu is up. Before, keys pressed in that window went to the game's
+    // half-open menu, and an early A was lost. EarlyInput = false: as before.
+    static const bool EarlyInput = true;
+    static const u32 BufferedDelay = 2;
+    static int  s_buffered = 0;
+    static bool s_movedEarly = false;   // the player moved the cursor during the early draw
     static volatile int  s_viewCursor = 0;
     static volatile int  s_viewOpening = -1;
     static volatile u32  s_viewVersion = 0;     // bumped whenever the view changes
@@ -88,6 +97,9 @@ namespace OneScreen
     static u32  s_coverUntil = 0;
     static int  s_coverOwner = 0;
     static bool s_mapAfter = false;     // Map: open the native map once the X menu has closed
+    // Save: the quick save from the open menu (its Y; QuickSaveFromMenuAction). false: as before,
+    // close the menu, wait SaveDelay, and the quick save opens it again with X.
+    static const bool SaveInMenu = true;
     static u32 s_saveAt = 0;            // Save: frame at which to request the quick save (0: none)
     static const u32 SaveDelay = 20;    // frames after the menu closed, so the field is idle again
     static bool s_synced = false;       // the game's cursor was read (or given up on) since the menu showed
@@ -102,6 +114,14 @@ namespace OneScreen
     static int  s_stablePage = -1, s_stableSlot = -1;
     static u32  s_stableCount = 0;
     static u32  s_probeMissing = GoneFrames;    // frames in a row the X menu probe was off
+    // B and X stay with the game, which closes its menu on them. From that press the native menu
+    // gives the keys back (speed pass): the D-pad and circle pad were taken until the game's menu
+    // had slid out and the probe had missed it GoneFrames more frames, and a direction still held
+    // then stayed hidden until it was let go, so walking off after B felt dead. If the game's menu
+    // is still up CloseGrace frames later (it ignored the press), the native menu takes them again.
+    static const bool ReleaseOnClose = true;
+    static const u32 CloseGrace = 30;
+    static u32  s_closingAt = 0;                // frame of that B / X; 0: none
 
     // --- OSD callback ---
 
@@ -323,6 +343,8 @@ namespace OneScreen
     {
         s_synced = true;            // the player moved first: don't jump to the game's cursor
         s_scanWanted = false;
+        if (!s_shown)
+            s_movedEarly = true;    // during the early draw: also once the menu is up
         if (!XMenuVisible(index) || index == s_cursor.Index())
             return;
         s_cursor.Set(index);
@@ -340,6 +362,12 @@ namespace OneScreen
     // save, which shows Saving... / Saved on the top screen.
     static void SaveFromMenu(u32 sceneManager, std::vector<std::string> &log)
     {
+        if (SaveInMenu)
+        {
+            log.push_back("xmenu: save (quick save from the open menu)");
+            QuickSaveRequest(sceneManager, log, true);
+            return;
+        }
         log.push_back("xmenu: save (closing the menu, then quick save)");
         if (!ActionStart(XMenuCloseAction(), sceneManager, log))
             return;
@@ -450,7 +478,7 @@ namespace OneScreen
         }
     }
 
-    static void HandleInput(u32 sceneManager, std::vector<std::string> &log)
+    static void HandleInput(u32 sceneManager, std::vector<std::string> &log, bool early)
     {
         const u32 held = CaptureRealHeld();
         const u32 pressed = CaptureRealPressed();
@@ -484,6 +512,12 @@ namespace OneScreen
             MoveTo(XMenuFlipPage(s_cursor.Index(), 0, ~0u), log);
         else if (pressed & Key::R)
             MoveTo(XMenuFlipPage(s_cursor.Index(), 1, ~0u), log);
+        else if (early && (pressed & (Key::A | Key::Y)))
+        {
+            // The game's menu isn't up yet: kept until it is (XMenuUpdate).
+            s_buffered = (pressed & Key::Y) || std::string(EntryName(s_cursor.Index())) == "save" ? 2 : 1;
+            log.push_back(Utils::Format("xmenu: %s before the menu was up, kept", s_buffered == 2 ? "save" : "A"));
+        }
         else if (pressed & Key::Y)
             SaveFromMenu(sceneManager, log);
         else if (pressed & Key::A)
@@ -710,11 +744,11 @@ namespace OneScreen
             // already); the menu redraws with them once they are in.
             UI::RequestAssets();
             s_shownAt = s_frames;
-            s_synced = false;
+            s_synced = s_movedEarly;    // moved during the early draw: the player's cursor stands
             s_stableCount = 0;
             s_stableSlot = s_stablePage = -1;
             s_lastScan = s_scanCount;
-            s_scanWanted = true;
+            s_scanWanted = !s_movedEarly;
             s_repeatKey = 0;
             log.push_back(Utils::Format("xmenu: shown (game page %d)", (ActionProbeFlags() & WorldXMenuPage2) ? 2 : 1));
             log.push_back(UI::ScreenBuffer::HeapLog("xmenu shown"));
@@ -735,25 +769,69 @@ namespace OneScreen
         // Input: ours while the menu shows and nothing is being opened. The
         // action layer captures everything while it runs and gives our
         // capture back afterwards, so ours is only ended once it is done.
-        const bool owning = shown && s_opening < 0;
-        s_takesTaps = shown && UI::Record::HostTapsOnPicture();
+        if (ReleaseOnClose && shown && s_opening < 0 && s_closingAt == 0 && !ActionRunning()
+            && (CaptureRealPressed() & (Key::B | Key::X)) != 0)
+        {
+            s_closingAt = s_frames;
+            s_buffered = 0;
+            if (s_capturing)
+            {
+                // Walking keys still held are not hidden; A, Y, L, R, Start stay hidden until let go.
+                InputCaptureEndLetGo(MoveUp | MoveDown | MoveLeft | MoveRight);
+                s_capturing = false;
+            }
+            log.push_back("xmenu: B / X, the game closes its menu: keys given back");
+        }
+        if (s_closingAt != 0 && (!shown || s_frames - s_closingAt > CloseGrace))
+            s_closingAt = 0;
+        const bool owning = shown && s_opening < 0 && s_closingAt == 0;
+        // The early draw takes the keys too (EarlyInput): moves at once, A / Y kept for later.
+        // Only once the field is in its menu state: the game has taken the X press (a dropped
+        // press leaves walking alone).
+        const bool early = EarlyInput && s_early && !shown && s_opening < 0 && fieldState == FieldStateMenu;
+        s_takesTaps = shown && s_closingAt == 0 && UI::Record::HostTapsOnPicture();
         CursorHideTouch(8, s_takesTaps);
         if (owning && !ActionRunning() && s_takesTaps)
             HandleTouch(sceneManager, log);
-        if (owning && !ActionRunning())
+        if ((owning || early) && !ActionRunning())
         {
             if (!s_capturing)
             {
                 InputCaptureBegin(CaptureKeys, true, false);
                 s_capturing = true;
             }
-            HandleInput(sceneManager, log);
+            if (owning && s_buffered != 0 && s_frames - s_shownAt >= BufferedDelay)
+            {
+                const int what = s_buffered;
+                s_buffered = 0;
+                log.push_back(Utils::Format("xmenu: the kept %s, %lu frames after the menu came up", what == 2 ? "save" : "A",
+                                            (unsigned long)(s_frames - s_shownAt)));
+                if (what == 2)
+                    SaveFromMenu(sceneManager, log);
+                else
+                    Open(s_cursor.Index(), sceneManager, log);
+            }
+            else if (!owning || s_buffered == 0)
+                HandleInput(sceneManager, log, !owning);
         }
         else if (s_capturing && !owning && !ActionRunning())
         {
             InputCaptureEnd();
             s_capturing = false;
         }
+        if (!owning && !early)
+        {
+            // The early draw ran out without a menu (or the menu went): nothing kept.
+            if (s_buffered != 0 && !shown)
+                log.push_back("xmenu: kept press dropped, the menu did not come up");
+            if (!shown)
+            {
+                s_buffered = 0;
+                s_movedEarly = false;
+            }
+        }
+        if (owning && s_synced && s_buffered == 0)
+            s_movedEarly = false;
 
         Publish();
     }

@@ -37,4 +37,6 @@ namespace OneScreen
 
     // For `battleui`: the page and what the game shows.
     std::string MoveLearnStatus(void);
+    // Console `learnset SPECIES [FORM]`: the level-up moves as "move@level" (a test aid).
+    std::string MoveLearnLearnsetForTest(u16 species, u8 form);
 }

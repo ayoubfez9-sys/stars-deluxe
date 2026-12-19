@@ -186,7 +186,7 @@ namespace OneScreen
             {
                 const UI::Rect pill = { row.x + backW + 10, row.y, row.Right() - (row.x + backW + 10), row.h };
                 canvas.Group(80);
-                DrawRow(canvas, pill, RowKind::Option, m_opening ? "Opening..." : "A  Open the Vs. Recorder", !m_opening);
+                DrawRow(canvas, pill, RowKind::Option, m_opening ? std::string("Opening...") : UI::Theme::FormatPromptText("A  Open the Vs. Recorder"), !m_opening);
                 canvas.Group(0);
             }
             return;
@@ -205,7 +205,7 @@ namespace OneScreen
             if (intro)
             {
                 canvas.Group(80);
-                DrawRow(canvas, rest, RowKind::Option, m_opening ? "Opening..." : "A  Open the Vs. Recorder", !m_opening);
+                DrawRow(canvas, rest, RowKind::Option, m_opening ? std::string("Opening...") : UI::Theme::FormatPromptText("A  Open the Vs. Recorder"), !m_opening);
                 canvas.Group(0);
             }
             else

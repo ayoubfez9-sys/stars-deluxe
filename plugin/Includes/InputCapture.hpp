@@ -58,6 +58,12 @@ namespace OneScreen
         bool suppressed = false;
     };
 
+    // Ends the hiding of `keys` held when they left the request: from the next read the game
+    // sees them as held (no new press edge for a key held throughout). For walking keys after a
+    // plugin menu closes (the X menu's B): a direction still held then went on being hidden
+    // until it was let go. Call before MaskPadSamples.
+    void LetGoPadKeys(PadCaptureState &state, u32 keys);
+
     // Applies `request` to the `count` samples of one read, in place.
     void MaskPadSamples(PadCaptureState &state, u32 request, PadSample *samples, s32 count);
     void MaskTouchSamples(TouchCaptureState &state, u32 request, TouchSample *samples, s32 count);

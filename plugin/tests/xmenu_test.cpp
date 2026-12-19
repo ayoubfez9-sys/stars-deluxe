@@ -522,6 +522,49 @@ static void TestLayouts(void)
     XMenuSetLayout(XMenuGameLayout());
 }
 
+// The frame of the first touch of an entry's action (0 = the action's first frame).
+static u32 FirstTouch(const char *name, bool page2)
+{
+    FakeMenu game(page2);
+    ActionRunner runner;
+    std::vector<std::string> log;
+    CHECK(runner.Start(XMenuAction(E(name)), game.world, log));
+    u32 first = ~0u;
+    for (u32 i = 0; i < 2000 && runner.Running(); i++)
+    {
+        const ActionOutput out = runner.Update(game.world, log);
+        if (out.touching && first == ~0u)
+            first = i;
+        game.Feed(out);
+    }
+    return first;
+}
+
+// No page turn: the slot is tapped after the short settle. A page turn keeps the full one.
+static void TestSettle(void)
+{
+    CHECK(FirstTouch("pokemon", false) == XMenuSamePageSettle + 1);
+    CHECK(FirstTouch("options", true) == XMenuSamePageSettle + 1);
+    // Options from page 1: the arrow is touched first (frame 0), the slot only after the
+    // arrow's hold and gap, the page probe and XMenuPageSettle.
+    FakeMenu game(false);
+    ActionRunner runner;
+    std::vector<std::string> log;
+    CHECK(runner.Start(XMenuAction(E("options")), game.world, log));
+    u32 slotTouch = ~0u;
+    bool was = false;
+    u32 touches = 0;
+    for (u32 i = 0; i < 2000 && runner.Running(); i++)
+    {
+        const ActionOutput out = runner.Update(game.world, log);
+        if (out.touching && !was && ++touches == 2)
+            slotTouch = i;
+        was = out.touching;
+        game.Feed(out);
+    }
+    CHECK(slotTouch != ~0u && slotTouch > ActionHoldFrames + ActionGapFrames + XMenuPageSettle - 1);
+}
+
 static UI::Color At(const UI::Canvas &canvas, int x, int y)
 {
     UI::Color c = {};
@@ -590,6 +633,7 @@ int main(int argc, char **argv)
     TestActions();
     TestNative();
     TestLayouts();
+    TestSettle();
     TestDraw(argc > 1 ? argv[1] : nullptr);
     XMenuSetLayout(MoonLayout());
     std::string moonPreview;
