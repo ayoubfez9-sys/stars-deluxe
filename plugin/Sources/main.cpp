@@ -176,6 +176,29 @@ namespace CTRPluginFramework
             FlushLog();
     }
 
+    // Quick reset note: written while L + R are held (the start of the game's soft reset), removed
+    // when they are let go without a reset. A start that finds it goes straight back to Continue
+    // (TitleScreenQuickReset). Its time is only a sanity check: Azahar reboots the title for a soft
+    // reset, and the new boot's clock starts from the host's, while the old one had drifted by however
+    // much slower (or faster) than full speed the game ran. A "under a minute old" test failed there.
+    static u64 s_quickNoteAt = 0;
+    static bool s_quickNoteLive = false;
+
+    static void WriteQuickResetNote(void)
+    {
+        s_quickNoteAt = osGetTime();
+        File note;
+        if (File::Open(note, QuickResetPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC) != File::SUCCESS)
+        {
+            WriteLog("quick reset: note NOT written", false);
+            return;
+        }
+        const std::string t = std::to_string(s_quickNoteAt);
+        note.Write(t.c_str(), t.size());
+        note.Close();
+        s_quickNoteLive = true;
+    }
+
     // Once per plugin pass.
     static void LogPass(void)
     {
@@ -208,6 +231,12 @@ namespace CTRPluginFramework
             {
                 text = OneScreen::SetIniValue(text, "display", "fps60", "off");
                 WriteLog("settings: lighter device, fps60 off by default", false);
+                // This file starts at 30 fps already, so the once-only switch below (for files from
+                // older builds) is marked done: a 60 fps the player turns on in the first session
+                // stays on at the next start.
+                File mark;
+                if (File::Open(mark, "/stars-light-fps30", File::WRITE | File::CREATE | File::TRUNCATE) == File::SUCCESS)
+                    mark.Close();
             }
             File file;
             if (File::Open(file, SettingsPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC) == File::SUCCESS)
@@ -2161,27 +2190,21 @@ namespace CTRPluginFramework
                     WriteLog(Utils::Format("inkay: 0x4AE028 reads %08lX, left alone", (unsigned long)word), false);
                 s_inkayApplied = true;
             }
-            // Quick reset: L + R held (the start of the game's soft reset) leaves a note with the time on
-            // the SD card; the plugin that starts after the reset finds it (TitleScreenQuickReset).
+            // Quick reset: L + R held (the start of the game's soft reset) leaves a note on the SD card;
+            // the plugin that starts after the reset finds it (WriteQuickResetNote, TitleScreenQuickReset).
             {
-                static u64 s_noteAt = 0;
-                // L + R is enough: the game resets the moment Start joins them, before this loop sees
-                // it. A note left by L + R alone (the panel key) expires in a minute unused.
+                // L + R is enough: the game resets the moment Start joins them, before this loop sees it.
                 const u32 combo = Key::L | Key::R;
-                if (OneScreen::GetSettings().quickReset && (OneScreen::ButtonsGameHeld() & combo) == combo
-                    && osGetTime() - s_noteAt > 2000)
+                const bool held = (OneScreen::ButtonsGameHeld() & combo) == combo;
+                const u64 now = osGetTime();
+                if (OneScreen::GetSettings().quickReset && held && now - s_quickNoteAt > 2000)
+                    WriteQuickResetNote();
+                // Let go with no reset (the panel key, a cancelled reset): the next start is a normal one.
+                // Not in the first moments after writing: "Quick reset now" writes it before its press.
+                else if (!held && s_quickNoteLive && now - s_quickNoteAt > 1500)
                 {
-                    s_noteAt = osGetTime();
-                    File note;
-                    const int opened = File::Open(note, QuickResetPath, File::WRITE | File::CREATE | File::TRUNCATE | File::SYNC);
-                    if (opened == File::SUCCESS)
-                    {
-                        const std::string t = std::to_string(s_noteAt);
-                        note.Write(t.c_str(), t.size());
-                        note.Close();
-                    }
-                    if (opened != File::SUCCESS)
-                        WriteLog("quick reset: note NOT written", false);
+                    File::Remove(QuickResetPath);
+                    s_quickNoteLive = false;
                 }
             }
             // Stars Deluxe (owner, 4 Dec): shiny odds from the settings, the old lock gone (ShinyOdds).
@@ -2696,7 +2719,10 @@ namespace CTRPluginFramework
             "Toggle instant typing. Page ends still need a press. Saved to usum-onescreen.ini.");
         menu += s_textEntry;
         menu += s_resetNowEntry = new MenuEntry("Quick reset now", nullptr, [](MenuEntry *) {
-                                  // The game's own soft reset (L + R + Start), held for a moment.
+                                  // The game's own soft reset (L + R + Start), held for a moment. The note
+                                  // first: all three keys at once can reset before the loop sees L + R.
+                                  if (OneScreen::GetSettings().quickReset)
+                                      WriteQuickResetNote();
                                   OneScreen::ButtonsPress(Key::L | Key::R | Key::Start, 30);
                               },
                               "Soft reset straight back to your save (the opening, title and Continue are pressed for you). Hold B to stop at the title.");
@@ -2823,7 +2849,7 @@ namespace CTRPluginFramework
         OneScreen::StartWidescreen(widescreenReport);
         WriteLog(widescreenReport, false);
 
-        // A soft reset a moment ago (its note is under a minute old): straight back to the save.
+        // A soft reset with L + R still held (the note is only there then): straight back to the save.
         if (File::Exists(QuickResetPath) == 1)
         {
             File note;
@@ -2835,9 +2861,16 @@ namespace CTRPluginFramework
             }
             File::Remove(QuickResetPath);
             const u64 at = std::strtoull(t.c_str(), nullptr, 10);
-            const bool quick = OneScreen::GetSettings().quickReset && at != 0 && osGetTime() >= at && osGetTime() - at < 60000;
+            // Twelve hours either way: the clocks before and after the reset differ by the game's drift
+            // from full speed (see WriteQuickResetNote); a note older than that was left by a crash.
+            const u64 now = osGetTime();
+            const u64 gap = now > at ? now - at : at - now;
+            const bool on = OneScreen::GetSettings().quickReset;
+            const bool quick = on && at != 0 && gap < 12ull * 3600 * 1000;
             OneScreen::TitleScreenQuickReset(quick);
-            WriteLog(quick ? "quick reset: on (back to Continue)" : "quick reset: note too old, normal title", false);
+            WriteLog(!on ? std::string("quick reset: off, normal title")
+                     : quick ? Utils::Format("quick reset: on (back to Continue; clocks %s%llu s apart)", now >= at ? "" : "-", (unsigned long long)(gap / 1000))
+                             : std::string("quick reset: note too old, normal title"), false);
         }
 
         std::string linkReport;

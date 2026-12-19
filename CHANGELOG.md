@@ -4,6 +4,18 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.33]
+
+A fixes-only release for all platforms (the plugin only; the apps are unchanged).
+
+### Fixed
+
+- **Quick Reset** works again after you've played a while: the soft reset (L + R + Start, or
+  **Quick reset now** in the plugin menu) could land on the title screen instead of going
+  straight back to your save whenever the game had run slower or faster than full speed.
+- Android, mid-range phones: if you turned 60 FPS on during your very first session, it no
+  longer switches back off the next time you start the game.
+
 ## [0.1.0-beta.32]
 
 A fixes-only release for the Android, Mac and Windows apps.
