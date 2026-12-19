@@ -47808,7 +47808,7 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..df609b9 100644
+index c16b95e..36b54c4 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -4,6 +4,8 @@
@@ -47828,7 +47828,7 @@ index c16b95e..df609b9 100644
  import androidx.work.WorkManager
  import com.google.android.material.color.MaterialColors
  import com.google.android.material.navigation.NavigationBarView
-@@ -75,11 +78,25 @@ class MainActivity :
+@@ -75,11 +78,26 @@ class MainActivity :
  
      private val homeViewModel: HomeViewModel by viewModels()
      private val gamesViewModel: GamesViewModel by viewModels()
@@ -47848,13 +47848,14 @@ index c16b95e..df609b9 100644
 +        // Set once the cold-start auto-start has run; a new app process starts it again.
 +        private var starsAutoStartTried = false
 +        private var starsUnreadableShown = false
++        private var starsFolderLogged = ""
 +        // Set before an auto-start, cleared once the game has run 20 s or closes normally.
 +        const val STARS_AUTOSTART_PENDING = "StarsDeluxe_AutoStartPending"
 +        private const val STARS_LIGHT_DEFAULTS = "StarsDeluxe_LightDefaultsApplied"
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +210,114 @@ class MainActivity :
+@@ -193,6 +211,123 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47880,9 +47881,15 @@ index c16b95e..df609b9 100644
 +                            // Complete only with its ticket metadata (.tmd) and content (.app): a
 +                            // half-finished install left the folder without the content and the
 +                            // game closed at load (tester, Galaxy A53, 1 Dec).
++                            // Stars Deluxe (19 Dec): warn-only. Not confirmed means no auto-start, but a
++                            // dialog says so with Start anyway (below): the check never keeps the game
++                            // from starting (a tester's update wasn't found and they were stuck).
++                            var updateComplete = true
 +                            val updateInstalled = try {
 +                                val tree = CitraApplication.documentsTree
 +                                if (!tree.exists(STARS_UPDATE_DIR)) {
++                                    updateComplete = false
++                                    starsLogUpdateFolder("not found")
 +                                    false
 +                                } else {
 +                                    val names = tree.getFilesName(STARS_UPDATE_DIR).filterNotNull()
@@ -47892,9 +47899,8 @@ index c16b95e..df609b9 100644
 +                                                tree.getFileSize("$STARS_UPDATE_DIR/$it") > 10L * 1024 * 1024
 +                                        }
 +                                    if (!complete) {
-+                                        org.citra.citra_emu.utils.Log.warning(
-+                                            "[Stars Deluxe] v1.2 update incomplete (${names.joinToString()}): not starting"
-+                                        )
++                                        updateComplete = false
++                                        starsLogUpdateFolder("incomplete")
 +                                    }
 +                                    complete && starsUpdateReadable(names)
 +                                }
@@ -47929,8 +47935,7 @@ index c16b95e..df609b9 100644
 +                                )
 +                                android.widget.Toast.makeText(
 +                                    this@MainActivity,
-+                                    "Stars Deluxe closed while starting last time, so it switched to OpenGL ES " +
-+                                        "(Settings > Graphics > Graphics API). Starting again...",
++                                    getString(R.string.stars_crash_switched_gles),
 +                                    android.widget.Toast.LENGTH_LONG
 +                                ).show()
 +                                org.citra.citra_emu.utils.Log.info("[Stars Deluxe] closed while starting on Vulkan: switched to OpenGL ES, starting again")
@@ -47947,8 +47952,7 @@ index c16b95e..df609b9 100644
 +                                prefs.edit().putBoolean(STARS_AUTOSTART_PENDING, false).apply()
 +                                android.widget.Toast.makeText(
 +                                    this@MainActivity,
-+                                    "Stars Deluxe closed while starting last time, so it didn't start by itself. " +
-+                                        "Check Settings > Graphics (try OpenGL ES), then start Ultra Sun from the list.",
++                                    getString(R.string.stars_crash_no_autostart),
 +                                    android.widget.Toast.LENGTH_LONG
 +                                ).show()
 +                            }
@@ -47962,6 +47966,12 @@ index c16b95e..df609b9 100644
 +                                    }
 +                                )
 +                            }
++                            // The update isn't confirmed (an unreadable one has its own dialog): say so
++                            // once, with Start anyway.
++                            if (setupDone && game != null && !updateComplete && !starsLaunched && !starsAutoStartTried) {
++                                starsAutoStartTried = true
++                                starsUnconfirmedDialog()
++                            }
 +                        }
 +                    }
 +                }
@@ -47969,7 +47979,7 @@ index c16b95e..df609b9 100644
          }
  
          setInsets()
-@@ -455,6 +580,171 @@ class MainActivity :
+@@ -455,6 +590,215 @@ class MainActivity :
                  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                  .build()
          )
@@ -48046,8 +48056,7 @@ index c16b95e..df609b9 100644
 +        if (cpu.int != oldCpu || res.int != oldRes) {
 +            android.widget.Toast.makeText(
 +                this,
-+                "Lighter settings for this phone: CPU ${cpu.int}%, ${res.int}x resolution, 30 fps overworld " +
-+                    "(Settings > Graphics and System to change them).",
++                getString(R.string.stars_light_defaults, cpu.int, res.int),
 +                android.widget.Toast.LENGTH_LONG
 +            ).show()
 +        }
@@ -48083,19 +48092,73 @@ index c16b95e..df609b9 100644
 +        )
 +        if (!starsUnreadableShown) {
 +            starsUnreadableShown = true
-+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
-+                .setTitle("The v1.2 update can't be read")
++            val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++                .setTitle(R.string.stars_update_unreadable_title)
 +                .setMessage(
-+                    "The Ultra Sun v1.2 update is installed, but its contents " +
-+                        (if (ncch) "are still encrypted" else "aren't in a form the emulator can open") +
-+                        ", so the game would run as v1.0 and Stars Deluxe can't start.\n\n" +
-+                        "Install a working copy of the update with Install CIA file (it replaces " +
-+                        "this one). The best one is dumped from your own 3DS."
++                    if (ncch) R.string.stars_update_unreadable_encrypted else R.string.stars_update_unreadable_format
 +                )
 +                .setPositiveButton(android.R.string.ok, null)
-+                .show()
++            // Warn-only (19 Dec): the player may know better than the check.
++            if (starsGame() != null) {
++                dialog.setNegativeButton(R.string.stars_start_anyway) { _, _ -> starsStartAnyway("unreadable") }
++            }
++            dialog.show()
 +        }
 +        return false
++    }
++
++    // Ultra Sun as a game file in the games folder (the auto-start's game).
++    private fun starsGame() =
++        gamesViewModel.games.value.firstOrNull { it.titleId == STARS_TITLE_ID && !it.isInstalled }
++
++    private fun starsStartAnyway(why: String) {
++        val game = starsGame() ?: return
++        org.citra.citra_emu.utils.Log.info("[Stars Deluxe] v1.2 update $why: started anyway")
++        starsLaunched = true
++        PreferenceManager.getDefaultSharedPreferences(applicationContext).edit()
++            .putBoolean(STARS_AUTOSTART_PENDING, true).apply()
++        startActivity(game.launchIntent.apply { putExtra("launchedFromShortcut", true) })
++    }
++
++    // Stars Deluxe (19 Dec, warn-only): the update wasn't found where the emulator installs it. OK,
++    // or Start anyway when the game is in the list.
++    private fun starsUnconfirmedDialog() {
++        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++            .setTitle(R.string.stars_update_unconfirmed_title)
++            .setMessage(R.string.stars_update_unconfirmed_message)
++            .setPositiveButton(android.R.string.ok, null)
++        if (starsGame() != null) {
++            dialog.setNegativeButton(R.string.stars_start_anyway) { _, _ -> starsStartAnyway("not confirmed") }
++        }
++        dialog.show()
++    }
++
++    // Stars Deluxe (19 Dec): what is really in the update's folders, so a report shows why the
++    // check didn't find it (a tester's 67 MB update "wasn't the v1.2 update").
++    private fun starsLogUpdateFolder(why: String) {
++        val tree = CitraApplication.documentsTree
++        val updates = STARS_UPDATE_DIR.removeSuffix("/001b5000/content")
++        val line = try {
++            val ids = if (tree.exists(updates)) {
++                tree.getFilesName(updates).filterNotNull().joinToString()
++            } else {
++                "no title/0004000e folder"
++            }
++            val content = if (tree.exists(STARS_UPDATE_DIR)) {
++                tree.getFilesName(STARS_UPDATE_DIR).filterNotNull()
++                    .joinToString { "$it ${tree.getFileSize("$STARS_UPDATE_DIR/$it")} bytes" }
++            } else {
++                "no 001b5000/content folder"
++            }
++            "title/0004000e: [$ids], 001b5000/content: [$content]"
++        } catch (e: Exception) {
++            "can't list (${e.message})"
++        }
++        // Once per distinct line: the game list reports several times as the app opens.
++        val text = "[Stars Deluxe] v1.2 update $why: $line"
++        if (text == starsFolderLogged) return
++        starsFolderLogged = text
++        org.citra.citra_emu.utils.Log.warning(text)
 +    }
 +
 +    private fun starsStartAfterUpdate() {
@@ -48103,19 +48166,10 @@ index c16b95e..df609b9 100644
 +            // Stars Deluxe: the install worked but the v1.2 update still isn't in, so the file
 +            // was something else: most often the game itself as a CIA (two testers installed it
 +            // again and again as "the update" and stayed on v1.0, a black screen; 12 Dec).
-+            org.citra.citra_emu.utils.Log.warning("[Stars Deluxe] CIA installed, but the v1.2 update is still missing")
-+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
-+                .setTitle("That wasn't the v1.2 update")
-+                .setMessage(
-+                    "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun " +
-+                        "would run as v1.0 and Stars Deluxe can't start.\n\n" +
-+                        "The update is its own CIA file of about 67 MB, usually named with \"Update\" " +
-+                        "and \"v1.2\". A file of several GB is the game itself: put that one in your " +
-+                        "games folder instead, it doesn't need installing.\n\n" +
-+                        "Install the update with Install CIA file, and Stars Deluxe starts by itself."
-+                )
-+                .setPositiveButton(android.R.string.ok, null)
-+                .show()
++            // Warn-only since 19 Dec: "Couldn't confirm", with Start anyway, and the folders in the log.
++            org.citra.citra_emu.utils.Log.warning("[Stars Deluxe] CIA installed, but the v1.2 update isn't confirmed")
++            starsLogUpdateFolder("not confirmed after an install")
++            starsUnconfirmedDialog()
 +            return
 +        }
 +        // Just installed again: check (and say so) afresh.
@@ -48128,12 +48182,12 @@ index c16b95e..df609b9 100644
 +        if (!starsUpdateReadable(names)) {
 +            return
 +        }
-+        val game = gamesViewModel.games.value.firstOrNull { it.titleId == STARS_TITLE_ID && !it.isInstalled }
++        val game = starsGame()
 +        if (game == null) {
-+            Toast.makeText(this, "Ultra Sun v1.2 update installed. Start Pokémon Ultra Sun from the list.", Toast.LENGTH_LONG).show()
++            Toast.makeText(this, R.string.stars_update_installed_start_from_list, Toast.LENGTH_LONG).show()
 +            return
 +        }
-+        Toast.makeText(this, "Ultra Sun v1.2 update installed: starting Stars Deluxe...", Toast.LENGTH_LONG).show()
++        Toast.makeText(this, R.string.stars_update_installed_starting, Toast.LENGTH_LONG).show()
 +        starsLaunched = true
 +        PreferenceManager.getDefaultSharedPreferences(applicationContext).edit()
 +            .putBoolean(STARS_AUTOSTART_PENDING, true).apply()
@@ -48300,10 +48354,10 @@ index a920fcb..7d7c230 100644
          get() {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsPaths.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsPaths.kt
 new file mode 100644
-index 0000000..b48b1ff
+index 0000000..1fa5a08
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsPaths.kt
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,27 @@
 +// Copyright 2026 Stars Deluxe contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -48320,7 +48374,11 @@ index 0000000..b48b1ff
 +        val doc = path.removePrefix("/tree/").substringBefore("/document/")
 +        val volume = doc.substringBefore(':')
 +        val rel = doc.substringAfter(':', "")
-+        val base = if (volume == "primary") "Internal storage" else "SD card"
++        val ctx = org.citra.citra_emu.CitraApplication.appContext
++        val base = ctx.getString(
++            if (volume == "primary") org.citra.citra_emu.R.string.stars_storage_internal
++            else org.citra.citra_emu.R.string.stars_storage_sd_card
++        )
 +        return if (rel.isEmpty()) base else "$base/$rel"
 +    }
 +
@@ -59943,6 +60001,122 @@ index 3e90abb..745948e 100644
 -    <monochrome android:drawable="@drawable/ic_citra_monochrome" />
 +    <foreground android:drawable="@drawable/ic_stars_deluxe_art" />
  </adaptive-icon>
+diff --git a/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml b/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
+new file mode 100644
+index 0000000..89504d9
+--- /dev/null
++++ b/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Stars Deluxe strings (Job 30, and the v1.2 check dialog of 19 Dec). Same keys as values/strings.xml; no French on purpose. -->
++<resources>
++    <string name="stars_export_logs">Exportar logs</string>
++    <string name="stars_export_logs_done">Logs salvos em reports/%1$s</string>
++    <string name="stars_export_logs_failed">Não foi possível salvar os logs: %1$s</string>
++    <string name="stars_about">Baseado no Azahar, um emulador de 3DS de código aberto.\n\nStars Deluxe é um projeto de fã não oficial e sem fins comerciais. Não é afiliado à Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. nem ao projeto Azahar, nem endossado por eles. Pokémon e Pokémon Ultra Sun são marcas comerciais de seus donos. Nenhum código, dado ou recurso do jogo está incluído; você precisa usar sua própria cópia obtida legalmente.\n\nRelate problemas na página GitHub Issues do Stars Deluxe, não ao Azahar: os desenvolvedores dele não dão suporte a esta versão modificada.</string>
++    <string name="stars_old_state">Save state antigo: as correções novas estão desligadas. Reinicie e carregue seu save do jogo.</string>
++    <string name="stars_controls_over_menus">Controles na tela sobre os menus</string>
++    <string name="stars_crash_switched_gles">O Stars Deluxe fechou ao iniciar da última vez, então mudou para OpenGL ES (Configurações &gt; Gráficos &gt; API gráfica). Iniciando de novo...</string>
++    <string name="stars_crash_no_autostart">O Stars Deluxe fechou ao iniciar da última vez, então não iniciou sozinho. Confira Configurações &gt; Gráficos (tente OpenGL ES) e depois inicie o Ultra Sun pela lista.</string>
++    <string name="stars_light_defaults">Configurações mais leves para este celular: CPU %1$d%%, resolução %2$dx, 30 fps no mundo (mude em Configurações &gt; Gráficos e Sistema).</string>
++    <string name="stars_update_unreadable_title">Não foi possível ler a atualização v1.2</string>
++    <string name="stars_update_unreadable_encrypted">A atualização v1.2 do Ultra Sun está instalada, mas o conteúdo dela ainda está criptografado, então o jogo rodaria como v1.0 e o Stars Deluxe não pode iniciar.\n\nInstale uma cópia funcional da atualização com Instalar arquivo CIA (ela substitui esta). A melhor é a extraída do seu próprio 3DS.</string>
++    <string name="stars_update_unreadable_format">A atualização v1.2 do Ultra Sun está instalada, mas o conteúdo dela não está num formato que o emulador consiga abrir, então o jogo rodaria como v1.0 e o Stars Deluxe não pode iniciar.\n\nInstale uma cópia funcional da atualização com Instalar arquivo CIA (ela substitui esta). A melhor é a extraída do seu próprio 3DS.</string>
++    <string name="stars_update_installed_start_from_list">Atualização v1.2 do Ultra Sun instalada. Inicie o Pokémon Ultra Sun pela lista.</string>
++    <string name="stars_update_installed_starting">Atualização v1.2 do Ultra Sun instalada: iniciando o Stars Deluxe...</string>
++    <string name="stars_storage_internal">Armazenamento interno</string>
++    <string name="stars_storage_sd_card">Cartão SD</string>
++    <string name="stars_update_unconfirmed_title">Não foi possível confirmar a atualização v1.2</string>
++    <string name="stars_update_unconfirmed_message">O Stars Deluxe não encontrou a atualização v1.2 do Ultra Sun onde o emulador a instala, então o Ultra Sun pode rodar como v1.0 (tela preta ao iniciar).\n\nA atualização é um arquivo CIA próprio de uns 67 MB, do Ultra Sun (não do Ultra Moon). Instale-a com Instalar arquivo CIA. Um arquivo de vários GB é o próprio jogo: coloque esse na sua pasta de jogos, ele não precisa ser instalado.\n\nSe você tem certeza de que a atualização está instalada, pode iniciar mesmo assim.</string>
++    <string name="stars_start_anyway">Iniciar mesmo assim</string>
++</resources>
+diff --git a/src/android/app/src/main/res/values-de/stars_strings.xml b/src/android/app/src/main/res/values-de/stars_strings.xml
+new file mode 100644
+index 0000000..5b6b14a
+--- /dev/null
++++ b/src/android/app/src/main/res/values-de/stars_strings.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Stars Deluxe strings (Job 30, and the v1.2 check dialog of 19 Dec). Same keys as values/strings.xml; no French on purpose. -->
++<resources>
++    <string name="stars_export_logs">Protokolle exportieren</string>
++    <string name="stars_export_logs_done">Protokolle gespeichert in reports/%1$s</string>
++    <string name="stars_export_logs_failed">Die Protokolle konnten nicht gespeichert werden: %1$s</string>
++    <string name="stars_about">Basiert auf Azahar, einem Open-Source-3DS-Emulator.\n\nStars Deluxe ist ein inoffizielles, nicht kommerzielles Fanprojekt. Es steht in keiner Verbindung zu Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. oder dem Azahar-Projekt und wird von ihnen nicht unterstützt. Pokémon und Pokémon Ultrasonne sind Marken ihrer Inhaber. Weder Code noch Daten oder Inhalte des Spiels sind enthalten; du musst deine eigene, legal erworbene Kopie verwenden.\n\nMelde Probleme auf der GitHub-Issues-Seite von Stars Deluxe, nicht bei Azahar: Dessen Entwickler unterstützen diese veränderte Version nicht.</string>
++    <string name="stars_old_state">Älterer Savestate: Neuere Korrekturen sind aus. Starte neu und lade deinen Spielstand aus dem Spiel.</string>
++    <string name="stars_controls_over_menus">Bildschirmtasten über Menüs</string>
++    <string name="stars_crash_switched_gles">Stars Deluxe wurde beim letzten Start geschlossen und nutzt deshalb jetzt OpenGL ES (Einstellungen &gt; Grafik &gt; Grafik-API). Startet erneut...</string>
++    <string name="stars_crash_no_autostart">Stars Deluxe wurde beim letzten Start geschlossen und ist deshalb nicht von selbst gestartet. Prüfe Einstellungen &gt; Grafik (versuche OpenGL ES) und starte dann Ultrasonne aus der Liste.</string>
++    <string name="stars_light_defaults">Leichtere Einstellungen für dieses Handy: CPU %1$d%%, %2$dx Auflösung, 30 fps in der Spielwelt (ändern unter Einstellungen &gt; Grafik und System).</string>
++    <string name="stars_update_unreadable_title">Das Update v1.2 kann nicht gelesen werden</string>
++    <string name="stars_update_unreadable_encrypted">Das Update v1.2 für Ultrasonne ist installiert, aber sein Inhalt ist noch verschlüsselt. Das Spiel würde also als v1.0 laufen, und Stars Deluxe kann nicht starten.\n\nInstalliere mit \"CIA-Datei installieren\" eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die du von deinem eigenen 3DS gedumpt hast.</string>
++    <string name="stars_update_unreadable_format">Das Update v1.2 für Ultrasonne ist installiert, aber sein Inhalt liegt in keinem Format vor, das der Emulator öffnen kann. Das Spiel würde also als v1.0 laufen, und Stars Deluxe kann nicht starten.\n\nInstalliere mit \"CIA-Datei installieren\" eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die du von deinem eigenen 3DS gedumpt hast.</string>
++    <string name="stars_update_installed_start_from_list">Update v1.2 für Ultrasonne installiert. Starte Pokémon Ultrasonne aus der Liste.</string>
++    <string name="stars_update_installed_starting">Update v1.2 für Ultrasonne installiert: Stars Deluxe startet...</string>
++    <string name="stars_storage_internal">Interner Speicher</string>
++    <string name="stars_storage_sd_card">SD-Karte</string>
++    <string name="stars_update_unconfirmed_title">Update v1.2 nicht bestätigt</string>
++    <string name="stars_update_unconfirmed_message">Stars Deluxe hat das Update v1.2 für Ultrasonne nicht dort gefunden, wo der Emulator es installiert. Ultrasonne läuft daher vielleicht als v1.0 (schwarzer Bildschirm beim Start).\n\nDas Update ist eine eigene CIA-Datei von etwa 67 MB für Ultrasonne (nicht Ultramond). Installiere es mit \"CIA-Datei installieren\". Eine Datei mit mehreren GB ist das Spiel selbst: Lege sie stattdessen in deinen Spieleordner, sie muss nicht installiert werden.\n\nWenn du sicher bist, dass das Update installiert ist, kannst du trotzdem starten.</string>
++    <string name="stars_start_anyway">Trotzdem starten</string>
++</resources>
+diff --git a/src/android/app/src/main/res/values-es/stars_strings.xml b/src/android/app/src/main/res/values-es/stars_strings.xml
+new file mode 100644
+index 0000000..0cf3905
+--- /dev/null
++++ b/src/android/app/src/main/res/values-es/stars_strings.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Stars Deluxe strings (Job 30, and the v1.2 check dialog of 19 Dec). Same keys as values/strings.xml; no French on purpose. -->
++<resources>
++    <string name="stars_export_logs">Exportar registros</string>
++    <string name="stars_export_logs_done">Registros guardados en reports/%1$s</string>
++    <string name="stars_export_logs_failed">No se pudieron guardar los registros: %1$s</string>
++    <string name="stars_about">Basado en Azahar, un emulador de 3DS de código abierto.\n\nStars Deluxe es un proyecto fan no oficial y sin ánimo de lucro. No está afiliado a Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. ni al proyecto Azahar, ni cuenta con su respaldo. Pokémon y Pokémon Ultrasol son marcas comerciales de sus propietarios. No incluye código, datos ni recursos del juego; debes usar tu propia copia obtenida legalmente.\n\nInforma de los problemas en la página de GitHub Issues de Stars Deluxe, no a Azahar: sus desarrolladores no dan soporte a esta versión modificada.</string>
++    <string name="stars_old_state">Estado guardado antiguo: las correcciones nuevas no están activas. Reinicia y carga tu partida guardada del juego.</string>
++    <string name="stars_controls_over_menus">Controles en pantalla sobre los menús</string>
++    <string name="stars_crash_switched_gles">Stars Deluxe se cerró al iniciarse la última vez, así que ha cambiado a OpenGL ES (Ajustes &gt; Gráficos &gt; API de gráficos). Iniciando de nuevo...</string>
++    <string name="stars_crash_no_autostart">Stars Deluxe se cerró al iniciarse la última vez, así que no se ha iniciado solo. Revisa Ajustes &gt; Gráficos (prueba OpenGL ES) y luego inicia Ultrasol desde la lista.</string>
++    <string name="stars_light_defaults">Ajustes más ligeros para este teléfono: CPU %1$d%%, resolución %2$dx, 30 fps en el mapa (cámbialos en Ajustes &gt; Gráficos y Sistema).</string>
++    <string name="stars_update_unreadable_title">No se puede leer la actualización v1.2</string>
++    <string name="stars_update_unreadable_encrypted">La actualización v1.2 de Ultrasol está instalada, pero su contenido sigue cifrado, así que el juego funcionaría como v1.0 y Stars Deluxe no puede iniciarse.\n\nInstala una copia de la actualización que funcione con Instalar archivo CIA (sustituye a esta). La mejor es la que vuelques desde tu propia 3DS.</string>
++    <string name="stars_update_unreadable_format">La actualización v1.2 de Ultrasol está instalada, pero su contenido no está en un formato que el emulador pueda abrir, así que el juego funcionaría como v1.0 y Stars Deluxe no puede iniciarse.\n\nInstala una copia de la actualización que funcione con Instalar archivo CIA (sustituye a esta). La mejor es la que vuelques desde tu propia 3DS.</string>
++    <string name="stars_update_installed_start_from_list">Actualización v1.2 de Ultrasol instalada. Inicia Pokémon Ultrasol desde la lista.</string>
++    <string name="stars_update_installed_starting">Actualización v1.2 de Ultrasol instalada: iniciando Stars Deluxe...</string>
++    <string name="stars_storage_internal">Almacenamiento interno</string>
++    <string name="stars_storage_sd_card">Tarjeta SD</string>
++    <string name="stars_update_unconfirmed_title">No se pudo confirmar la actualización v1.2</string>
++    <string name="stars_update_unconfirmed_message">Stars Deluxe no encontró la actualización v1.2 de Ultrasol donde el emulador la instala, así que Ultrasol podría funcionar como v1.0 (pantalla negra al iniciar).\n\nLa actualización es un archivo CIA aparte de unos 67 MB, de Ultrasol (no de Ultraluna). Instálala con Instalar archivo CIA. Un archivo de varios GB es el juego en sí: ponlo en tu carpeta de juegos, no hace falta instalarlo.\n\nSi estás seguro de que la actualización está instalada, puedes iniciar igualmente.</string>
++    <string name="stars_start_anyway">Iniciar igualmente</string>
++</resources>
+diff --git a/src/android/app/src/main/res/values-it/stars_strings.xml b/src/android/app/src/main/res/values-it/stars_strings.xml
+new file mode 100644
+index 0000000..1269265
+--- /dev/null
++++ b/src/android/app/src/main/res/values-it/stars_strings.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Stars Deluxe strings (Job 30, and the v1.2 check dialog of 19 Dec). Same keys as values/strings.xml; no French on purpose. -->
++<resources>
++    <string name="stars_export_logs">Esporta log</string>
++    <string name="stars_export_logs_done">Log salvati in reports/%1$s</string>
++    <string name="stars_export_logs_failed">Impossibile salvare i log: %1$s</string>
++    <string name="stars_about">Basato su Azahar, un emulatore 3DS open source.\n\nStars Deluxe è un progetto amatoriale non ufficiale e senza scopo di lucro. Non è affiliato né approvato da Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. o dal progetto Azahar. Pokémon e Pokémon Ultrasole sono marchi dei rispettivi proprietari. Non sono inclusi codice, dati o risorse del gioco; devi usare una tua copia ottenuta legalmente.\n\nSegnala i problemi nella pagina GitHub Issues di Stars Deluxe, non ad Azahar: i suoi sviluppatori non supportano questa versione modificata.</string>
++    <string name="stars_old_state">Stato salvato vecchio: le correzioni più recenti sono disattivate. Riavvia e carica il salvataggio del gioco.</string>
++    <string name="stars_controls_over_menus">Controlli a schermo sopra i menu</string>
++    <string name="stars_crash_switched_gles">Stars Deluxe si è chiuso durante l\'ultimo avvio, quindi è passato a OpenGL ES (Impostazioni &gt; Grafica &gt; API grafica). Riavvio in corso...</string>
++    <string name="stars_crash_no_autostart">Stars Deluxe si è chiuso durante l\'ultimo avvio, quindi non si è avviato da solo. Controlla Impostazioni &gt; Grafica (prova OpenGL ES), poi avvia Ultrasole dall\'elenco.</string>
++    <string name="stars_light_defaults">Impostazioni più leggere per questo telefono: CPU %1$d%%, risoluzione %2$dx, 30 fps nel mondo di gioco (per cambiarle: Impostazioni &gt; Grafica e Sistema).</string>
++    <string name="stars_update_unreadable_title">Impossibile leggere l\'aggiornamento v1.2</string>
++    <string name="stars_update_unreadable_encrypted">L\'aggiornamento v1.2 di Ultrasole è installato, ma il suo contenuto è ancora criptato, quindi il gioco partirebbe come v1.0 e Stars Deluxe non può avviarsi.\n\nInstalla una copia funzionante dell\'aggiornamento con Installa file CIA (sostituisce questa). La migliore è quella estratta dal tuo 3DS.</string>
++    <string name="stars_update_unreadable_format">L\'aggiornamento v1.2 di Ultrasole è installato, ma il suo contenuto non è in un formato che l\'emulatore può aprire, quindi il gioco partirebbe come v1.0 e Stars Deluxe non può avviarsi.\n\nInstalla una copia funzionante dell\'aggiornamento con Installa file CIA (sostituisce questa). La migliore è quella estratta dal tuo 3DS.</string>
++    <string name="stars_update_installed_start_from_list">Aggiornamento v1.2 di Ultrasole installato. Avvia Pokémon Ultrasole dall\'elenco.</string>
++    <string name="stars_update_installed_starting">Aggiornamento v1.2 di Ultrasole installato: avvio di Stars Deluxe...</string>
++    <string name="stars_storage_internal">Memoria interna</string>
++    <string name="stars_storage_sd_card">Scheda SD</string>
++    <string name="stars_update_unconfirmed_title">Impossibile confermare l\'aggiornamento v1.2</string>
++    <string name="stars_update_unconfirmed_message">Stars Deluxe non ha trovato l\'aggiornamento v1.2 di Ultrasole dove l\'emulatore lo installa, quindi Ultrasole potrebbe partire come v1.0 (schermo nero all\'avvio).\n\nL\'aggiornamento è un file CIA a sé di circa 67 MB, per Ultrasole (non Ultraluna). Installalo con Installa file CIA. Un file di diversi GB è il gioco stesso: mettilo invece nella tua cartella dei giochi, non va installato.\n\nSe sei sicuro che l\'aggiornamento sia installato, puoi avviarlo comunque.</string>
++    <string name="stars_start_anyway">Avvia comunque</string>
++</resources>
 diff --git a/src/android/app/src/main/res/values/arrays.xml b/src/android/app/src/main/res/values/arrays.xml
 index 5e8aff3..6755c15 100644
 --- a/src/android/app/src/main/res/values/arrays.xml
@@ -60079,7 +60253,7 @@ index 0000000..fb865c8
 +    </style>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
-index 12bb68c..83973d6 100644
+index 12bb68c..1ab69aa 100644
 --- a/src/android/app/src/main/res/values/strings.xml
 +++ b/src/android/app/src/main/res/values/strings.xml
 @@ -2,13 +2,13 @@
@@ -60118,10 +60292,10 @@ index 12bb68c..83973d6 100644
 +    <string name="select_games_folder_description">Allows Stars Deluxe to populate the application list</string>
      <string name="about">About</string>
      <string name="citra_description">An open-source 3DS emulator</string>
-+    <string name="stars_export_logs" translatable="false">Export logs</string>
-+    <string name="stars_export_logs_done" translatable="false">Logs saved to reports/%1$s</string>
-+    <string name="stars_export_logs_failed" translatable="false">Couldn\'t save the logs: %1$s</string>
-+    <string name="stars_about" translatable="false">Built on Azahar, an open-source 3DS emulator.\n\nStars Deluxe is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. or the Azahar project. Pokémon and Pokémon Ultra Sun are trademarks of their owners. No game code, data or assets are included; you must use your own legally obtained copy.\n\nReport problems on Stars Deluxe\'s GitHub Issues page, not to Azahar: its developers don\'t support this modified build.</string>
++    <string name="stars_export_logs">Export logs</string>
++    <string name="stars_export_logs_done">Logs saved to reports/%1$s</string>
++    <string name="stars_export_logs_failed">Couldn\'t save the logs: %1$s</string>
++    <string name="stars_about">Built on Azahar, an open-source 3DS emulator.\n\nStars Deluxe is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. or the Azahar project. Pokémon and Pokémon Ultra Sun are trademarks of their owners. No game code, data or assets are included; you must use your own legally obtained copy.\n\nReport problems on Stars Deluxe\'s GitHub Issues page, not to Azahar: its developers don\'t support this modified build.</string>
      <string name="about_description">Build version, credits, and more</string>
      <string name="games_dir_selected">Application directory selected</string>
 -    <string name="select_citra_user_folder_home_description">Changes the files that Azahar uses to load applications</string>
@@ -60242,6 +60416,25 @@ index 12bb68c..83973d6 100644
  
      <!-- Disk Shader Cache -->
      <string name="preparing_shaders">Preparing Shaders</string>
+@@ -1120,4 +1126,18 @@
+     <string name="update_check_channel_stable">Stable</string>
+     <string name="update_check_channel_prerelease">Prerelease</string>
+ 
++    <!-- Stars Deluxe: dialogs and toasts, translated in values-es/pt-rBR/de/it stars_strings.xml (Job 30) -->
++    <string name="stars_crash_switched_gles">Stars Deluxe closed while starting last time, so it switched to OpenGL ES (Settings &gt; Graphics &gt; Graphics API). Starting again...</string>
++    <string name="stars_crash_no_autostart">Stars Deluxe closed while starting last time, so it didn\'t start by itself. Check Settings &gt; Graphics (try OpenGL ES), then start Ultra Sun from the list.</string>
++    <string name="stars_light_defaults">Lighter settings for this phone: CPU %1$d%%, %2$dx resolution, 30 fps overworld (Settings &gt; Graphics and System to change them).</string>
++    <string name="stars_update_unreadable_title">The v1.2 update can\'t be read</string>
++    <string name="stars_update_unreadable_encrypted">The Ultra Sun v1.2 update is installed, but its contents are still encrypted, so the game would run as v1.0 and Stars Deluxe can\'t start.\n\nInstall a working copy of the update with Install CIA file (it replaces this one). The best one is dumped from your own 3DS.</string>
++    <string name="stars_update_unreadable_format">The Ultra Sun v1.2 update is installed, but its contents aren\'t in a form the emulator can open, so the game would run as v1.0 and Stars Deluxe can\'t start.\n\nInstall a working copy of the update with Install CIA file (it replaces this one). The best one is dumped from your own 3DS.</string>
++    <string name="stars_update_installed_start_from_list">Ultra Sun v1.2 update installed. Start Pokémon Ultra Sun from the list.</string>
++    <string name="stars_update_installed_starting">Ultra Sun v1.2 update installed: starting Stars Deluxe...</string>
++    <string name="stars_storage_internal">Internal storage</string>
++    <string name="stars_storage_sd_card">SD card</string>
++    <string name="stars_update_unconfirmed_title">Couldn\'t confirm the v1.2 update</string>
++    <string name="stars_update_unconfirmed_message">Stars Deluxe couldn\'t find the Ultra Sun v1.2 update where the emulator installs it, so Ultra Sun may run as v1.0 (a black screen at start).\n\nThe update is its own CIA file of about 67 MB, for Ultra Sun (not Ultra Moon). Install it with Install CIA file. A file of several GB is the game itself: put that one in your games folder instead, it doesn\'t need installing.\n\nIf you\'re sure the update is installed, you can start anyway.</string>
++    <string name="stars_start_anyway">Start anyway</string>
+ </resources>
 diff --git a/src/android/app/src/main/res/values/themes.xml b/src/android/app/src/main/res/values/themes.xml
 index 719a5e8..697a0af 100644
 --- a/src/android/app/src/main/res/values/themes.xml
@@ -64955,7 +65148,7 @@ index de747c2..648be45 100644
          upload(Type::Custom, texture);
      }
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
-index 6de5f96b9..fc1c30a99 100644
+index 6de5f96..fc1c30a 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp
 +++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
 @@ -75,7 +75,9 @@ static std::string GetVertexInterfaceDeclaration(bool is_output, bool use_clip_p

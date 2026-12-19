@@ -4,6 +4,23 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.31]
+
+A fixes-only release for the Android app.
+
+### Fixed
+
+- Android: when Stars Deluxe can't confirm that the Ultra Sun v1.2 update is installed, it no
+  longer leaves you stuck. A "Couldn't confirm the v1.2 update" dialog explains what the update
+  file looks like and offers **Start anyway**, after installing a CIA and when the app opens. The
+  "update can't be read" dialog offers Start anyway too. The log (Export logs) now lists what is
+  actually in the update's folders, so a report shows why the check didn't find it. Reported by
+  rinrinstrikes.
+- Android: Stars Deluxe's own dialogs and messages (the update checks, lighter settings, the
+  OpenGL ES fallback, Export logs, About, the storage names in folder paths) are now in Spanish,
+  Brazilian Portuguese, German and Italian, by Duet, instead of English with the phone's own
+  "OK" button.
+
 ## [0.1.0-beta.30]
 
 A fixes-only release: fixes from the testers' build that also apply to the public game.
