@@ -1,5 +1,517 @@
+diff --git a/dist/stars-languages/stars_de.ts b/dist/stars-languages/stars_de.ts
+new file mode 100644
+index 000000000..33017a3fb
+--- /dev/null
++++ b/dist/stars-languages/stars_de.ts
+@@ -0,0 +1,122 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!DOCTYPE TS>
++<TS version="2.1" language="de">
++<context>
++    <name>GMainWindow</name>
++    <message>
++        <source>Install Game Update...</source>
++        <translation>Spiel-Update installieren...</translation>
++    </message>
++    <message>
++        <source>Update not fully installed</source>
++        <translation>Update nicht vollständig installiert</translation>
++    </message>
++    <message>
++        <source>The Ultra Sun v1.2 update didn't install completely, so the game can't start with it.&lt;br/&gt;&lt;br/&gt;Install it again with &lt;b&gt;File &gt; Install Game Update...&lt;/b&gt;, keep about 1 GB free and wait until it finishes.</source>
++        <translation>Das Update v1.2 für Ultrasonne wurde nicht vollständig installiert, deshalb kann das Spiel damit nicht starten.&lt;br/&gt;&lt;br/&gt;Installiere es erneut über &lt;b&gt;Datei &gt; Spiel-Update installieren...&lt;/b&gt;, halte etwa 1 GB frei und warte, bis es fertig ist.</translation>
++    </message>
++    <message>
++        <source>Older save state</source>
++        <translation>Älterer Savestate</translation>
++    </message>
++    <message>
++        <source>This save state was made with an older Stars Deluxe version and still runs that version, so newer fixes are missing. Restart the game and load your in-game save to get them back.</source>
++        <translation>Dieser Savestate wurde mit einer älteren Version von Stars Deluxe erstellt und führt noch diese Version aus, daher fehlen neuere Korrekturen. Starte das Spiel neu und lade deinen Spielstand aus dem Spiel, um sie zurückzubekommen.</translation>
++    </message>
++    <message>
++        <source>Switched to OpenGL</source>
++        <translation>Auf OpenGL umgestellt</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe closed while starting last time, so it now uses OpenGL instead of Vulkan.&lt;br/&gt;&lt;br/&gt;You can change it back in &lt;b&gt;Emulation &gt; Configure &gt; Graphics&lt;/b&gt;.</source>
++        <translation>Stars Deluxe wurde beim letzten Start geschlossen und nutzt deshalb jetzt OpenGL statt Vulkan.&lt;br/&gt;&lt;br/&gt;Du kannst das unter &lt;b&gt;Emulation &gt; Konfigurieren &gt; Grafik&lt;/b&gt; zurückstellen.</translation>
++    </message>
++    <message>
++        <source>Couldn't confirm the v1.2 update</source>
++        <translation>Update v1.2 konnte nicht bestätigt werden</translation>
++    </message>
++    <message>
++        <source>Start anyway</source>
++        <translation>Trotzdem starten</translation>
++    </message>
++</context>
++<context>
++    <name>MultiplayerState</name>
++    <message>
++        <source>Joining Stars Deluxe Online...</source>
++        <translation>Verbinde mit Stars Deluxe Online...</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe Online</source>
++        <translation>Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Someone in Stars Deluxe Online is already using that nickname. Choose Join Stars Deluxe Online again to pick another one.</source>
++        <translation>Jemand in Stars Deluxe Online benutzt diesen Spitznamen schon. Wähle erneut Stars Deluxe Online beitreten, um einen anderen auszusuchen.</translation>
++    </message>
++    <message>
++        <source>Pick a nickname. Other players in the room will see it.
++4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Wähle einen Spitznamen. Die anderen Spieler im Raum sehen ihn.
++4 bis 20 Buchstaben oder Ziffern (Leerzeichen, Punkte, Bindestriche und Unterstriche gehen auch).</translation>
++    </message>
++    <message>
++        <source>That nickname won't work. Use 4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Dieser Spitzname geht nicht. Verwende 4 bis 20 Buchstaben oder Ziffern (Leerzeichen, Punkte, Bindestriche und Unterstriche gehen auch).</translation>
++    </message>
++    <message>
++        <source>The new nickname is used the next time you join.</source>
++        <translation>Der neue Spitzname gilt beim nächsten Beitritt.</translation>
++    </message>
++    <message>
++        <source>How to trade or battle online</source>
++        <translation>So tauschst oder kämpfst du online</translation>
++    </message>
++    <message>
++        <source>1. Both players choose Multiplayer &gt; Join Stars Deluxe Online.
++2. In the game, press X and open Festival Plaza.
++3. Pick Link Trade or Link Battle and choose each other.
++
++Want a room just for you and a friend? One of you picks Create Room, the other Direct Connect to Room with the host's address.</source>
++        <translation>1. Beide Spieler wählen Mehrspieler &gt; Stars Deluxe Online beitreten.
++2. Drücke im Spiel X und öffne die Festival-Plaza.
++3. Wähle Linktausch oder Linkkampf und dann die andere Person.
++
++Ein Raum nur für euch zwei? Eine Person wählt Raum erstellen, die andere Direkt mit Raum verbinden mit der Adresse des Hosts.</translation>
++    </message>
++</context>
++<context>
++    <name>MainWindow</name>
++    <message>
++        <source>Join Stars Deluxe Online</source>
++        <translation>Stars Deluxe Online beitreten</translation>
++    </message>
++    <message>
++        <source>Join the Stars Deluxe room to trade and battle with other players</source>
++        <translation>Tritt dem Stars-Deluxe-Raum bei, um mit anderen Spielern zu tauschen und zu kämpfen</translation>
++    </message>
++    <message>
++        <source>Change Online Nickname...</source>
++        <translation>Online-Spitznamen ändern...</translation>
++    </message>
++    <message>
++        <source>How to Trade or Battle Online</source>
++        <translation>So tauschst oder kämpfst du online</translation>
++    </message>
++    <message>
++        <source>Open Stars Deluxe Folder</source>
++        <translation>Stars-Deluxe-Ordner öffnen</translation>
++    </message>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Über Stars Deluxe</translation>
++    </message>
++</context>
++<context>
++    <name>AboutDialog</name>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Über Stars Deluxe</translation>
++    </message>
++</context>
++</TS>
+diff --git a/dist/stars-languages/stars_es.ts b/dist/stars-languages/stars_es.ts
+new file mode 100644
+index 000000000..15b098f73
+--- /dev/null
++++ b/dist/stars-languages/stars_es.ts
+@@ -0,0 +1,122 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!DOCTYPE TS>
++<TS version="2.1" language="es">
++<context>
++    <name>GMainWindow</name>
++    <message>
++        <source>Install Game Update...</source>
++        <translation>Instalar actualización del juego...</translation>
++    </message>
++    <message>
++        <source>Update not fully installed</source>
++        <translation>Actualización incompleta</translation>
++    </message>
++    <message>
++        <source>The Ultra Sun v1.2 update didn't install completely, so the game can't start with it.&lt;br/&gt;&lt;br/&gt;Install it again with &lt;b&gt;File &gt; Install Game Update...&lt;/b&gt;, keep about 1 GB free and wait until it finishes.</source>
++        <translation>La actualización v1.2 de Ultrasol no se instaló por completo, así que el juego no puede iniciarse con ella.&lt;br/&gt;&lt;br/&gt;Vuelve a instalarla con &lt;b&gt;Archivo &gt; Instalar actualización del juego...&lt;/b&gt;, deja libre 1 GB aproximadamente y espera a que termine.</translation>
++    </message>
++    <message>
++        <source>Older save state</source>
++        <translation>Estado guardado antiguo</translation>
++    </message>
++    <message>
++        <source>This save state was made with an older Stars Deluxe version and still runs that version, so newer fixes are missing. Restart the game and load your in-game save to get them back.</source>
++        <translation>Este estado guardado se creó con una versión anterior de Stars Deluxe y sigue ejecutando esa versión, así que faltan las correcciones nuevas. Reinicia el juego y carga tu partida guardada del juego para recuperarlas.</translation>
++    </message>
++    <message>
++        <source>Switched to OpenGL</source>
++        <translation>Cambiado a OpenGL</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe closed while starting last time, so it now uses OpenGL instead of Vulkan.&lt;br/&gt;&lt;br/&gt;You can change it back in &lt;b&gt;Emulation &gt; Configure &gt; Graphics&lt;/b&gt;.</source>
++        <translation>Stars Deluxe se cerró al iniciarse la última vez, así que ahora usa OpenGL en lugar de Vulkan.&lt;br/&gt;&lt;br/&gt;Puedes volver a cambiarlo en &lt;b&gt;Emulación &gt; Configurar &gt; Gráficos&lt;/b&gt;.</translation>
++    </message>
++    <message>
++        <source>Couldn't confirm the v1.2 update</source>
++        <translation>No se pudo confirmar la actualización v1.2</translation>
++    </message>
++    <message>
++        <source>Start anyway</source>
++        <translation>Iniciar de todos modos</translation>
++    </message>
++</context>
++<context>
++    <name>MultiplayerState</name>
++    <message>
++        <source>Joining Stars Deluxe Online...</source>
++        <translation>Entrando en Stars Deluxe Online...</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe Online</source>
++        <translation>Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Someone in Stars Deluxe Online is already using that nickname. Choose Join Stars Deluxe Online again to pick another one.</source>
++        <translation>Alguien en Stars Deluxe Online ya usa ese apodo. Vuelve a elegir Entrar en Stars Deluxe Online para escoger otro.</translation>
++    </message>
++    <message>
++        <source>Pick a nickname. Other players in the room will see it.
++4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Elige un apodo. Los demás jugadores de la sala lo verán.
++De 4 a 20 letras o números (también valen espacios, puntos, guiones y guiones bajos).</translation>
++    </message>
++    <message>
++        <source>That nickname won't work. Use 4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Ese apodo no sirve. Usa de 4 a 20 letras o números (también valen espacios, puntos, guiones y guiones bajos).</translation>
++    </message>
++    <message>
++        <source>The new nickname is used the next time you join.</source>
++        <translation>El nuevo apodo se usará la próxima vez que entres.</translation>
++    </message>
++    <message>
++        <source>How to trade or battle online</source>
++        <translation>Cómo intercambiar o combatir en línea</translation>
++    </message>
++    <message>
++        <source>1. Both players choose Multiplayer &gt; Join Stars Deluxe Online.
++2. In the game, press X and open Festival Plaza.
++3. Pick Link Trade or Link Battle and choose each other.
++
++Want a room just for you and a friend? One of you picks Create Room, the other Direct Connect to Room with the host's address.</source>
++        <translation>1. Los dos jugadores eligen Multijugador &gt; Entrar en Stars Deluxe Online.
++2. En el juego, pulsa X y abre la Festi Plaza.
++3. Elige Intercambio Link o Combate Link y selecciona a la otra persona.
++
++¿Quieres una sala solo para ti y otra persona? Una de las dos elige Crear sala y la otra Conectar directamente a la sala con la dirección del anfitrión.</translation>
++    </message>
++</context>
++<context>
++    <name>MainWindow</name>
++    <message>
++        <source>Join Stars Deluxe Online</source>
++        <translation>Entrar en Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Join the Stars Deluxe room to trade and battle with other players</source>
++        <translation>Entra en la sala de Stars Deluxe para intercambiar y combatir con otros jugadores</translation>
++    </message>
++    <message>
++        <source>Change Online Nickname...</source>
++        <translation>Cambiar apodo en línea...</translation>
++    </message>
++    <message>
++        <source>How to Trade or Battle Online</source>
++        <translation>Cómo intercambiar o combatir en línea</translation>
++    </message>
++    <message>
++        <source>Open Stars Deluxe Folder</source>
++        <translation>Abrir carpeta de Stars Deluxe</translation>
++    </message>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Acerca de Stars Deluxe</translation>
++    </message>
++</context>
++<context>
++    <name>AboutDialog</name>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Acerca de Stars Deluxe</translation>
++    </message>
++</context>
++</TS>
+diff --git a/dist/stars-languages/stars_it.ts b/dist/stars-languages/stars_it.ts
+new file mode 100644
+index 000000000..e82c81326
+--- /dev/null
++++ b/dist/stars-languages/stars_it.ts
+@@ -0,0 +1,122 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!DOCTYPE TS>
++<TS version="2.1" language="it">
++<context>
++    <name>GMainWindow</name>
++    <message>
++        <source>Install Game Update...</source>
++        <translation>Installa aggiornamento del gioco...</translation>
++    </message>
++    <message>
++        <source>Update not fully installed</source>
++        <translation>Aggiornamento non installato del tutto</translation>
++    </message>
++    <message>
++        <source>The Ultra Sun v1.2 update didn't install completely, so the game can't start with it.&lt;br/&gt;&lt;br/&gt;Install it again with &lt;b&gt;File &gt; Install Game Update...&lt;/b&gt;, keep about 1 GB free and wait until it finishes.</source>
++        <translation>L'aggiornamento v1.2 di Ultrasole non si è installato del tutto, quindi il gioco non può avviarsi.&lt;br/&gt;&lt;br/&gt;Installalo di nuovo con &lt;b&gt;File &gt; Installa aggiornamento del gioco...&lt;/b&gt;, lascia libero circa 1 GB e aspetta che finisca.</translation>
++    </message>
++    <message>
++        <source>Older save state</source>
++        <translation>Stato salvato vecchio</translation>
++    </message>
++    <message>
++        <source>This save state was made with an older Stars Deluxe version and still runs that version, so newer fixes are missing. Restart the game and load your in-game save to get them back.</source>
++        <translation>Questo stato salvato è stato creato con una versione precedente di Stars Deluxe e usa ancora quella versione, quindi mancano le correzioni più recenti. Riavvia il gioco e carica il salvataggio del gioco per riaverle.</translation>
++    </message>
++    <message>
++        <source>Switched to OpenGL</source>
++        <translation>Passato a OpenGL</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe closed while starting last time, so it now uses OpenGL instead of Vulkan.&lt;br/&gt;&lt;br/&gt;You can change it back in &lt;b&gt;Emulation &gt; Configure &gt; Graphics&lt;/b&gt;.</source>
++        <translation>Stars Deluxe si è chiuso durante l'ultimo avvio, quindi ora usa OpenGL invece di Vulkan.&lt;br/&gt;&lt;br/&gt;Puoi cambiarlo di nuovo in &lt;b&gt;Emulazione &gt; Configura &gt; Grafica&lt;/b&gt;.</translation>
++    </message>
++    <message>
++        <source>Couldn't confirm the v1.2 update</source>
++        <translation>Impossibile confermare l'aggiornamento v1.2</translation>
++    </message>
++    <message>
++        <source>Start anyway</source>
++        <translation>Avvia comunque</translation>
++    </message>
++</context>
++<context>
++    <name>MultiplayerState</name>
++    <message>
++        <source>Joining Stars Deluxe Online...</source>
++        <translation>Connessione a Stars Deluxe Online...</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe Online</source>
++        <translation>Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Someone in Stars Deluxe Online is already using that nickname. Choose Join Stars Deluxe Online again to pick another one.</source>
++        <translation>Qualcuno in Stars Deluxe Online usa già quel soprannome. Scegli di nuovo Entra in Stars Deluxe Online per sceglierne un altro.</translation>
++    </message>
++    <message>
++        <source>Pick a nickname. Other players in the room will see it.
++4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Scegli un soprannome. Gli altri giocatori nella stanza lo vedranno.
++Da 4 a 20 lettere o numeri (vanno bene anche spazi, punti, trattini e trattini bassi).</translation>
++    </message>
++    <message>
++        <source>That nickname won't work. Use 4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Quel soprannome non va bene. Usa da 4 a 20 lettere o numeri (vanno bene anche spazi, punti, trattini e trattini bassi).</translation>
++    </message>
++    <message>
++        <source>The new nickname is used the next time you join.</source>
++        <translation>Il nuovo soprannome verrà usato la prossima volta che entri.</translation>
++    </message>
++    <message>
++        <source>How to trade or battle online</source>
++        <translation>Come scambiare o lottare online</translation>
++    </message>
++    <message>
++        <source>1. Both players choose Multiplayer &gt; Join Stars Deluxe Online.
++2. In the game, press X and open Festival Plaza.
++3. Pick Link Trade or Link Battle and choose each other.
++
++Want a room just for you and a friend? One of you picks Create Room, the other Direct Connect to Room with the host's address.</source>
++        <translation>1. Entrambi i giocatori scelgono Multigiocatore &gt; Entra in Stars Deluxe Online.
++2. Nel gioco, premi X e apri la Festiplaza.
++3. Scegli Scambio Link o Lotta Link e seleziona l'altra persona.
++
++Vuoi una stanza solo per voi due? Una persona sceglie Crea stanza, l'altra Connetti direttamente alla stanza con l'indirizzo di chi ospita.</translation>
++    </message>
++</context>
++<context>
++    <name>MainWindow</name>
++    <message>
++        <source>Join Stars Deluxe Online</source>
++        <translation>Entra in Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Join the Stars Deluxe room to trade and battle with other players</source>
++        <translation>Entra nella stanza di Stars Deluxe per scambiare e lottare con altri giocatori</translation>
++    </message>
++    <message>
++        <source>Change Online Nickname...</source>
++        <translation>Cambia soprannome online...</translation>
++    </message>
++    <message>
++        <source>How to Trade or Battle Online</source>
++        <translation>Come scambiare o lottare online</translation>
++    </message>
++    <message>
++        <source>Open Stars Deluxe Folder</source>
++        <translation>Apri cartella di Stars Deluxe</translation>
++    </message>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Informazioni su Stars Deluxe</translation>
++    </message>
++</context>
++<context>
++    <name>AboutDialog</name>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Informazioni su Stars Deluxe</translation>
++    </message>
++</context>
++</TS>
+diff --git a/dist/stars-languages/stars_pt_BR.ts b/dist/stars-languages/stars_pt_BR.ts
+new file mode 100644
+index 000000000..ae2388d36
+--- /dev/null
++++ b/dist/stars-languages/stars_pt_BR.ts
+@@ -0,0 +1,122 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!DOCTYPE TS>
++<TS version="2.1" language="pt_BR">
++<context>
++    <name>GMainWindow</name>
++    <message>
++        <source>Install Game Update...</source>
++        <translation>Instalar atualização do jogo...</translation>
++    </message>
++    <message>
++        <source>Update not fully installed</source>
++        <translation>Atualização incompleta</translation>
++    </message>
++    <message>
++        <source>The Ultra Sun v1.2 update didn't install completely, so the game can't start with it.&lt;br/&gt;&lt;br/&gt;Install it again with &lt;b&gt;File &gt; Install Game Update...&lt;/b&gt;, keep about 1 GB free and wait until it finishes.</source>
++        <translation>A atualização v1.2 do Ultra Sun não foi instalada por completo, então o jogo não pode iniciar com ela.&lt;br/&gt;&lt;br/&gt;Instale de novo com &lt;b&gt;Arquivo &gt; Instalar atualização do jogo...&lt;/b&gt;, deixe cerca de 1 GB livre e espere terminar.</translation>
++    </message>
++    <message>
++        <source>Older save state</source>
++        <translation>Save state antigo</translation>
++    </message>
++    <message>
++        <source>This save state was made with an older Stars Deluxe version and still runs that version, so newer fixes are missing. Restart the game and load your in-game save to get them back.</source>
++        <translation>Este save state foi feito com uma versão mais antiga do Stars Deluxe e ainda roda essa versão, então faltam as correções novas. Reinicie o jogo e carregue seu save do jogo para tê-las de volta.</translation>
++    </message>
++    <message>
++        <source>Switched to OpenGL</source>
++        <translation>Mudou para OpenGL</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe closed while starting last time, so it now uses OpenGL instead of Vulkan.&lt;br/&gt;&lt;br/&gt;You can change it back in &lt;b&gt;Emulation &gt; Configure &gt; Graphics&lt;/b&gt;.</source>
++        <translation>O Stars Deluxe fechou ao iniciar da última vez, então agora usa OpenGL em vez de Vulkan.&lt;br/&gt;&lt;br/&gt;Você pode voltar em &lt;b&gt;Emulação &gt; Configurar &gt; Gráficos&lt;/b&gt;.</translation>
++    </message>
++    <message>
++        <source>Couldn't confirm the v1.2 update</source>
++        <translation>Não foi possível confirmar a atualização v1.2</translation>
++    </message>
++    <message>
++        <source>Start anyway</source>
++        <translation>Iniciar mesmo assim</translation>
++    </message>
++</context>
++<context>
++    <name>MultiplayerState</name>
++    <message>
++        <source>Joining Stars Deluxe Online...</source>
++        <translation>Entrando no Stars Deluxe Online...</translation>
++    </message>
++    <message>
++        <source>Stars Deluxe Online</source>
++        <translation>Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Someone in Stars Deluxe Online is already using that nickname. Choose Join Stars Deluxe Online again to pick another one.</source>
++        <translation>Alguém no Stars Deluxe Online já está usando esse apelido. Escolha Entrar no Stars Deluxe Online de novo para pegar outro.</translation>
++    </message>
++    <message>
++        <source>Pick a nickname. Other players in the room will see it.
++4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Escolha um apelido. Os outros jogadores na sala vão vê-lo.
++De 4 a 20 letras ou números (espaços, pontos, hifens e sublinhados também valem).</translation>
++    </message>
++    <message>
++        <source>That nickname won't work. Use 4 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).</source>
++        <translation>Esse apelido não serve. Use de 4 a 20 letras ou números (espaços, pontos, hifens e sublinhados também valem).</translation>
++    </message>
++    <message>
++        <source>The new nickname is used the next time you join.</source>
++        <translation>O novo apelido será usado na próxima vez que você entrar.</translation>
++    </message>
++    <message>
++        <source>How to trade or battle online</source>
++        <translation>Como trocar ou batalhar online</translation>
++    </message>
++    <message>
++        <source>1. Both players choose Multiplayer &gt; Join Stars Deluxe Online.
++2. In the game, press X and open Festival Plaza.
++3. Pick Link Trade or Link Battle and choose each other.
++
++Want a room just for you and a friend? One of you picks Create Room, the other Direct Connect to Room with the host's address.</source>
++        <translation>1. Os dois jogadores escolhem Multijogador &gt; Entrar no Stars Deluxe Online.
++2. No jogo, aperte X e abra a Festival Plaza.
++3. Escolha Link Trade ou Link Battle e selecione a outra pessoa.
++
++Quer uma sala só para vocês dois? Uma pessoa escolhe Criar sala, e a outra Conectar diretamente à sala com o endereço do anfitrião.</translation>
++    </message>
++</context>
++<context>
++    <name>MainWindow</name>
++    <message>
++        <source>Join Stars Deluxe Online</source>
++        <translation>Entrar no Stars Deluxe Online</translation>
++    </message>
++    <message>
++        <source>Join the Stars Deluxe room to trade and battle with other players</source>
++        <translation>Entre na sala do Stars Deluxe para trocar e batalhar com outros jogadores</translation>
++    </message>
++    <message>
++        <source>Change Online Nickname...</source>
++        <translation>Mudar apelido online...</translation>
++    </message>
++    <message>
++        <source>How to Trade or Battle Online</source>
++        <translation>Como trocar ou batalhar online</translation>
++    </message>
++    <message>
++        <source>Open Stars Deluxe Folder</source>
++        <translation>Abrir pasta do Stars Deluxe</translation>
++    </message>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Sobre o Stars Deluxe</translation>
++    </message>
++</context>
++<context>
++    <name>AboutDialog</name>
++    <message>
++        <source>About Stars Deluxe</source>
++        <translation>Sobre o Stars Deluxe</translation>
++    </message>
++</context>
++</TS>
 diff --git a/src/android/app/build.gradle.kts b/src/android/app/build.gradle.kts
-index d873af1..ebcf47d 100644
+index d873af155..194b96858 100644
 --- a/src/android/app/build.gradle.kts
 +++ b/src/android/app/build.gradle.kts
 @@ -21,7 +21,7 @@ plugins {
@@ -36,8 +548,16 @@ index d873af1..ebcf47d 100644
          }
          register("googlePlay") {
              dimension = "version"
+@@ -200,6 +202,7 @@ android {
+ }
+ 
+ dependencies {
++    testImplementation("junit:junit:4.13.2")
+     implementation("androidx.activity:activity-ktx:1.9.2")
+     implementation("androidx.appcompat:appcompat:1.7.0")
+     implementation("androidx.core:core-splashscreen:1.0.1")
 diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
-index 022a4f6..3927a80 100644
+index 022a4f625..3927a80a6 100644
 --- a/src/android/app/src/main/AndroidManifest.xml
 +++ b/src/android/app/src/main/AndroidManifest.xml
 @@ -27,8 +27,6 @@
@@ -51,7 +571,7 @@ index 022a4f6..3927a80 100644
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 diff --git a/src/android/app/src/main/assets/fonts/Nunito-OFL.txt b/src/android/app/src/main/assets/fonts/Nunito-OFL.txt
 new file mode 100644
-index 0000000..c8210f0
+index 000000000..c8210f08c
 --- /dev/null
 +++ b/src/android/app/src/main/assets/fonts/Nunito-OFL.txt
 @@ -0,0 +1,93 @@
@@ -44083,25 +44603,43 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
-index 327717e..2e821a0 100644
+index 327717e7a..abd7cd1b5 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
-@@ -55,13 +55,26 @@ class CitraApplication : Application() {
+@@ -49,19 +49,48 @@ class CitraApplication : Application() {
+ 
+     override fun onCreate() {
+         super.onCreate()
++        // Stars Deluxe: after a crash or ANR, write Download/StarsDeluxe-crash.txt (once per exit).
++        org.citra.citra_emu.utils.StarsCrashReport.recordLastExit(this)
+         application = this
+         documentsTree = DocumentsTree()
+         if (PermissionsHandler.hasWriteAccess(applicationContext)) {
              DirectoryInitialization.start()
          }
  
 +        // Stars Deluxe: a fresh install has no controller bindings, so the built-in pad
 +        // would do nothing. Map it once (face buttons by label, d-pad as hat axes).
-+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-+        if (!prefs.getBoolean("StarsDeluxe_AutoMapped", false)) {
-+            org.citra.citra_emu.features.settings.model.view.InputBindingSetting
-+                .applyAutoMapBindings(isNintendoLayout = true, useAxisDpad = true)
-+            prefs.edit().putBoolean("StarsDeluxe_AutoMapped", true).apply()
++        // Every Stars-only start step here is caught (crash-safe start): a failure logs a
++        // warning and leaves stock Azahar behaviour, it never closes the app.
++        try {
++            val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
++            if (!prefs.getBoolean("StarsDeluxe_AutoMapped", false)) {
++                org.citra.citra_emu.features.settings.model.view.InputBindingSetting
++                    .applyAutoMapBindings(isNintendoLayout = true, useAxisDpad = true)
++                prefs.edit().putBoolean("StarsDeluxe_AutoMapped", true).apply()
++            }
++        } catch (t: Throwable) {
++            Log.warning("[Stars Deluxe] controller auto-map skipped: $t")
 +        }
 +
          NativeLibrary.logDeviceInfo()
          logDeviceInfo()
-+        NativeLibrary.setStarsDeviceHints(GraphicsUtil.isXclipse, GraphicsUtil.isLightGpu, GraphicsUtil.isRiskyVulkan)
++        try {
++            NativeLibrary.setStarsDeviceHints(GraphicsUtil.isXclipse, GraphicsUtil.isLightGpu, GraphicsUtil.isRiskyVulkan)
++        } catch (t: Throwable) {
++            Log.warning("[Stars Deluxe] device hints skipped, stock defaults: $t")
++        }
          createNotificationChannel()
          NativeLibrary.playTimeManagerInit()
      }
@@ -44109,12 +44647,16 @@ index 327717e..2e821a0 100644
      fun logDeviceInfo() {
 +        // Stars Deluxe: which build a tester runs, first in every log (the Azahar line above
 +        // only names the upstream commit).
-+        Log.info("Stars Deluxe ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
++        try {
++            Log.info("Stars Deluxe ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
++        } catch (t: Throwable) {
++            android.util.Log.w("StarsDeluxe", "version line skipped: $t")
++        }
          Log.info("Device Manufacturer - ${Build.MANUFACTURER}")
          Log.info("Device Model - ${Build.MODEL}")
          if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index b72ed24..8cb95dd 100644
+index b72ed2453..8cb95dd24 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 @@ -98,6 +98,24 @@ object NativeLibrary {
@@ -44216,7 +44758,7 @@ index b72ed24..8cb95dd 100644
              var fileName: String? = null
              context.contentResolver.query(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-index 108fd3c..d1f7376 100644
+index 108fd3c6e..d1f737668 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 @@ -100,7 +100,18 @@ class EmulationActivity : AppCompatActivity() {
@@ -44299,7 +44841,7 @@ index 108fd3c..d1f7376 100644
          if (!NativeLibrary.isRunning()) {
              return false
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt b/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
-index 747a3f1..11a4f2f 100644
+index 747a3f14c..11a4f2f81 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/display/SecondaryDisplay.kt
 @@ -55,7 +55,27 @@ class SecondaryDisplay(val context: Context) : DisplayManager.DisplayListener {
@@ -44352,7 +44894,7 @@ index 747a3f1..11a4f2f 100644
          if (pres?.display == displayToUse) return
  
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/BooleanSetting.kt b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/BooleanSetting.kt
-index b45c270..52e739e 100644
+index b45c2706a..52e739e89 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/BooleanSetting.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/BooleanSetting.kt
 @@ -13,9 +13,9 @@ enum class BooleanSetting(
@@ -44368,7 +44910,7 @@ index b45c270..52e739e 100644
      SWAP_SCREEN(SettingKeys.swap_screen(), Settings.SECTION_LAYOUT, false),
      INSTANT_DEBUG_LOG(SettingKeys.instant_debug_log(), Settings.SECTION_DEBUG, false),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
-index f4108f3..a0ff063 100644
+index f4108f34a..a0ff0631e 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/model/IntSetting.kt
 @@ -9,8 +9,9 @@ import org.citra.citra_emu.features.settings.SettingKeys
@@ -44458,7 +45000,7 @@ index f4108f3..a0ff063 100644
          get() {
              for (setting in NOT_RUNTIME_EDITABLE) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/ui/SettingsFragmentPresenter.kt b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/ui/SettingsFragmentPresenter.kt
-index 044216e..af4c79d 100644
+index 044216e6c..af4c79d8f 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/features/settings/ui/SettingsFragmentPresenter.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/features/settings/ui/SettingsFragmentPresenter.kt
 @@ -168,14 +168,10 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView)
@@ -44553,7 +45095,7 @@ index 044216e..af4c79d 100644
                  SwitchSetting(
                      BooleanSetting.LLE_APPLETS,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/CitraDirectoryDialogFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/CitraDirectoryDialogFragment.kt
-index e1a3bc1..18611a8 100644
+index e1a3bc11a..18611a83e 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/CitraDirectoryDialogFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/CitraDirectoryDialogFragment.kt
 @@ -18,6 +18,7 @@ import org.citra.citra_emu.R
@@ -44574,7 +45116,7 @@ index e1a3bc1..18611a8 100644
  
          isCancelable = false
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 63430da..97bf2f9 100644
+index 63430daba..97bf2f9d0 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -217,6 +217,16 @@ class EmulationFragment :
@@ -44762,7 +45304,7 @@ index 63430da..97bf2f9 100644
          ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceInputOverlay, applyCutoutInsets)
          ViewCompat.setOnApplyWindowInsetsListener(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
-index 1b9dc87..de6d436 100644
+index 1b9dc8793..de6d436a7 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
 @@ -45,6 +45,9 @@ import org.citra.citra_emu.viewmodel.CompressProgressDialogViewModel
@@ -44791,7 +45333,7 @@ index 1b9dc87..de6d436 100644
              BooleanSetting.CHECK_FOR_UPDATES.boolean &&
              !homeViewModel.updatePromptShown
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt
-index 48904aa..17c3bcb 100644
+index 48904aa2f..17c3bcb8f 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt
 @@ -83,72 +83,12 @@ class HomeSettingsFragment : Fragment() {
@@ -44868,7 +45410,7 @@ index 48904aa..17c3bcb 100644
                  R.string.share_log,
                  R.string.share_log_description,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
-index b2ae300..f028f7c 100644
+index b2ae300c3..f028f7c62 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
 @@ -109,7 +109,7 @@ class SetupFragment : Fragment() {
@@ -44980,7 +45522,7 @@ index b2ae300..f028f7c 100644
                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt
 new file mode 100644
-index 0000000..03042ef
+index 000000000..03042ef78
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/GameFontHd.kt
 @@ -0,0 +1,370 @@
@@ -45355,7 +45897,7 @@ index 0000000..03042ef
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-index 06c5ff2..184b990 100644
+index 06c5ff286..184b99097 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 @@ -78,11 +78,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
@@ -45392,7 +45934,7 @@ index 06c5ff2..184b990 100644
              }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
 new file mode 100644
-index 0000000..2c8f6fb
+index 000000000..2c8f6fbc0
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
 @@ -0,0 +1,83 @@
@@ -45481,7 +46023,7 @@ index 0000000..2c8f6fb
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 new file mode 100644
-index 0000000..ca39e71
+index 000000000..ca39e716c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
 @@ -0,0 +1,1296 @@
@@ -46783,7 +47325,7 @@ index 0000000..ca39e71
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
 new file mode 100644
-index 0000000..f8464fb
+index 000000000..f8464fbd7
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsPlugin.kt
 @@ -0,0 +1,131 @@
@@ -46920,7 +47462,7 @@ index 0000000..f8464fb
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
 new file mode 100644
-index 0000000..bd5455c
+index 000000000..bd5455cb5
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
 @@ -0,0 +1,518 @@
@@ -47444,7 +47986,7 @@ index 0000000..bd5455c
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt
 new file mode 100644
-index 0000000..5196f66
+index 000000000..5196f663d
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt
 @@ -0,0 +1,359 @@
@@ -47808,19 +48350,20 @@ index 0000000..5196f66
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index c16b95e..36b54c4 100644
+index c16b95e6c..8648a1593 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,9 @@
  
  package org.citra.citra_emu.ui.main
  
 +import org.citra.citra_emu.CitraApplication
++import kotlinx.coroutines.channels.awaitClose
 +
  import android.Manifest
  import android.content.Intent
  import android.content.pm.PackageManager
-@@ -36,6 +38,7 @@ import androidx.work.Data
+@@ -36,6 +39,7 @@ import androidx.work.Data
  import androidx.work.ExistingWorkPolicy
  import androidx.work.OneTimeWorkRequest
  import androidx.work.OutOfQuotaPolicy
@@ -47828,7 +48371,7 @@ index c16b95e..36b54c4 100644
  import androidx.work.WorkManager
  import com.google.android.material.color.MaterialColors
  import com.google.android.material.navigation.NavigationBarView
-@@ -75,11 +78,26 @@ class MainActivity :
+@@ -75,11 +79,26 @@ class MainActivity :
  
      private val homeViewModel: HomeViewModel by viewModels()
      private val gamesViewModel: GamesViewModel by viewModels()
@@ -47855,7 +48398,7 @@ index c16b95e..36b54c4 100644
          const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
      }
  
-@@ -193,6 +211,123 @@ class MainActivity :
+@@ -193,6 +212,132 @@ class MainActivity :
                      homeViewModel.isPickingUserDir.collect { checkUserPermissions() }
                  }
              }
@@ -47868,10 +48411,10 @@ index c16b95e..36b54c4 100644
 +            if (!starsAutoStartTried) {
 +                launch {
 +                    repeatOnLifecycle(Lifecycle.State.RESUMED) {
-+                        gamesViewModel.games.collect { games ->
-+                            val setupDone = !PreferenceManager
-+                                .getDefaultSharedPreferences(applicationContext)
-+                                .getBoolean(Settings.PREF_FIRST_APP_LAUNCH, true)
++                        // Also when first-time setup finishes (#130): the list comes in while setup
++                        // is still open, and Done only sets PREF_FIRST_APP_LAUNCH, so a check on
++                        // the list alone never ran again until the next app start.
++                        org.citra.citra_emu.utils.StarsAutoStart.checks(gamesViewModel.games, starsSetupDone()).collect { (games, setupDone) ->
 +                            val game = games.firstOrNull {
 +                                it.titleId == STARS_TITLE_ID && !it.isInstalled
 +                            }
@@ -47933,6 +48476,15 @@ index c16b95e..36b54c4 100644
 +                                    org.citra.citra_emu.features.settings.model.IntSetting.GRAPHICS_API,
 +                                    org.citra.citra_emu.features.settings.utils.SettingsFile.FILE_NAME_CONFIG
 +                                )
++                                // The native side picks the window type from its loaded settings before it
++                                // reads config.ini again, so without this it built a Vulkan window and then
++                                // an OpenGL renderer on it, and closed at start (Thor, 19 Dec). The Settings
++                                // screen does the same after a save.
++                                try {
++                                    org.citra.citra_emu.NativeLibrary.reloadSettings()
++                                } catch (t: Throwable) {
++                                    org.citra.citra_emu.utils.Log.warning("[Stars Deluxe] settings reload failed: $t")
++                                }
 +                                android.widget.Toast.makeText(
 +                                    this@MainActivity,
 +                                    getString(R.string.stars_crash_switched_gles),
@@ -47979,7 +48531,7 @@ index c16b95e..36b54c4 100644
          }
  
          setInsets()
-@@ -455,6 +590,215 @@ class MainActivity :
+@@ -455,6 +600,213 @@ class MainActivity :
                  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                  .build()
          )
@@ -48000,24 +48552,22 @@ index c16b95e..36b54c4 100644
 +    // Stars Deluxe: was the last exit a crash (Java or native, a signal, an ANR)? A force stop,
 +    // a swipe away, a low-memory kill or the app closing itself is not. Android 10 has no exit
 +    // reasons: counted as a crash there, as before.
-+    private fun starsLastExitWasCrash(): Boolean {
-+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return true
-+        return try {
-+            val am = getSystemService(android.app.ActivityManager::class.java)
-+            val info = am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() ?: return true
-+            org.citra.citra_emu.utils.Log.info("[Stars Deluxe] last exit reason ${info.reason} (${info.description})")
-+            when (info.reason) {
-+                android.app.ApplicationExitInfo.REASON_CRASH,
-+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
-+                android.app.ApplicationExitInfo.REASON_SIGNALED,
-+                android.app.ApplicationExitInfo.REASON_ANR,
-+                android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
-+                android.app.ApplicationExitInfo.REASON_UNKNOWN -> true
-+                else -> false
-+            }
-+        } catch (e: Exception) {
-+            true
++    // The same reason set as before (StarsCrashText.countsAsCrash); the exit is read once per
++    // process, shared with the crash report CitraApplication writes (StarsCrashReport).
++    private fun starsLastExitWasCrash(): Boolean =
++        org.citra.citra_emu.utils.StarsCrashReport.lastExitWasCrash(applicationContext)
++
++    // Stars Deluxe (#130): first-time setup finished (PREF_FIRST_APP_LAUNCH false), now and on
++    // each change, for the auto-start check.
++    private fun starsSetupDone(): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
++        val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
++        fun done() = !prefs.getBoolean(Settings.PREF_FIRST_APP_LAUNCH, true)
++        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
++            if (key == null || key == Settings.PREF_FIRST_APP_LAUNCH) trySend(done())
 +        }
++        prefs.registerOnSharedPreferenceChangeListener(listener)
++        trySend(done())
++        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
 +    }
 +
 +    private fun starsUpdateComplete(): Boolean = try {
@@ -48196,7 +48746,7 @@ index c16b95e..36b54c4 100644
  
      val setupOpenCitraDirectory = registerForActivityResult(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
-index b21ac5d..99a33da 100644
+index b21ac5d97..99a33da10 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
 @@ -146,6 +146,10 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
@@ -48211,7 +48761,7 @@ index b21ac5d..99a33da 100644
          }
          notificationManager.cancel(progressNotificationId)
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
-index 429cba2..a3dcdde 100644
+index 429cba286..a3dcddec3 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/DirectoryInitialization.kt
 @@ -42,6 +42,8 @@ object DirectoryInitialization {
@@ -48224,7 +48774,7 @@ index 429cba2..a3dcdde 100644
                      NativeLibrary.logUserDirectory(userPath.toString())
                      NativeLibrary.createConfigFile()
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt
-index 88104c0..0850b79 100644
+index 88104c0e7..0850b79d3 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt
 @@ -376,7 +376,14 @@ class DocumentsTree {
@@ -48244,7 +48794,7 @@ index 88104c0..0850b79 100644
      }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
-index 872ae52..959a72f 100644
+index 872ae52f0..959a72f24 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
 @@ -52,8 +52,24 @@ object EmulationMenuSettings {
@@ -48285,28 +48835,28 @@ index 872ae52..959a72f 100644
 +    }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
-index a920fcb..7d7c230 100644
+index a920fcb19..c3266b280 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/GraphicsUtil.kt
-@@ -13,6 +13,63 @@ object GraphicsUtil {
+@@ -13,6 +13,72 @@ object GraphicsUtil {
  
      private lateinit var openGLRendererStringInternal: String
  
 +    /** Stars Deluxe: a Samsung Xclipse GPU (texture filters break there). */
-+    val isXclipse: Boolean by lazy { openGLRendererString.contains("Xclipse", ignoreCase = true) }
++    val isXclipse: Boolean by lazy { starsFlag("isXclipse") { openGLRendererString.contains("Xclipse", ignoreCase = true) } }
 +
 +    /**
 +     * Stars Deluxe: a GPU below the Thor's class (Adreno 740), where our 4x + xBRZ defaults run
 +     * slowly: Adreno below 730, Mali-G below G710 (not Immortalis), PowerVR, and software
 +     * renderers. Unknown GPUs keep the full defaults.
 +     */
-+    val isLightGpu: Boolean by lazy { lightGpu(openGLRendererString) }
++    val isLightGpu: Boolean by lazy { starsFlag("isLightGpu") { lightGpu(openGLRendererString) } }
 +
 +    /**
 +     * Stars Deluxe: a GPU whose Vulkan driver closed the game right at start (Mali-G68: Galaxy
 +     * A16 5G and A35 testers, 4 Dec). It starts on OpenGL ES; Vulkan stays one setting away.
 +     */
-+    val isRiskyVulkan: Boolean by lazy { riskyVulkan(openGLRendererString) }
++    val isRiskyVulkan: Boolean by lazy { starsFlag("isRiskyVulkan") { riskyVulkan(openGLRendererString) } }
 +
 +    /**
 +     * Stars Deluxe (performance tiers, 5 Dec): the weakest GPUs (Adreno under 610, Mali-G31..G57,
@@ -48314,7 +48864,16 @@ index a920fcb..7d7c230 100644
 +     * (isLightGpu: older flagships and mid-range) stay at 2x; both run the overworld at 30 fps with
 +     * the CPU at 100%. The Thor's class and up keep 60 fps, 200% and 4x.
 +     */
-+    val isVeryLightGpu: Boolean by lazy { veryLightGpu(openGLRendererString) }
++    val isVeryLightGpu: Boolean by lazy { starsFlag("isVeryLightGpu") { veryLightGpu(openGLRendererString) } }
++
++    // Stars Deluxe (crash-safe start): a GPU flag that can't be read is false, which is the
++    // stock Azahar default, with a warning in the log.
++    private inline fun starsFlag(name: String, read: () -> Boolean): Boolean = try {
++        read()
++    } catch (t: Throwable) {
++        Log.warning("[Stars Deluxe] GPU flag $name unreadable, stock default: $t")
++        false
++    }
 +
 +    fun veryLightGpu(renderer: String): Boolean {
 +        val r = renderer.lowercase()
@@ -48352,9 +48911,336 @@ index a920fcb..7d7c230 100644
      val openGLRendererString: String
          @Synchronized
          get() {
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsAutoStart.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsAutoStart.kt
+new file mode 100644
+index 000000000..c59798914
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsAutoStart.kt
+@@ -0,0 +1,21 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.distinctUntilChanged
++
++/**
++ * Stars Deluxe (#130): when MainActivity's auto-start check runs. It used to run on game list
++ * changes only. On a fresh install the list comes in while first-time setup is still open (the
++ * applications folder is picked before Done), and Done only sets PREF_FIRST_APP_LAUNCH, which
++ * doesn't change the list, so the check never ran again until the next app start. Now it runs on
++ * either: the list changing, or setup finishing. No Android types, so StarsAutoStartTest runs in a
++ * plain JVM.
++ */
++object StarsAutoStart {
++    fun <T> checks(games: Flow<T>, setupDone: Flow<Boolean>): Flow<Pair<T, Boolean>> =
++        combine(games, setupDone.distinctUntilChanged()) { list, done -> list to done }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
+new file mode 100644
+index 000000000..a9a506fa9
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
+@@ -0,0 +1,132 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import android.app.ActivityManager
++import android.app.ApplicationExitInfo
++import android.content.ContentUris
++import android.content.ContentValues
++import android.content.Context
++import android.net.Uri
++import android.os.Build
++import android.os.Environment
++import android.provider.MediaStore
++import androidx.preference.PreferenceManager
++import org.citra.citra_emu.BuildConfig
++
++/**
++ * Stars Deluxe (Job 24): after a crash or ANR, the next start writes Downloads/StarsDeluxe-crash.txt
++ * (no storage permission: MediaStore, the app's own entry), once per exit, so a tester whose
++ * app closes on open can send it. The last exit is read once per process here and shared with
++ * MainActivity's Vulkan -> OpenGL ES fallback (lastExitWasCrash), so it is not read twice.
++ * Nothing here may close the app: every path is caught.
++ */
++object StarsCrashReport {
++    private const val TAG = "StarsDeluxe"
++    private const val PREF_REPORTED_AT = "StarsDeluxe_CrashReportedAt"
++
++    @Volatile
++    private var cached: ApplicationExitInfo? = null
++
++    @Volatile
++    private var readDone = false
++
++    /** The first thing CitraApplication.onCreate runs (after super.onCreate()). */
++    fun recordLastExit(context: Context) {
++        try {
++            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
++            val info = lastExitInfo(context) ?: return
++            if (!StarsCrashText.reportable(info.reason)) return
++            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
++            if (prefs.getLong(PREF_REPORTED_AT, 0L) == info.timestamp) return
++            // Marked first: if writing the report itself took the process down, the next start
++            // must not try the same exit again.
++            prefs.edit().putLong(PREF_REPORTED_AT, info.timestamp).commit()
++            val (trace, cut) = try {
++                info.traceInputStream?.use { StarsCrashText.readCapped(it) } ?: (null to false)
++            } catch (t: Throwable) {
++                null to false
++            }
++            val text = StarsCrashText.format(exitOf(info), device(), trace, cut, System.currentTimeMillis())
++            write(context, text)
++            android.util.Log.w(TAG, "last exit was ${StarsCrashText.reasonName(info.reason)}: wrote Download/${StarsCrashText.FILE_NAME}")
++        } catch (t: Throwable) {
++            try {
++                android.util.Log.w(TAG, "crash report skipped: $t")
++            } catch (ignored: Throwable) {
++            }
++        }
++    }
++
++    /**
++     * MainActivity's fallback test, unchanged in meaning: Android 10, no record, or a failed
++     * read count as a crash (as before); otherwise StarsCrashText.countsAsCrash.
++     */
++    fun lastExitWasCrash(context: Context): Boolean {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true
++        return try {
++            val info = lastExitInfo(context) ?: return true
++            Log.info("[Stars Deluxe] last exit reason ${info.reason} (${info.description})")
++            StarsCrashText.countsAsCrash(info.reason)
++        } catch (e: Exception) {
++            true
++        }
++    }
++
++    /** Read once per process; a failed read is not cached (the next caller tries again). */
++    private fun lastExitInfo(context: Context): ApplicationExitInfo? {
++        if (readDone) return cached
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
++        val am = context.getSystemService(ActivityManager::class.java)
++        val info = am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
++        cached = info
++        readDone = true
++        return info
++    }
++
++    private fun exitOf(info: ApplicationExitInfo) = StarsCrashText.Exit(
++        timestamp = info.timestamp,
++        reason = info.reason,
++        status = info.status,
++        description = info.description,
++        pid = info.pid
++    )
++
++    private fun device() = StarsCrashText.Device(
++        appVersion = BuildConfig.VERSION_NAME,
++        appCode = BuildConfig.VERSION_CODE.toLong(),
++        manufacturer = Build.MANUFACTURER,
++        model = Build.MODEL,
++        soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++            "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL} (${Build.HARDWARE})"
++        } else {
++            Build.HARDWARE
++        },
++        android = Build.VERSION.RELEASE,
++        sdk = Build.VERSION.SDK_INT
++    )
++
++    /** Overwrites the app's own Download/StarsDeluxe-crash.txt, or makes it. */
++    private fun write(context: Context, text: String) {
++        val resolver = context.contentResolver
++        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
++        val existing: Uri? = resolver.query(
++            collection,
++            arrayOf(MediaStore.Downloads._ID),
++            "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?",
++            arrayOf(StarsCrashText.FILE_NAME, Environment.DIRECTORY_DOWNLOADS + "/"),
++            null
++        )?.use { c -> if (c.moveToFirst()) ContentUris.withAppendedId(collection, c.getLong(0)) else null }
++        val uri = existing ?: resolver.insert(collection, ContentValues().apply {
++            put(MediaStore.Downloads.DISPLAY_NAME, StarsCrashText.FILE_NAME)
++            put(MediaStore.Downloads.MIME_TYPE, "text/plain")
++            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
++            put(MediaStore.Downloads.IS_PENDING, 1)
++        }) ?: return
++        resolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
++        if (existing == null) {
++            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
++        }
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashText.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashText.kt
+new file mode 100644
+index 000000000..c97f50301
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashText.kt
+@@ -0,0 +1,156 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import java.io.ByteArrayOutputStream
++import java.io.InputStream
++import java.text.SimpleDateFormat
++import java.util.Date
++import java.util.Locale
++import java.util.TimeZone
++
++/**
++ * Stars Deluxe: the text of Downloads/StarsDeluxe-crash.txt (StarsCrashReport). No Android
++ * types here, so StarsCrashTextTest runs in a plain JVM.
++ */
++object StarsCrashText {
++    const val FILE_NAME = "StarsDeluxe-crash.txt"
++
++    /** The trace part is cut at about 256 KB. */
++    const val TRACE_CAP = 256 * 1024
++
++    // android.app.ApplicationExitInfo.REASON_* (API 30), copied so the test needs no Android.
++    const val REASON_UNKNOWN = 0
++    const val REASON_EXIT_SELF = 1
++    const val REASON_SIGNALED = 2
++    const val REASON_LOW_MEMORY = 3
++    const val REASON_CRASH = 4
++    const val REASON_CRASH_NATIVE = 5
++    const val REASON_ANR = 6
++    const val REASON_INITIALIZATION_FAILURE = 7
++    const val REASON_USER_REQUESTED = 10
++    const val REASON_USER_STOPPED = 11
++
++    class Exit(
++        val timestamp: Long,
++        val reason: Int,
++        val status: Int,
++        val description: String?,
++        val pid: Int
++    )
++
++    class Device(
++        val appVersion: String,
++        val appCode: Long,
++        val manufacturer: String,
++        val model: String,
++        val soc: String,
++        val android: String,
++        val sdk: Int
++    )
++
++    /** Exits that get a crash file (Job 24): Java crash, native crash, ANR. */
++    fun reportable(reason: Int): Boolean =
++        reason == REASON_CRASH || reason == REASON_CRASH_NATIVE || reason == REASON_ANR
++
++    /**
++     * The wider set MainActivity's Vulkan -> OpenGL ES fallback has used since beta.2
++     * (starsLastExitWasCrash): a signal, a failed start and an unknown reason count too.
++     */
++    fun countsAsCrash(reason: Int): Boolean = reportable(reason) ||
++        reason == REASON_SIGNALED || reason == REASON_INITIALIZATION_FAILURE || reason == REASON_UNKNOWN
++
++    fun reasonName(reason: Int): String = when (reason) {
++        REASON_UNKNOWN -> "UNKNOWN"
++        REASON_EXIT_SELF -> "EXIT_SELF"
++        REASON_SIGNALED -> "SIGNALED"
++        REASON_LOW_MEMORY -> "LOW_MEMORY"
++        REASON_CRASH -> "CRASH (Java/Kotlin)"
++        REASON_CRASH_NATIVE -> "CRASH_NATIVE"
++        REASON_ANR -> "ANR (not responding)"
++        REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
++        REASON_USER_REQUESTED -> "USER_REQUESTED"
++        REASON_USER_STOPPED -> "USER_STOPPED"
++        else -> "REASON_$reason"
++    }
++
++    /** Reads at most [cap] bytes; the flag says more was there. */
++    fun readCapped(input: InputStream, cap: Int = TRACE_CAP): Pair<ByteArray, Boolean> {
++        val out = ByteArrayOutputStream()
++        val buf = ByteArray(8192)
++        while (out.size() < cap) {
++            val n = input.read(buf, 0, minOf(buf.size, cap - out.size()))
++            if (n < 0) return out.toByteArray() to false
++            out.write(buf, 0, n)
++        }
++        return out.toByteArray() to (input.read() >= 0)
++    }
++
++    /**
++     * A native crash's trace is a tombstone protobuf on Android 12 and up, not text. Its
++     * strings (signal, abort message, frame function names, library paths) are what a report
++     * needs, so a binary trace is written as its printable runs of 4+ characters.
++     */
++    fun looksBinary(bytes: ByteArray): Boolean {
++        val n = minOf(bytes.size, 4096)
++        if (n == 0) return false
++        var odd = 0
++        for (i in 0 until n) {
++            val b = bytes[i].toInt() and 0xff
++            if (b == 0 || (b < 0x20 && b != '\n'.code && b != '\r'.code && b != '\t'.code)) odd++
++        }
++        return odd * 20 > n   // more than 5 % control bytes
++    }
++
++    fun printableRuns(bytes: ByteArray, min: Int = 4): String {
++        val sb = StringBuilder()
++        val run = StringBuilder()
++        fun flush() {
++            if (run.length >= min) sb.append(run).append('\n')
++            run.setLength(0)
++        }
++        for (b in bytes) {
++            val c = b.toInt() and 0xff
++            if (c in 0x20..0x7e || c == '\t'.code) run.append(c.toChar()) else flush()
++        }
++        flush()
++        return sb.toString()
++    }
++
++    fun utc(millis: Long): String =
++        SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US)
++            .apply { timeZone = TimeZone.getTimeZone("UTC") }
++            .format(Date(millis))
++
++    fun format(exit: Exit, device: Device, trace: ByteArray?, traceCut: Boolean, now: Long): String {
++        val sb = StringBuilder()
++        sb.append("Stars Deluxe crash report\n")
++        sb.append("Written:  ").append(utc(now)).append('\n')
++        sb.append("Exit at:  ").append(utc(exit.timestamp)).append('\n')
++        sb.append("App:      Stars Deluxe ").append(device.appVersion)
++            .append(" (").append(device.appCode).append(")\n")
++        sb.append("Device:   ").append(device.manufacturer).append(' ').append(device.model).append('\n')
++        sb.append("SoC:      ").append(device.soc).append('\n')
++        sb.append("Android:  ").append(device.android).append(" (API ").append(device.sdk).append(")\n")
++        sb.append("Reason:   ").append(reasonName(exit.reason))
++            .append(", status ").append(exit.status).append(", pid ").append(exit.pid).append('\n')
++        sb.append("Detail:   ").append(exit.description?.takeIf { it.isNotBlank() } ?: "(none)").append('\n')
++        sb.append('\n')
++        when {
++            trace == null || trace.isEmpty() -> sb.append("No trace from Android for this exit.\n")
++            looksBinary(trace) -> {
++                sb.append("Trace (native tombstone, ").append(trace.size).append(" bytes")
++                    .append(if (traceCut) ", cut" else "").append("; readable parts):\n")
++                sb.append(printableRuns(trace))
++            }
++            else -> {
++                sb.append("Trace").append(if (traceCut) " (first 256 KB)" else "").append(":\n")
++                sb.append(String(trace, Charsets.UTF_8))
++                if (sb.last() != '\n') sb.append('\n')
++            }
++        }
++        if (traceCut) sb.append("[trace cut at ").append(TRACE_CAP / 1024).append(" KB]\n")
++        return sb.toString()
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsPaths.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsPaths.kt
 new file mode 100644
-index 0000000..1fa5a08
+index 000000000..1fa5a085f
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsPaths.kt
 @@ -0,0 +1,27 @@
@@ -48386,7 +49272,7 @@ index 0000000..1fa5a08
 +        if (uri.isNullOrEmpty()) "" else display(Uri.parse(uri))
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/ThemeUtil.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/ThemeUtil.kt
-index 0380a8a..12b078b 100644
+index 0380a8ae1..12b078b40 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/ThemeUtil.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/ThemeUtil.kt
 @@ -57,11 +57,13 @@ object ThemeUtil {
@@ -48406,7 +49292,7 @@ index 0380a8a..12b078b 100644
          val windowController = WindowCompat.getInsetsController(
              activity.window,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/viewmodel/HomeViewModel.kt b/src/android/app/src/main/java/org/citra/citra_emu/viewmodel/HomeViewModel.kt
-index 0256c3d..c525b39 100644
+index 0256c3d18..c525b39ef 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/viewmodel/HomeViewModel.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/viewmodel/HomeViewModel.kt
 @@ -19,6 +19,7 @@ import org.citra.citra_emu.R
@@ -48456,7 +49342,7 @@ index 0256c3d..c525b39 100644
  
      fun clearCopyInfo() {
 diff --git a/src/android/app/src/main/jni/config.cpp b/src/android/app/src/main/jni/config.cpp
-index f5f80bf..ea3794f 100644
+index f5f80bf95..ea3794f3a 100644
 --- a/src/android/app/src/main/jni/config.cpp
 +++ b/src/android/app/src/main/jni/config.cpp
 @@ -102,22 +102,40 @@ void Config::ReadSetting(const std::string& group, Settings::Setting<Type, range
@@ -48578,7 +49464,7 @@ index f5f80bf..ea3794f 100644
      ReadSetting("System", Settings::values.enable_required_online_lle_modules);
      ReadSetting("System", Settings::values.region_value);
 diff --git a/src/android/app/src/main/jni/config.h b/src/android/app/src/main/jni/config.h
-index f405d32..d30b1f3 100644
+index f405d326f..d30b1f3cd 100644
 --- a/src/android/app/src/main/jni/config.h
 +++ b/src/android/app/src/main/jni/config.h
 @@ -10,6 +10,13 @@
@@ -48596,7 +49482,7 @@ index f405d32..d30b1f3 100644
  private:
      std::unique_ptr<INIReader> android_config;
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index fd52ce0..7b45154 100644
+index fd52ce0d4..7b45154ee 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -3,6 +3,11 @@
@@ -57147,7 +58033,7 @@ HcmV?d00001
 
 diff --git a/src/android/app/src/main/res/drawable/ic_stars_deluxe.xml b/src/android/app/src/main/res/drawable/ic_stars_deluxe.xml
 new file mode 100644
-index 0000000..d650f37
+index 000000000..d650f3777
 --- /dev/null
 +++ b/src/android/app/src/main/res/drawable/ic_stars_deluxe.xml
 @@ -0,0 +1,12 @@
@@ -57165,7 +58051,7 @@ index 0000000..d650f37
 +</vector>
 diff --git a/src/android/app/src/main/res/drawable/ic_stars_deluxe_monochrome.xml b/src/android/app/src/main/res/drawable/ic_stars_deluxe_monochrome.xml
 new file mode 100644
-index 0000000..8e95dd2
+index 000000000..8e95dd292
 --- /dev/null
 +++ b/src/android/app/src/main/res/drawable/ic_stars_deluxe_monochrome.xml
 @@ -0,0 +1,12 @@
@@ -59804,7 +60690,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/res/layout/fragment_about.xml b/src/android/app/src/main/res/layout/fragment_about.xml
-index 7bd26f2..2c286ee 100644
+index 7bd26f246..2c286ee81 100644
 --- a/src/android/app/src/main/res/layout/fragment_about.xml
 +++ b/src/android/app/src/main/res/layout/fragment_about.xml
 @@ -38,11 +38,12 @@
@@ -59833,7 +60719,7 @@ index 7bd26f2..2c286ee 100644
              </LinearLayout>
  
 diff --git a/src/android/app/src/main/res/layout/fragment_emulation.xml b/src/android/app/src/main/res/layout/fragment_emulation.xml
-index 9f4ea04..fdd3f9f 100644
+index 9f4ea0448..fdd3f9f80 100644
 --- a/src/android/app/src/main/res/layout/fragment_emulation.xml
 +++ b/src/android/app/src/main/res/layout/fragment_emulation.xml
 @@ -34,6 +34,18 @@
@@ -59922,7 +60808,7 @@ index 9f4ea04..fdd3f9f 100644
          app:menu="@menu/menu_in_game"
          tools:visibility="gone" />
 diff --git a/src/android/app/src/main/res/layout/fragment_home_settings.xml b/src/android/app/src/main/res/layout/fragment_home_settings.xml
-index 714152a..9becd81 100644
+index 714152a7e..9becd814b 100644
 --- a/src/android/app/src/main/res/layout/fragment_home_settings.xml
 +++ b/src/android/app/src/main/res/layout/fragment_home_settings.xml
 @@ -18,11 +18,12 @@
@@ -59942,7 +60828,7 @@ index 714152a..9becd81 100644
          <androidx.recyclerview.widget.RecyclerView
              android:id="@+id/home_settings_list"
 diff --git a/src/android/app/src/main/res/layout/header_in_game.xml b/src/android/app/src/main/res/layout/header_in_game.xml
-index 7a72cd4..275374a 100644
+index 7a72cd450..275374a92 100644
 --- a/src/android/app/src/main/res/layout/header_in_game.xml
 +++ b/src/android/app/src/main/res/layout/header_in_game.xml
 @@ -19,7 +19,8 @@
@@ -59956,7 +60842,7 @@ index 7a72cd4..275374a 100644
          tools:text="text_game_title" />
  
 diff --git a/src/android/app/src/main/res/menu/menu_in_game.xml b/src/android/app/src/main/res/menu/menu_in_game.xml
-index f7e9017..ed412a2 100644
+index f7e901774..ed412a2d2 100644
 --- a/src/android/app/src/main/res/menu/menu_in_game.xml
 +++ b/src/android/app/src/main/res/menu/menu_in_game.xml
 @@ -62,6 +62,11 @@
@@ -59972,7 +60858,7 @@ index f7e9017..ed412a2 100644
          android:id="@+id/menu_multiplayer"
          android:icon="@drawable/ic_network"
 diff --git a/src/android/app/src/main/res/menu/menu_overlay_options.xml b/src/android/app/src/main/res/menu/menu_overlay_options.xml
-index 9caa549..0b004a4 100644
+index 9caa549a6..0b004a411 100644
 --- a/src/android/app/src/main/res/menu/menu_overlay_options.xml
 +++ b/src/android/app/src/main/res/menu/menu_overlay_options.xml
 @@ -6,6 +6,11 @@
@@ -59988,7 +60874,7 @@ index 9caa549..0b004a4 100644
          android:id="@+id/menu_performance_overlay_show"
          android:title="@string/performance_overlay_show"
 diff --git a/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-index 3e90abb..745948e 100644
+index 3e90abb71..745948e0e 100644
 --- a/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 +++ b/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 @@ -1,6 +1,7 @@
@@ -60003,7 +60889,7 @@ index 3e90abb..745948e 100644
  </adaptive-icon>
 diff --git a/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml b/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
 new file mode 100644
-index 0000000..89504d9
+index 000000000..89504d9bf
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
 @@ -0,0 +1,23 @@
@@ -60032,7 +60918,7 @@ index 0000000..89504d9
 +</resources>
 diff --git a/src/android/app/src/main/res/values-de/stars_strings.xml b/src/android/app/src/main/res/values-de/stars_strings.xml
 new file mode 100644
-index 0000000..5b6b14a
+index 000000000..5b6b14ad7
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-de/stars_strings.xml
 @@ -0,0 +1,23 @@
@@ -60061,7 +60947,7 @@ index 0000000..5b6b14a
 +</resources>
 diff --git a/src/android/app/src/main/res/values-es/stars_strings.xml b/src/android/app/src/main/res/values-es/stars_strings.xml
 new file mode 100644
-index 0000000..0cf3905
+index 000000000..0cf390535
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-es/stars_strings.xml
 @@ -0,0 +1,23 @@
@@ -60090,7 +60976,7 @@ index 0000000..0cf3905
 +</resources>
 diff --git a/src/android/app/src/main/res/values-it/stars_strings.xml b/src/android/app/src/main/res/values-it/stars_strings.xml
 new file mode 100644
-index 0000000..1269265
+index 000000000..126926589
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-it/stars_strings.xml
 @@ -0,0 +1,23 @@
@@ -60118,7 +61004,7 @@ index 0000000..1269265
 +    <string name="stars_start_anyway">Avvia comunque</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/arrays.xml b/src/android/app/src/main/res/values/arrays.xml
-index 5e8aff3..6755c15 100644
+index 5e8aff30e..6755c15bc 100644
 --- a/src/android/app/src/main/res/values/arrays.xml
 +++ b/src/android/app/src/main/res/values/arrays.xml
 @@ -691,7 +691,7 @@
@@ -60131,7 +61017,7 @@ index 5e8aff3..6755c15 100644
          <item>8</item>
          <item>1</item>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
-index c5d5899..a36cf86 100644
+index c5d5899fd..a36cf8659 100644
 --- a/src/android/app/src/main/res/values/ic_launcher_background.xml
 +++ b/src/android/app/src/main/res/values/ic_launcher_background.xml
 @@ -1,4 +1,4 @@
@@ -60142,7 +61028,7 @@ index c5d5899..a36cf86 100644
  </resources>
 \ No newline at end of file
 diff --git a/src/android/app/src/main/res/values/integers.xml b/src/android/app/src/main/res/values/integers.xml
-index 5843e67..2d89586 100644
+index 5843e6757..2d8958625 100644
 --- a/src/android/app/src/main/res/values/integers.xml
 +++ b/src/android/app/src/main/res/values/integers.xml
 @@ -12,7 +12,8 @@
@@ -60168,7 +61054,7 @@ index 5843e67..2d89586 100644
      <integer name="N3DS_BUTTON_START_X">550</integer>
 diff --git a/src/android/app/src/main/res/values/stars_styles.xml b/src/android/app/src/main/res/values/stars_styles.xml
 new file mode 100644
-index 0000000..fb865c8
+index 000000000..fb865c8de
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/stars_styles.xml
 @@ -0,0 +1,80 @@
@@ -60253,7 +61139,7 @@ index 0000000..fb865c8
 +    </style>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
-index 12bb68c..1ab69aa 100644
+index 12bb68cd3..1ab69aa7e 100644
 --- a/src/android/app/src/main/res/values/strings.xml
 +++ b/src/android/app/src/main/res/values/strings.xml
 @@ -2,13 +2,13 @@
@@ -60436,7 +61322,7 @@ index 12bb68c..1ab69aa 100644
 +    <string name="stars_start_anyway">Start anyway</string>
  </resources>
 diff --git a/src/android/app/src/main/res/values/themes.xml b/src/android/app/src/main/res/values/themes.xml
-index 719a5e8..697a0af 100644
+index 719a5e8cd..697a0afd1 100644
 --- a/src/android/app/src/main/res/values/themes.xml
 +++ b/src/android/app/src/main/res/values/themes.xml
 @@ -2,8 +2,9 @@
@@ -60451,8 +61337,202 @@ index 719a5e8..697a0af 100644
          <item name="postSplashScreenTheme">@style/Theme.Citra.Blue</item>
      </style>
  
+diff --git a/src/android/app/src/test/java/org/citra/citra_emu/utils/StarsAutoStartTest.kt b/src/android/app/src/test/java/org/citra/citra_emu/utils/StarsAutoStartTest.kt
+new file mode 100644
+index 000000000..4e8ad2a3e
+--- /dev/null
++++ b/src/android/app/src/test/java/org/citra/citra_emu/utils/StarsAutoStartTest.kt
+@@ -0,0 +1,87 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import kotlinx.coroutines.CoroutineStart
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.async
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.withTimeoutOrNull
++import kotlinx.coroutines.yield
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++/**
++ * The #130 sequence: the game list (with Ultra Sun) arrives while setup is open, then Done flips
++ * setup to finished and nothing else changes. The old trigger (the list only, setup read inside)
++ * never sees setup done; the new one does, once.
++ */
++class StarsAutoStartTest {
++    private val ultraSun = listOf("Pokémon Ultra Sun")
++
++    @Test
++    fun oldTriggerMissesSetupDone() = runBlocking {
++        val games = MutableStateFlow(emptyList<String>())
++        var setupDone = false   // PREF_FIRST_APP_LAUNCH, read inside the collect as before
++        val check = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
++            withTimeoutOrNull(300) {
++                games.map { it to setupDone }.first { (list, done) -> list.isNotEmpty() && done }
++            }
++        }
++        games.value = ultraSun   // applications folder picked during setup
++        yield()
++        setupDone = true         // Done
++        assertNull("old trigger must never fire after Done", check.await())
++    }
++
++    @Test
++    fun newTriggerFiresOnSetupDone() = runBlocking {
++        val games = MutableStateFlow(emptyList<String>())
++        val setupDone = MutableStateFlow(false)
++        val seen = mutableListOf<Pair<List<String>, Boolean>>()
++        val check = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
++            withTimeoutOrNull(1000) {
++                StarsAutoStart.checks(games, setupDone).first { pair ->
++                    seen += pair
++                    pair.first.isNotEmpty() && pair.second
++                }
++            }
++        }
++        games.value = ultraSun
++        yield()
++        setupDone.value = true
++        assertEquals(ultraSun to true, check.await())
++        assertEquals(listOf(emptyList<String>() to false, ultraSun to false, ultraSun to true), seen)
++    }
++
++    @Test
++    fun coldStartStillFiresOnTheList() = runBlocking {
++        // Second and later opens: setup already done, the list comes in later.
++        val games = MutableStateFlow(emptyList<String>())
++        val setupDone = MutableStateFlow(true)
++        val check = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
++            withTimeoutOrNull(1000) {
++                StarsAutoStart.checks(games, setupDone).first { (list, done) -> list.isNotEmpty() && done }
++            }
++        }
++        games.value = ultraSun
++        assertEquals(ultraSun to true, check.await())
++    }
++
++    @Test
++    fun repeatedSetupValueDoesNotRecheck() = runBlocking {
++        val games = MutableStateFlow(ultraSun)
++        val setupDone = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(replay = 4)
++        setupDone.emit(true)
++        setupDone.emit(true)   // a second prefs write of the same value
++        setupDone.emit(true)
++        val seen = mutableListOf<Pair<List<String>, Boolean>>()
++        withTimeoutOrNull(200) { StarsAutoStart.checks(games, setupDone).collect { seen += it } }
++        assertEquals(listOf(ultraSun to true), seen)
++    }
++}
+diff --git a/src/android/app/src/test/java/org/citra/citra_emu/utils/StarsCrashTextTest.kt b/src/android/app/src/test/java/org/citra/citra_emu/utils/StarsCrashTextTest.kt
+new file mode 100644
+index 000000000..3be6dae48
+--- /dev/null
++++ b/src/android/app/src/test/java/org/citra/citra_emu/utils/StarsCrashTextTest.kt
+@@ -0,0 +1,95 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import java.io.ByteArrayInputStream
++
++class StarsCrashTextTest {
++    private val device = StarsCrashText.Device(
++        appVersion = "0.2.0-test.9", appCode = 209, manufacturer = "TECNO", model = "KL8",
++        soc = "Mediatek MT6769 (mt6769)", android = "15", sdk = 35
++    )
++
++    private fun exit(reason: Int, description: String? = "crash") =
++        StarsCrashText.Exit(timestamp = 1_766_102_400_000L, reason = reason, status = 0, description = description, pid = 4242)
++
++    @Test
++    fun reasonSets() {
++        assertTrue(StarsCrashText.reportable(StarsCrashText.REASON_CRASH))
++        assertTrue(StarsCrashText.reportable(StarsCrashText.REASON_CRASH_NATIVE))
++        assertTrue(StarsCrashText.reportable(StarsCrashText.REASON_ANR))
++        assertFalse(StarsCrashText.reportable(StarsCrashText.REASON_SIGNALED))
++        assertFalse(StarsCrashText.reportable(StarsCrashText.REASON_USER_REQUESTED))
++        // The fallback's set is the old starsLastExitWasCrash() set, unchanged.
++        for (r in listOf(4, 5, 2, 6, 7, 0)) assertTrue("reason $r", StarsCrashText.countsAsCrash(r))
++        for (r in listOf(1, 3, 10, 11, 13)) assertFalse("reason $r", StarsCrashText.countsAsCrash(r))
++    }
++
++    @Test
++    fun header() {
++        val text = StarsCrashText.format(exit(StarsCrashText.REASON_CRASH, "Exception in onCreate"), device,
++            "java.lang.IllegalStateException: boom\n\tat Foo.bar(Foo.kt:1)".toByteArray(), false, 1_766_102_460_000L)
++        val lines = text.lines()
++        assertEquals("Stars Deluxe crash report", lines[0])
++        assertEquals("Written:  2025-12-19 00:01:00 UTC", lines[1])
++        assertEquals("Exit at:  2025-12-19 00:00:00 UTC", lines[2])
++        assertEquals("App:      Stars Deluxe 0.2.0-test.9 (209)", lines[3])
++        assertEquals("Device:   TECNO KL8", lines[4])
++        assertEquals("SoC:      Mediatek MT6769 (mt6769)", lines[5])
++        assertEquals("Android:  15 (API 35)", lines[6])
++        assertEquals("Reason:   CRASH (Java/Kotlin), status 0, pid 4242", lines[7])
++        assertEquals("Detail:   Exception in onCreate", lines[8])
++        assertEquals("Trace:", lines[10])
++        assertEquals("\tat Foo.bar(Foo.kt:1)", lines[12])
++        assertTrue(text.endsWith("\n"))
++        assertFalse(text.contains("cut"))
++    }
++
++    @Test
++    fun noTraceNoDetail() {
++        val text = StarsCrashText.format(exit(StarsCrashText.REASON_ANR, null), device, null, false, 0L)
++        assertTrue(text.contains("Detail:   (none)\n"))
++        assertTrue(text.contains("Reason:   ANR (not responding)"))
++        assertTrue(text.endsWith("No trace from Android for this exit.\n"))
++    }
++
++    @Test
++    fun capAt256k() {
++        val big = ByteArray(StarsCrashText.TRACE_CAP + 10_000) { 'a'.code.toByte() }
++        val (bytes, cut) = StarsCrashText.readCapped(ByteArrayInputStream(big))
++        assertEquals(StarsCrashText.TRACE_CAP, bytes.size)
++        assertTrue(cut)
++        val exact = ByteArray(StarsCrashText.TRACE_CAP)
++        val (b2, cut2) = StarsCrashText.readCapped(ByteArrayInputStream(exact))
++        assertEquals(StarsCrashText.TRACE_CAP, b2.size)
++        assertFalse(cut2)
++        val (b3, cut3) = StarsCrashText.readCapped(ByteArrayInputStream(ByteArray(5)))
++        assertEquals(5, b3.size)
++        assertFalse(cut3)
++        val text = StarsCrashText.format(exit(StarsCrashText.REASON_CRASH), device, bytes, true, 0L)
++        assertTrue(text.contains("Trace (first 256 KB):\n"))
++        assertTrue(text.endsWith("[trace cut at 256 KB]\n"))
++        assertTrue(text.length < StarsCrashText.TRACE_CAP + 2048)
++    }
++
++    @Test
++    fun nativeTombstoneKeepsReadableParts() {
++        // Shaped like a tombstone proto: field tags and lengths between the strings.
++        val proto = byteArrayOf(0x0a, 0x07) + "SIGSEGV".toByteArray() + byteArrayOf(0x12, 0x02, 0x01, 0x00) +
++            byteArrayOf(0x1a, 0x1c) + "/data/app/lib/libcitra-android.so".toByteArray() + byteArrayOf(0x00, 0x00, 0x08) +
++            "_ZN5Vulkan8Instance6CreateEv".toByteArray() + byteArrayOf(0x00, 0x01, 0x02)
++        assertTrue(StarsCrashText.looksBinary(proto))
++        val text = StarsCrashText.format(exit(StarsCrashText.REASON_CRASH_NATIVE), device, proto, false, 0L)
++        assertTrue(text.contains("Reason:   CRASH_NATIVE"))
++        assertTrue(text.contains("Trace (native tombstone, ${proto.size} bytes; readable parts):\n"))
++        assertTrue(text.contains("SIGSEGV\n"))
++        assertTrue(text.contains("libcitra-android.so"))
++        assertTrue(text.contains("_ZN5Vulkan8Instance6CreateEv\n"))
++        assertFalse(StarsCrashText.looksBinary("plain\ttext\r\nlines\n".toByteArray()))
++    }
++}
 diff --git a/src/citra_meta/CMakeLists.txt b/src/citra_meta/CMakeLists.txt
-index acfea3b..8e427e9 100644
+index acfea3beb..8e427e9d0 100644
 --- a/src/citra_meta/CMakeLists.txt
 +++ b/src/citra_meta/CMakeLists.txt
 @@ -16,6 +16,8 @@ if (APPLE)
@@ -60465,10 +61545,10 @@ index acfea3b..8e427e9 100644
      if (IOS)
          list(APPEND APPLE_RESOURCES "${DIST_DIR}/LaunchScreen.storyboard")
 diff --git a/src/citra_qt/CMakeLists.txt b/src/citra_qt/CMakeLists.txt
-index 91d8e13..26bb807 100644
+index 91d8e1353..3ed7b0c09 100644
 --- a/src/citra_qt/CMakeLists.txt
 +++ b/src/citra_qt/CMakeLists.txt
-@@ -17,6 +17,12 @@ add_library(citra_qt STATIC EXCLUDE_FROM_ALL
+@@ -17,6 +17,14 @@ add_library(citra_qt STATIC EXCLUDE_FROM_ALL
      applets/swkbd.h
      bootmanager.cpp
      bootmanager.h
@@ -60478,10 +61558,12 @@ index 91d8e13..26bb807 100644
 +    stars_title.h
 +    stars_title_music.cpp
 +    stars_title_music.h
++    stars_translations.cpp
++    stars_translations.h
      compatibility_list.cpp
      compatibility_list.h
      camera/camera_util.cpp
-@@ -211,6 +217,8 @@ if (APPLE)
+@@ -211,9 +219,32 @@ if (APPLE)
      qt_swizzle.mm
      util/metal_util.h
      util/metal_util.mm
@@ -60490,8 +61572,32 @@ index 91d8e13..26bb807 100644
    )
  endif()
  
++# Stars Deluxe: our dialogs in es, pt-BR, de and it (dist/stars-languages/*.ts), built into .qm
++# by qt_add_translations and embedded as :/stars_languages/stars_<lang>.qm; stars_translations.cpp
++# loads the one for the system language at start. Independent of Azahar's ENABLE_QT_TRANSLATION (OFF in
++# our builds). Without Qt's LinguistTools the app still builds, in English.
++find_package(Qt6 QUIET COMPONENTS LinguistTools)
++if (Qt6LinguistTools_FOUND)
++    set(STARS_TS_FILES
++        ${PROJECT_SOURCE_DIR}/dist/stars-languages/stars_es.ts
++        ${PROJECT_SOURCE_DIR}/dist/stars-languages/stars_pt_BR.ts
++        ${PROJECT_SOURCE_DIR}/dist/stars-languages/stars_de.ts
++        ${PROJECT_SOURCE_DIR}/dist/stars-languages/stars_it.ts
++    )
++    # Qt 6.2+ form (the Mac build's Qt 6.10 and the Windows build's take it alike).
++    qt_add_translations(citra_qt
++        TS_FILES ${STARS_TS_FILES}
++        RESOURCE_PREFIX "/stars_languages"
++    )
++else()
++    message(WARNING "Stars Deluxe: Qt LinguistTools not found, the dialogs stay English")
++endif()
++
+ file(GLOB COMPAT_LIST
+      ${PROJECT_BINARY_DIR}/dist/compatibility_list/compatibility_list.qrc
+      ${PROJECT_BINARY_DIR}/dist/compatibility_list/compatibility_list.json)
 diff --git a/src/citra_qt/aboutdialog.ui b/src/citra_qt/aboutdialog.ui
-index 8bb04d7..deddb17 100644
+index 8bb04d7b6..deddb17e8 100644
 --- a/src/citra_qt/aboutdialog.ui
 +++ b/src/citra_qt/aboutdialog.ui
 @@ -11,7 +11,7 @@
@@ -60525,7 +61631,7 @@ index 8bb04d7..deddb17 100644
           <property name="alignment">
            <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
 diff --git a/src/citra_qt/bootmanager.cpp b/src/citra_qt/bootmanager.cpp
-index 79997e4..5b3c332 100644
+index 79997e4ef..5b3c332e3 100644
 --- a/src/citra_qt/bootmanager.cpp
 +++ b/src/citra_qt/bootmanager.cpp
 @@ -544,8 +544,12 @@ void GRenderWindow::mousePressEvent(QMouseEvent* event) {
@@ -60553,7 +61659,7 @@ index 79997e4..5b3c332 100644
      const auto [x, y] = ScaleTouch(event->points().first().position());
      this->TouchPressed(x, y);
 diff --git a/src/citra_qt/bootmanager.h b/src/citra_qt/bootmanager.h
-index 9bd922e..b08e289 100644
+index 9bd922e5f..b08e28950 100644
 --- a/src/citra_qt/bootmanager.h
 +++ b/src/citra_qt/bootmanager.h
 @@ -4,6 +4,8 @@
@@ -60584,18 +61690,19 @@ index 9bd922e..b08e289 100644
      ~GRenderWindow() override;
  
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index f75e16f..edae05f 100644
+index f75e16f81..5a99f0118 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
-@@ -2,6 +2,7 @@
+@@ -2,6 +2,8 @@
  // Licensed under GPLv2 or any later version
  // Refer to the license.txt file included.
  
 +#include <filesystem>
++#include "citra_qt/stars_translations.h"
  #include <clocale>
  #include <iostream>
  #include <memory>
-@@ -42,6 +43,7 @@
+@@ -42,6 +44,7 @@
  #include "citra_qt/applets/mii_selector.h"
  #include "citra_qt/applets/swkbd.h"
  #include "citra_qt/bootmanager.h"
@@ -60603,7 +61710,7 @@ index f75e16f..edae05f 100644
  #include "citra_qt/camera/qt_multimedia_camera.h"
  #include "citra_qt/camera/still_image_camera.h"
  #include "citra_qt/citra_qt.h"
-@@ -539,6 +541,14 @@ GMainWindow::GMainWindow(Core::System& system_)
+@@ -539,6 +542,14 @@ GMainWindow::GMainWindow(Core::System& system_)
  #ifdef ENABLE_VULKAN
      physical_devices = GetVulkanPhysicalDevices();
  #endif
@@ -60618,11 +61725,13 @@ index f75e16f..edae05f 100644
  
      if (!game_path.isEmpty()) {
          BootGame(game_path);
-@@ -559,6 +569,40 @@ void GMainWindow::InitializeWidgets() {
+@@ -559,6 +570,42 @@ void GMainWindow::InitializeWidgets() {
      render_window = new GRenderWindow(this, emu_thread.get(), system, false);
      secondary_window = new GRenderWindow(this, emu_thread.get(), system, true);
      render_window->hide();
 +    stars_overlay = new StarsOverlay(this, render_window, system);
++    // Stars Deluxe: the dialogs' language, installed at app start (stars_translations.cpp).
++    LOG_INFO(Frontend, "Stars Deluxe: dialog language {}", StarsTranslationLanguage());
 +    // Stars Deluxe: the one-screen layout is the plugin's and the overlay's to set (a layout
 +    // picked from the menu or a hotkey would undo it until the next panel change), and
 +    // multiplayer has no use here, so both menus are hidden and the layout hotkeys do nothing.
@@ -60659,7 +61768,7 @@ index f75e16f..edae05f 100644
      secondary_window->hide();
      secondary_window->setParent(nullptr);
  
-@@ -1511,6 +1555,35 @@ void GMainWindow::BootGame(const QString& filename) {
+@@ -1511,6 +1558,35 @@ void GMainWindow::BootGame(const QString& filename) {
      Loader::ResultStatus res =
          loader ? loader->ReadProgramId(title_id) : Loader::ResultStatus::Error;
  
@@ -60695,7 +61804,7 @@ index f75e16f..edae05f 100644
      if (Loader::ResultStatus::Success == res) {
          // Load per game settings
          const std::string name{is_artic ? "" : FileUtil::GetFilename(filename.toStdString())};
-@@ -1578,6 +1651,7 @@ void GMainWindow::BootGame(const QString& filename) {
+@@ -1578,6 +1654,7 @@ void GMainWindow::BootGame(const QString& filename) {
      emu_thread = std::make_unique<EmuThread>(system, *render_window);
      emit EmulationStarting(emu_thread.get());
      emu_thread->start();
@@ -60703,7 +61812,7 @@ index f75e16f..edae05f 100644
  
      connect(render_window, &GRenderWindow::Closed, this, &GMainWindow::OnStopGame);
      connect(render_window, &GRenderWindow::MouseActivity, this, &GMainWindow::OnMouseActivity);
-@@ -1630,6 +1704,7 @@ void GMainWindow::ShutdownGame() {
+@@ -1630,6 +1707,7 @@ void GMainWindow::ShutdownGame() {
      if (!emulation_running) {
          return;
      }
@@ -60711,7 +61820,7 @@ index f75e16f..edae05f 100644
  
      if (ui->action_Fullscreen->isChecked()) {
          HideFullscreen();
-@@ -2801,6 +2876,7 @@ void GMainWindow::UpdateSecondaryWindowVisibility() {
+@@ -2801,6 +2879,7 @@ void GMainWindow::UpdateSecondaryWindowVisibility() {
  }
  
  void GMainWindow::ChangeScreenLayout() {
@@ -60719,7 +61828,7 @@ index f75e16f..edae05f 100644
      Settings::LayoutOption new_layout = Settings::LayoutOption::Default;
      if (ui->action_Screen_Layout_Default->isChecked()) {
          new_layout = Settings::LayoutOption::Default;
-@@ -2826,6 +2902,7 @@ void GMainWindow::ChangeScreenLayout() {
+@@ -2826,6 +2905,7 @@ void GMainWindow::ChangeScreenLayout() {
  }
  
  void GMainWindow::ChangeSmallScreenPosition() {
@@ -60727,7 +61836,7 @@ index f75e16f..edae05f 100644
      Settings::SmallScreenPosition new_position = Settings::SmallScreenPosition::BottomRight;
  
      if (ui->action_Small_Screen_TopRight->isChecked()) {
-@@ -2897,6 +2974,7 @@ void GMainWindow::AdjustSpeedLimit(bool increase) {
+@@ -2897,6 +2977,7 @@ void GMainWindow::AdjustSpeedLimit(bool increase) {
  }
  
  void GMainWindow::ToggleScreenLayout() {
@@ -60735,7 +61844,7 @@ index f75e16f..edae05f 100644
      const Settings::LayoutOption new_layout = []() {
          const Settings::LayoutOption current_layout = Settings::values.layout_option.GetValue();
          std::vector<Settings::LayoutOption> layouts_to_cycle =
-@@ -2924,11 +3002,17 @@ void GMainWindow::ToggleScreenLayout() {
+@@ -2924,11 +3005,17 @@ void GMainWindow::ToggleScreenLayout() {
  }
  
  void GMainWindow::OnSwapScreens() {
@@ -60753,7 +61862,7 @@ index f75e16f..edae05f 100644
      Settings::values.upright_screen = ui->action_Screen_Layout_Upright_Screens->isChecked();
      system.ApplySettings();
  }
-@@ -2971,8 +3055,31 @@ void GMainWindow::OnLoadState() {
+@@ -2971,8 +3058,31 @@ void GMainWindow::OnLoadState() {
          config->Save();
      }
  
@@ -60786,7 +61895,7 @@ index f75e16f..edae05f 100644
  }
  
  void GMainWindow::OnConfigure() {
-@@ -4060,8 +4167,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
+@@ -4060,8 +4170,8 @@ static bool IsSingleFileDropEvent(const QMimeData* mime) {
      return mime->hasUrls() && mime->urls().length() == 1;
  }
  
@@ -60797,7 +61906,7 @@ index f75e16f..edae05f 100644
  
  static bool IsCorrectFileExtension(const QMimeData* mime) {
      const QString& filename = mime->urls().at(0).toLocalFile();
-@@ -4088,9 +4195,13 @@ bool GMainWindow::DropAction(QDropEvent* event) {
+@@ -4088,9 +4198,13 @@ bool GMainWindow::DropAction(QDropEvent* event) {
      const QMimeData* mime_data = event->mimeData();
      const QString& filename = mime_data->urls().at(0).toLocalFile();
  
@@ -60812,7 +61921,7 @@ index f75e16f..edae05f 100644
      } else {
          // Game
          if (ConfirmChangeGame()) {
-@@ -4342,14 +4453,14 @@ void GMainWindow::OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std:
+@@ -4342,14 +4456,14 @@ void GMainWindow::OnSwitchDiskResources(VideoCore::LoadCallbackStage stage, std:
  void GMainWindow::UpdateWindowTitle() {
      const QString full_name = QString::fromUtf8(Common::g_build_fullname);
  
@@ -60834,7 +61943,7 @@ index f75e16f..edae05f 100644
  }
  
 diff --git a/src/citra_qt/citra_qt.h b/src/citra_qt/citra_qt.h
-index 1179d0c..05b9f90 100644
+index 1179d0c74..05b9f905a 100644
 --- a/src/citra_qt/citra_qt.h
 +++ b/src/citra_qt/citra_qt.h
 @@ -347,6 +347,7 @@ private:
@@ -60846,7 +61955,7 @@ index 1179d0c..05b9f90 100644
  
      GameListPlaceholder* game_list_placeholder;
 diff --git a/src/citra_qt/configuration/config.cpp b/src/citra_qt/configuration/config.cpp
-index 6f2b59b..c7981c4 100644
+index 6f2b59b0c..c7981c445 100644
 --- a/src/citra_qt/configuration/config.cpp
 +++ b/src/citra_qt/configuration/config.cpp
 @@ -492,6 +492,13 @@ void QtConfig::ReadDataStorageValues() {
@@ -60864,7 +61973,7 @@ index 6f2b59b..c7981c4 100644
      ReadBasicSetting(Settings::values.compress_cia_installs);
      ReadBasicSetting(Settings::values.async_fs_operations);
 diff --git a/src/citra_qt/configuration/configure_dialog.cpp b/src/citra_qt/configuration/configure_dialog.cpp
-index 633f24b..fe124ac 100644
+index 633f24b60..fe124ac79 100644
 --- a/src/citra_qt/configuration/configure_dialog.cpp
 +++ b/src/citra_qt/configuration/configure_dialog.cpp
 @@ -129,7 +129,7 @@ void ConfigureDialog::PopulateSelectionList() {
@@ -60877,7 +61986,7 @@ index 633f24b..fe124ac 100644
           {tr("Controls"), {input_tab.get(), hotkeys_controller_tab.get(), hotkeys_tab.get()}}}};
  
 diff --git a/src/citra_qt/configuration/configure_per_game.cpp b/src/citra_qt/configuration/configure_per_game.cpp
-index 29c0f87..d8b1591 100644
+index 29c0f871e..d8b159110 100644
 --- a/src/citra_qt/configuration/configure_per_game.cpp
 +++ b/src/citra_qt/configuration/configure_per_game.cpp
 @@ -54,7 +54,10 @@ ConfigurePerGame::ConfigurePerGame(QWidget* parent, u64 title_id_, const QString
@@ -60893,7 +62002,7 @@ index 29c0f87..d8b1591 100644
      ui->tabWidget->addTab(audio_tab.get(), tr("Audio"));
      ui->tabWidget->addTab(debug_tab.get(), tr("Debug"));
 diff --git a/src/citra_qt/main.ui b/src/citra_qt/main.ui
-index 7aeb4bf..afdc18f 100644
+index 7aeb4bf19..afdc18f2f 100644
 --- a/src/citra_qt/main.ui
 +++ b/src/citra_qt/main.ui
 @@ -78,7 +78,7 @@
@@ -60916,7 +62025,7 @@ index 7aeb4bf..afdc18f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 0000000..beeef4a
+index 000000000..beeef4a22
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
 @@ -0,0 +1,2004 @@
@@ -62926,7 +64035,7 @@ index 0000000..beeef4a
 +}
 diff --git a/src/citra_qt/stars_overlay.h b/src/citra_qt/stars_overlay.h
 new file mode 100644
-index 0000000..0db5928
+index 000000000..0db59280e
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.h
 @@ -0,0 +1,175 @@
@@ -63107,7 +64216,7 @@ index 0000000..0db5928
 +};
 diff --git a/src/citra_qt/stars_title.cpp b/src/citra_qt/stars_title.cpp
 new file mode 100644
-index 0000000..15c4af1
+index 000000000..15c4af12e
 --- /dev/null
 +++ b/src/citra_qt/stars_title.cpp
 @@ -0,0 +1,510 @@
@@ -63623,7 +64732,7 @@ index 0000000..15c4af1
 +}
 diff --git a/src/citra_qt/stars_title.h b/src/citra_qt/stars_title.h
 new file mode 100644
-index 0000000..0a00b47
+index 000000000..0a00b47b1
 --- /dev/null
 +++ b/src/citra_qt/stars_title.h
 @@ -0,0 +1,54 @@
@@ -63683,7 +64792,7 @@ index 0000000..0a00b47
 +};
 diff --git a/src/citra_qt/stars_title_music.cpp b/src/citra_qt/stars_title_music.cpp
 new file mode 100644
-index 0000000..30ead04
+index 000000000..30ead0432
 --- /dev/null
 +++ b/src/citra_qt/stars_title_music.cpp
 @@ -0,0 +1,322 @@
@@ -64011,7 +65120,7 @@ index 0000000..30ead04
 +}
 diff --git a/src/citra_qt/stars_title_music.h b/src/citra_qt/stars_title_music.h
 new file mode 100644
-index 0000000..ca512a8
+index 000000000..ca512a805
 --- /dev/null
 +++ b/src/citra_qt/stars_title_music.h
 @@ -0,0 +1,80 @@
@@ -64095,8 +65204,129 @@ index 0000000..ca512a8
 +    std::vector<qint16> decoding;
 +    int decoded_rate = RATE;
 +};
+diff --git a/src/citra_qt/stars_translations.cpp b/src/citra_qt/stars_translations.cpp
+new file mode 100644
+index 000000000..09196bf81
+--- /dev/null
++++ b/src/citra_qt/stars_translations.cpp
+@@ -0,0 +1,57 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#include <QCoreApplication>
++#include <QLibraryInfo>
++#include <QLocale>
++#include <QStringList>
++#include <QTranslator>
++
++#include "citra_qt/stars_translations.h"
++
++namespace {
++
++std::string g_language = "en";
++
++// Runs inside the QApplication constructor (Q_COREAPP_STARTUP_FUNCTION), so every window and
++// dialog, the main window's menus from main.ui included, is created with it in place.
++void StarsInstallTranslators() {
++    QCoreApplication* app = QCoreApplication::instance();
++    if (app == nullptr) {
++        return;
++    }
++    // Only the first UI language: an English system that also lists German stays English
++    // (QTranslator::load(QLocale) would take any language in the list).
++    const QStringList ui_languages = QLocale::system().uiLanguages();
++    const QString first = ui_languages.isEmpty() ? QString{} : ui_languages.first();
++    const std::string lang = StarsPickLanguage(first.toStdString());
++    if (lang.empty()) {
++        return;
++    }
++    auto* stars = new QTranslator(app);
++    const QString qm = QStringLiteral(":/stars_languages/stars_%1.qm").arg(QString::fromStdString(lang));
++    if (!stars->load(qm)) {
++        // Built without Qt LinguistTools (CMake said so): English, as before.
++        delete stars;
++        return;
++    }
++    app->installTranslator(stars);
++    g_language = lang;
++    // Qt's own button texts (OK, Cancel, Yes, No) where its translations ship next to Qt.
++    auto* qt = new QTranslator(app);
++    if (qt->load(QLocale(QString::fromStdString(lang)), QStringLiteral("qtbase"), QStringLiteral("_"),
++                 QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
++        app->installTranslator(qt);
++    } else {
++        delete qt;
++    }
++}
++
++} // namespace
++
++Q_COREAPP_STARTUP_FUNCTION(StarsInstallTranslators)
++
++std::string StarsTranslationLanguage() {
++    return g_language;
++}
+diff --git a/src/citra_qt/stars_translations.h b/src/citra_qt/stars_translations.h
+new file mode 100644
+index 000000000..87333047b
+--- /dev/null
++++ b/src/citra_qt/stars_translations.h
+@@ -0,0 +1,52 @@
++// Copyright 2026 Stars Deluxe contributors
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#pragma once
++
++#include <string>
++#include <string_view>
++
++// Stars Deluxe: our dialogs in es, pt-BR, de and it. stars_translations.cpp installs the matching
++// embedded :/stars_languages/stars_<lang>.qm as soon as the QApplication exists (before any
++// window), from the system's first UI language; anything else stays English. This is separate
++// from Azahar's own translations (ENABLE_QT_TRANSLATION, OFF in our builds).
++
++// The .qm suffix for a BCP 47 UI language ("es-MX" -> "es", "pt-BR" -> "pt_BR"), or "" for
++// English and any language we don't ship. Plain C++, so it is host-tested (stars_lang_test.cpp).
++inline std::string StarsPickLanguage(std::string_view ui_language) {
++    std::string lang, region;
++    size_t i = 0;
++    for (; i < ui_language.size() && ui_language[i] != '-' && ui_language[i] != '_'; ++i) {
++        const char c = ui_language[i];
++        lang += (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
++    }
++    // The region is the first 2-letter or 3-digit subtag after the language (skipping a script
++    // such as "Latn").
++    while (i < ui_language.size()) {
++        const size_t start = ++i;
++        while (i < ui_language.size() && ui_language[i] != '-' && ui_language[i] != '_') {
++            ++i;
++        }
++        const std::string_view tag = ui_language.substr(start, i - start);
++        if (tag.size() == 2 || (tag.size() == 3 && tag[0] >= '0' && tag[0] <= '9')) {
++            for (const char c : tag) {
++                region += (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
++            }
++            break;
++        }
++    }
++    if (lang == "es" || lang == "de" || lang == "it") {
++        return lang;
++    }
++    // Brazilian Portuguese only (as on Android). A bare "pt" is Brazilian on macOS; Portugal
++    // ("pt-PT") and the other regions stay English.
++    if (lang == "pt" && (region.empty() || region == "BR")) {
++        return "pt_BR";
++    }
++    return "";
++}
++
++// The language the dialogs loaded in ("en" when none), for the log. Calling it also keeps
++// stars_translations.cpp linked into the app (citra_qt is a static library).
++std::string StarsTranslationLanguage();
 diff --git a/src/citra_qt/user_data_migration.cpp b/src/citra_qt/user_data_migration.cpp
-index e3b49c7..dfa3928 100644
+index e3b49c741..dfa392852 100644
 --- a/src/citra_qt/user_data_migration.cpp
 +++ b/src/citra_qt/user_data_migration.cpp
 @@ -17,10 +17,10 @@ namespace fs = std::filesystem;
@@ -64116,7 +65346,7 @@ index e3b49c7..dfa3928 100644
  void UserDataMigrator::ShowMigrationPrompt(QMainWindow* main_window) {
 diff --git a/src/citra_qt/util/stars_mac.h b/src/citra_qt/util/stars_mac.h
 new file mode 100644
-index 0000000..62801b0
+index 000000000..62801b0e2
 --- /dev/null
 +++ b/src/citra_qt/util/stars_mac.h
 @@ -0,0 +1,34 @@
@@ -64156,7 +65386,7 @@ index 0000000..62801b0
 +} // namespace StarsMac
 diff --git a/src/citra_qt/util/stars_mac.mm b/src/citra_qt/util/stars_mac.mm
 new file mode 100644
-index 0000000..39b4efa
+index 000000000..39b4efa1f
 --- /dev/null
 +++ b/src/citra_qt/util/stars_mac.mm
 @@ -0,0 +1,133 @@
@@ -64294,7 +65524,7 @@ index 0000000..39b4efa
 +
 +} // namespace StarsMac
 diff --git a/src/common/common_paths.h b/src/common/common_paths.h
-index 23ece53..6495f2a 100644
+index 23ece53f5..6495f2adf 100644
 --- a/src/common/common_paths.h
 +++ b/src/common/common_paths.h
 @@ -33,7 +33,9 @@
@@ -64309,7 +65539,7 @@ index 23ece53..6495f2a 100644
  #define LEGACY_LIME3DS_APPLE_DATA_DIR "Library" DIR_SEP "Application Support" DIR_SEP "Lime3DS"
  #endif
 diff --git a/src/common/settings.cpp b/src/common/settings.cpp
-index db0b3de..bf52236 100644
+index db0b3de32..bf5223664 100644
 --- a/src/common/settings.cpp
 +++ b/src/common/settings.cpp
 @@ -186,7 +186,7 @@ float Volume() {
@@ -64322,7 +65552,7 @@ index db0b3de..bf52236 100644
  
  void RestoreGlobalState(bool is_powered_on) {
 diff --git a/src/common/settings.h b/src/common/settings.h
-index c83f322..25a4447 100644
+index c83f322e2..25a444747 100644
 --- a/src/common/settings.h
 +++ b/src/common/settings.h
 @@ -484,7 +484,7 @@ struct Values {
@@ -64403,7 +65633,7 @@ index c83f322..25a4447 100644
  
  // Restore the global state of all applicable settings in the Values struct
 diff --git a/src/core/arm/arm_interface.h b/src/core/arm/arm_interface.h
-index f9d126a..35520c4 100644
+index f9d126afd..35520c459 100644
 --- a/src/core/arm/arm_interface.h
 +++ b/src/core/arm/arm_interface.h
 @@ -78,6 +78,13 @@ public:
@@ -64421,7 +65651,7 @@ index f9d126a..35520c4 100644
       * Invalidate the code cache at a range of addresses.
       * @param start_address The starting address of the range to invalidate.
 diff --git a/src/core/arm/dynarmic/arm_dynarmic.cpp b/src/core/arm/dynarmic/arm_dynarmic.cpp
-index 7453326..202394c 100644
+index 7453326cf..202394c41 100644
 --- a/src/core/arm/dynarmic/arm_dynarmic.cpp
 +++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
 @@ -319,6 +319,17 @@ void ARM_Dynarmic::ClearInstructionCache() {
@@ -64443,7 +65673,7 @@ index 7453326..202394c 100644
      jit->InvalidateCacheRange(start_address, length);
  }
 diff --git a/src/core/arm/dynarmic/arm_dynarmic.h b/src/core/arm/dynarmic/arm_dynarmic.h
-index d24002a..788f5d0 100644
+index d24002a57..788f5d022 100644
 --- a/src/core/arm/dynarmic/arm_dynarmic.h
 +++ b/src/core/arm/dynarmic/arm_dynarmic.h
 @@ -52,6 +52,7 @@ public:
@@ -64455,7 +65685,7 @@ index d24002a..788f5d0 100644
      void ClearExclusiveState() override;
      void SetPageTable(const std::shared_ptr<Memory::PageTable>& page_table) override;
 diff --git a/src/core/hle/kernel/svc.cpp b/src/core/hle/kernel/svc.cpp
-index 164fc3e..ec8bed1 100644
+index 164fc3ed4..ec8bed11a 100644
 --- a/src/core/hle/kernel/svc.cpp
 +++ b/src/core/hle/kernel/svc.cpp
 @@ -2064,7 +2064,7 @@ Result SVC::InvalidateInstructionCacheRange(u32 addr, u32 size) {
@@ -64468,7 +65698,7 @@ index 164fc3e..ec8bed1 100644
      return ResultSuccess;
  }
 diff --git a/src/core/hle/service/hid/hid.cpp b/src/core/hle/service/hid/hid.cpp
-index 9eb6e6c..0dd3be1 100644
+index 9eb6e6c9d..0dd3be113 100644
 --- a/src/core/hle/service/hid/hid.cpp
 +++ b/src/core/hle/service/hid/hid.cpp
 @@ -141,6 +141,20 @@ void Module::LoadInputDevices() {
@@ -64501,7 +65731,7 @@ index 9eb6e6c..0dd3be1 100644
          // Get current circle pad position and update circle pad direction
          float circle_pad_x_f, circle_pad_y_f;
 diff --git a/src/core/hle/service/hid/hid.h b/src/core/hle/service/hid/hid.h
-index 254d356..88c717f 100644
+index 254d356e3..88c717fe7 100644
 --- a/src/core/hle/service/hid/hid.h
 +++ b/src/core/hle/service/hid/hid.h
 @@ -365,6 +365,16 @@ private:
@@ -64522,7 +65752,7 @@ index 254d356..88c717f 100644
      // input to simulate the sluggishness of a real 3DS circle pad
      // The Theatrhythm games rely on the circle pad being fairly slow to move, and from empircal
 diff --git a/src/core/hle/service/plgldr/plgldr.cpp b/src/core/hle/service/plgldr/plgldr.cpp
-index b92767c..d94db4a 100644
+index b92767c66..d94db4a68 100644
 --- a/src/core/hle/service/plgldr/plgldr.cpp
 +++ b/src/core/hle/service/plgldr/plgldr.cpp
 @@ -98,11 +98,23 @@ SERIALIZE_IMPL(PLG_LDR)
@@ -64589,7 +65819,7 @@ index b92767c..d94db4a 100644
          return;
  
 diff --git a/src/core/hle/service/plgldr/plgldr.h b/src/core/hle/service/plgldr/plgldr.h
-index 6bde807..cbb91b9 100644
+index 6bde807b9..cbb91b9e9 100644
 --- a/src/core/hle/service/plgldr/plgldr.h
 +++ b/src/core/hle/service/plgldr/plgldr.h
 @@ -91,6 +91,8 @@ public:
@@ -64602,7 +65832,7 @@ index 6bde807..cbb91b9 100644
      void OnMemoryChanged(Kernel::Process& process, Kernel::KernelSystem& kernel);
  
 diff --git a/src/core/loader/ncch.cpp b/src/core/loader/ncch.cpp
-index 842453f..b3cdb6b 100644
+index 842453fcb..b3cdb6bda 100644
 --- a/src/core/loader/ncch.cpp
 +++ b/src/core/loader/ncch.cpp
 @@ -303,11 +303,22 @@ ResultStatus AppLoader_NCCH::Load(std::shared_ptr<Kernel::Process>& process) {
@@ -64631,7 +65861,7 @@ index 842453f..b3cdb6b 100644
      }
  
 diff --git a/src/input_common/keyboard.cpp b/src/input_common/keyboard.cpp
-index 98d4f30..8dabcbd 100644
+index 98d4f30a2..8dabcbd12 100644
 --- a/src/input_common/keyboard.cpp
 +++ b/src/input_common/keyboard.cpp
 @@ -13,24 +13,32 @@ namespace InputCommon {
@@ -64700,7 +65930,7 @@ index 98d4f30..8dabcbd 100644
  
  void Keyboard::PressKey(int key_code) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.cpp b/src/video_core/custom_textures/custom_tex_manager.cpp
-index 93a4ecf..a83d2d6 100644
+index 93a4ecff3..a83d2d6b2 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.cpp
 +++ b/src/video_core/custom_textures/custom_tex_manager.cpp
 @@ -2,8 +2,13 @@
@@ -64954,7 +66184,7 @@ index 93a4ecf..a83d2d6 100644
      const auto it = material_map.find(data_hash);
      if (it == material_map.end()) {
 diff --git a/src/video_core/custom_textures/custom_tex_manager.h b/src/video_core/custom_textures/custom_tex_manager.h
-index ba8a6b5..412e41d 100644
+index ba8a6b5dd..412e41de9 100644
 --- a/src/video_core/custom_textures/custom_tex_manager.h
 +++ b/src/video_core/custom_textures/custom_tex_manager.h
 @@ -24,6 +24,11 @@ namespace VideoCore {
@@ -64996,7 +66226,7 @@ index ba8a6b5..412e41d 100644
      bool textures_loaded{false};
      bool async_custom_loading{true};
 diff --git a/src/video_core/rasterizer_cache/rasterizer_cache.h b/src/video_core/rasterizer_cache/rasterizer_cache.h
-index d90c638..d23b029 100644
+index d90c63821..d23b029c9 100644
 --- a/src/video_core/rasterizer_cache/rasterizer_cache.h
 +++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
 @@ -1030,8 +1030,9 @@ void RasterizerCache<T>::ValidateSurface(SurfaceId surface_id, PAddr addr, u32 s
@@ -65032,7 +66262,7 @@ index d90c638..d23b029 100644
  
      const bool should_dump = False(surface.flags & SurfaceFlagBits::Custom) &&
 diff --git a/src/video_core/rasterizer_cache/rasterizer_cache_base.h b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
-index 071235e..f3a6aaa 100644
+index 071235e1a..f3a6aaa94 100644
 --- a/src/video_core/rasterizer_cache/rasterizer_cache_base.h
 +++ b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
 @@ -185,6 +185,8 @@ private:
@@ -65045,7 +66275,7 @@ index 071235e..f3a6aaa 100644
      void DownloadSurface(Surface& surface, SurfaceInterval interval);
  
 diff --git a/src/video_core/rasterizer_cache/surface_base.h b/src/video_core/rasterizer_cache/surface_base.h
-index e5bab22..7bea657 100644
+index e5bab2260..7bea657fb 100644
 --- a/src/video_core/rasterizer_cache/surface_base.h
 +++ b/src/video_core/rasterizer_cache/surface_base.h
 @@ -85,6 +85,7 @@ private:
@@ -65057,7 +66287,7 @@ index e5bab22..7bea657 100644
      SurfaceRegions invalid_regions;
      u32 fill_size = 0;
 diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
-index fbcf5ce..5045532 100644
+index fbcf5cecf..504553247 100644
 --- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 +++ b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 @@ -124,6 +124,10 @@ std::optional<std::vector<ShaderDiskCacheRaw>> ShaderDiskCache::LoadTransferable
@@ -65090,7 +66320,7 @@ index fbcf5ce..5045532 100644
          const std::vector<u8> decompressed =
              Common::Compression::DecompressDataZSTD(precompiled_file);
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
-index 5221fdf..902bf1c 100644
+index 5221fdf15..902bf1c57 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 +++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 @@ -171,6 +171,18 @@ void RendererVulkan::PrepareRendertarget() {
@@ -65124,7 +66354,7 @@ index 5221fdf..902bf1c 100644
              .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
              .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 diff --git a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
-index de747c2..648be45 100644
+index de747c2f0..648be456e 100644
 --- a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
 +++ b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
 @@ -1021,6 +1021,19 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
@@ -65148,7 +66378,7 @@ index de747c2..648be45 100644
          upload(Type::Custom, texture);
      }
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
-index 6de5f96..fc1c30a 100644
+index 6de5f96b9..fc1c30a99 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp
 +++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
 @@ -75,7 +75,9 @@ static std::string GetVertexInterfaceDeclaration(bool is_output, bool use_clip_p

@@ -4,6 +4,30 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.32]
+
+A fixes-only release for the Android, Mac and Windows apps.
+
+### Fixed
+
+- Android: right after the first setup (Done, then Continue), the game now starts by itself when
+  the v1.2 update is already installed. Before, it stayed on the game list until the app was
+  opened again.
+- Android: when the app closed while starting on Vulkan, the switch to OpenGL ES could close it a
+  second time before the game appeared. It now starts on OpenGL ES straight away.
+- Android: Stars Deluxe's own start steps (controller setup, the device check, the version line)
+  can no longer close the app when they fail on a phone; they fall back to the emulator's
+  defaults instead.
+
+### Added
+
+- Android: after the app closes by a crash or stops responding, the next start writes
+  `Download/StarsDeluxe-crash.txt` with the phone, the Android version and what Android recorded
+  about the crash. Send that file with a report when the app closes on opening. It is written once
+  per crash (Android 11 or newer).
+- Mac and Windows: Stars Deluxe's own menus and dialogs in the emulator window are in Spanish,
+  Brazilian Portuguese, German and Italian when the computer uses one of those languages.
+
 ## [0.1.0-beta.31]
 
 A fixes-only release for the Android app.

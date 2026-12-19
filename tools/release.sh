@@ -61,7 +61,11 @@ rm -rf "$AZ/src/android/app/src/main/assets/lang"; mkdir -p "$AZ/src/android/app
 for f in plugin/lang/*.json; do [ "$(basename "$f")" = en.json ] || cp "$f" "$AZ/src/android/app/src/main/assets/lang/"; done
 
 echo "release: Android app"
+# Compiled Kotlin can outlive a source switch (beta.30's log said "Stars Deluxe 0.1.0-beta.1"): drop it first.
+rm -rf "$AZ/src/android/app/build/tmp/kotlin-classes/vanillaRelease" "$AZ/src/android/app/build/kotlin/compileVanillaReleaseKotlin"
 (cd "$AZ/src/android" && ./gradlew assembleVanillaRelease > "$R/.local/release-apk.log" 2>&1) || die "APK build failed (.local/release-apk.log)"
+# The code's resource ids must all exist in the APK (beta.30's re-upload closed on open: 19 Dec).
+python3 -I tools/check-apk-resources.py "$APK" || die "the APK's code and resources don't match: rebuild it clean"
 
 echo "release: macOS app"
 PATH="$R/.local/buildtools/bin:$PATH" $CMAKE --build .local/azahar-mac-build --target azahar -j8 > .local/release-mac.log 2>&1 \
