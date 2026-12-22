@@ -64,7 +64,7 @@ the `StarsDeluxe` folder; back them up before every update (see below).
 Needs a Mac with Apple silicon (M1 or newer) and macOS 13.4 (Ventura) or later; Intel Macs
 can't run this build.
 
-1. Unzip `StarsDeluxe-<version>-macOS.zip` and move `Stars Deluxe.app` to Applications.
+1. Unzip `StarsDeluxe-<version>-macos-arm64.zip` and move `Stars Deluxe.app` to Applications.
 2. The app isn't signed by an Apple developer account, so the first start is blocked: open
    System Settings > Privacy & Security and click "Open Anyway" under the Stars Deluxe message.
    Only needed once. (If macOS says the app "is damaged", run
@@ -199,7 +199,8 @@ Everything the game does on its bottom (touch) screen is on buttons and the top 
 | Battle, moves | L | The move's description |
 | Battle, moves | R | Z-Power or Mega Evolution on/off (the Z-Move's name shows above it) |
 | Bag | L / R | Pocket |
-| Party, PC | Y | Move a Pokémon / its details |
+| Party | Y | Move a Pokémon |
+| PC | A / Y / X | Pick a Pokémon up to move it / its details / the game's menu for it |
 | PC | L / R | Previous / next box; held, keeps turning (one box per turn of the game's own animation) |
 | Pokémon Refresh | ZL held + C-stick | Pet: the hand rubs the Pokémon |
 | Pokémon Refresh | Y | Poké Bean tray open / shut |
@@ -246,7 +247,10 @@ Read when the game starts. The useful ones:
   prefer that look.
 - `instant_text`, `battle_messages`, `battle_bars`: faster text and battles.
 - `glyphs`: the button icons (3ds, xbox, playstation, nintendo).
-- `save_key`, `pc_key`, `map_key`, `panel_key`, `touch_key`: the shortcuts above.
+- `save_key`, `map_key`, `panel_key`, `touch_key`: the shortcuts above.
+- `pc_key` (off by default; e.g. `R+X`): opens the PC boxes from the overworld. `photo_key` (off
+  by default; e.g. `R+Select`): freezes the game and hides the Stars Deluxe menus for a
+  screenshot. Both are also in the Select menu.
 
 Delete the file to get the defaults back.
 
@@ -259,13 +263,15 @@ Delete the file to get the defaults back.
 - Some rarely used screens are still the game's own, shown in a window: the Pokédex
   search's Shape picker, Poké Pelago's islands, the Photo Album (its menus in the corner,
   the photo in view), Pokémon Refresh and the Rotom map.
-- On phones most HD screens are not touch screens yet. Taps work on the battle commands,
-  moves, targets, Pokémon list and Bag, the X menu, the Ride Pager, the Options, move learning, the Party (its list and options), the Bag (tap an item, tap it again to open
-  it; the pocket name's halves turn the pocket), the overworld's message box (as A) and
-  choice lists, and the HD name keyboard; elsewhere in battle and in the
-  overworld a tap does nothing (use the on-screen buttons, see step 6 of the Android install; with the game's bottom screen shown by
-  L + R, taps work on it). The game plays in
-  landscape only.
+- On phones, taps work on most HD screens: the title screen, the battle commands, moves, targets,
+  Pokémon list and Bag, the X menu, the Party, the Summary's buttons, the Bag (tap an item, tap it
+  again to open it; a pocket's icon or the pocket name's halves turn the pocket), the PC boxes
+  (slots, party, arrows, the box name and Box List), the Pokédex lists, the shops, the Ride Pager,
+  the Options, move learning, the overworld's message box (as A), choice lists and Rotom's
+  answers, and the HD name keyboard. The button hints on these screens ("A Open", "B Back", "L /
+  R"...) take taps too. In the overworld and on the battle field itself a tap does nothing (use
+  the on-screen buttons, see step 6 of the Android install; with the game's bottom screen shown by
+  L + R, taps work on it). The game plays in landscape only.
 - The PC's HD screen is the Pokémon view. Its item mode and the Battle Box are the game's own:
   press L + R to show the game's screen, then X switches between the three (Pokémon, items,
   Battle Box); L + R again when you're done.
@@ -310,7 +316,7 @@ Never attach or link game files, saves from someone else's game, or keys.
   Graphics > Graphics API: OpenGL ES** (Vulkan closes it at startup). The Android app runs there
   through ARM translation, so expect it to be slower than on a phone or handheld. Buttons: map
   them in Settings > Controls (press each button when asked; a keyboard or the Deck's controls,
-  as Waydroid presents them, should work the same way). A native Linux build is planned.
+  as Waydroid presents them, should work the same way).
 
 ## Performance (AYN Thor, 4x resolution)
 
