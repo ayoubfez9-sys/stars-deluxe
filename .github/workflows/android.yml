@@ -83,6 +83,10 @@ jobs:
           git apply ../../emulator/stars-deluxe.patch
           git apply ../../emulator/alize.patch
           git -C externals/dynarmic apply ../../../../emulator/dynarmic.patch
+          # The earlier logos aren't used by Alizé (it has its own art): keep them out of the APK.
+          rm src/android/app/src/main/assets/title/logo.png \
+             src/android/app/src/main/res/drawable-nodpi/stars_deluxe_logo.png \
+             src/android/app/src/main/res/drawable-nodpi/ic_stars_deluxe_art.png
           assets=src/android/app/src/main/assets
           mkdir -p $assets/plugin $assets/lang
           cp ../../plugin/usum-onescreen.3gx $assets/plugin/
@@ -98,6 +102,9 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleVanillaRelease
           mkdir -p "$GITHUB_WORKSPACE/dist"
+          if unzip -l app/build/outputs/apk/vanilla/release/app-vanilla-release.apk | grep -q 'title/logo.png'; then
+            echo "::error::the old logo is in the APK"; exit 1
+          fi
           cp app/build/outputs/apk/vanilla/release/app-vanilla-release.apk "$GITHUB_WORKSPACE/dist/Alize-$STARS_VERSION.apk"
       - name: Publish on the Releases page
         env:
