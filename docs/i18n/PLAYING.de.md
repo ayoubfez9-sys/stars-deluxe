@@ -1,4 +1,4 @@
-Translated from PLAYING.md at commit e265eca27fce1cf2b09bacfa80de3f9ff433f378
+Translated from PLAYING.md for Stars Deluxe 0.1.0-beta.35
 
 # Pokémon Stars Deluxe spielen
 
@@ -25,6 +25,20 @@ Kopie des Spiels.
   nach der Dumping-Anleitung auf 3ds.hacks.guide. Warum, erklärt Azahars Beitrag
   [game loading changes](https://azahar-emu.org/blog/game-loading-changes/).
 - Den Stars-Deluxe-Download für dein Gerät, ausschließlich von der Release-Seite des Projekts.
+
+## Empfohlene Systemanforderungen
+
+- **Android**: Android 10 oder neuer (64-Bit), 6 GB RAM oder mehr. Am besten auf einem Snapdragon
+  mit Adreno 730 oder neuer (Snapdragon 8 Gen 1 und neuer, der AYN Thor) oder mit einer Mali-G710
+  oder neuer / Immortalis. Ältere Adreno, ältere Mali (die meisten günstigen MediaTek-Smartphones)
+  und PowerVR funktionieren, aber langsamer: Die App startet sie mit 2x (die schwächsten mit 1x)
+  und manche mit OpenGL ES.
+- **Mac**: Apple Silicon (M1 oder neuer), macOS 13.4 oder neuer. Intel-Macs werden nicht
+  unterstützt.
+- **Windows** (Community-Build von HXW): 64-Bit-Windows 10 oder 11, eine GPU mit Vulkan (am besten)
+  oder OpenGL 4.3.
+- **Alle**: dein eigenes Pokémon Ultra Sun (USA) und sein v1.2-Update sowie etwa 1 GB freier
+  Speicher.
 
 ## Installation unter Android
 
@@ -62,7 +76,7 @@ Spielstände liegen im Ordner `StarsDeluxe`; sichere sie vor jedem Update (siehe
 Du brauchst einen Mac mit Apple Silicon (M1 oder neuer) und macOS 13.4 (Ventura) oder neuer;
 Intel-Macs können diesen Build nicht ausführen.
 
-1. Entpacke `StarsDeluxe-<version>-macOS.zip` und verschieb `Stars Deluxe.app` in den Ordner
+1. Entpacke `StarsDeluxe-<version>-macos-arm64.zip` und verschieb `Stars Deluxe.app` in den Ordner
    Applications (Programme).
 2. Die App ist nicht mit einem Apple-Entwicklerkonto signiert, deshalb wird der erste Start
    blockiert: Öffne System Settings > Privacy & Security (Systemeinstellungen > Datenschutz &
@@ -129,8 +143,8 @@ Bank / HOME lehnt es eventuell ab; im Spiel verhält es sich wie jedes andere Po
 
 Die Legendären und Ultrabestien, gegen die du kämpfst (Necrozma, Solgaleo, die Tapus...), und
 Geschenke wie Type: Null können in Stars Deluxe shiny sein: Speichere vor einem davon und mach
-Soft-Resets, um zu jagen. Drück **Select** für das Stars-Deluxe-Menü, wo **Shiny odds**
-(Shiny-Wahrscheinlichkeit) die Chance pro Versuch festlegt (1 zu 8192, 4096 wie im Originalspiel,
+Soft-Resets, um zu jagen. Drück **Select** für das Stars-Deluxe-Menü, wo **Schillernd-Rate**
+(Shiny odds) die Chance pro Versuch festlegt (1 zu 8192, 4096 wie im Originalspiel,
 2048, 1365 wie mit dem Schillerpin, 1024 oder 512); der Schillerpin fügt seine zusätzlichen Versuche
 weiterhin obendrauf hinzu. PKHeX hält ein shiny Story-Legendäres eventuell für unmöglich; im Spiel
 ist es ein normales Pokémon.
@@ -204,7 +218,7 @@ Bildschirm.
 |---|---|---|
 | Oberwelt | X | Menü (eine Leiste rechts; das Spielfeld bleibt sichtbar) |
 | Oberwelt | Y | Ride Pager |
-| Oberwelt | R + Y | Schnellspeichern (ein kleiner Hinweis "Saved · time" (Gespeichert · Uhrzeit) oben rechts) |
+| Oberwelt | R + Y | Schnellspeichern (ein kleiner Hinweis "Gesichert · Uhrzeit" oben rechts) |
 | Oberwelt | ZR | Karte (die Rotom-Karte des Spiels, groß; du kannst mit offener Karte laufen, B schließt sie) |
 | Oberwelt | Oben (Mac: auch ein Klick ins Spiel) | Mit Rotom reden, wenn "Rotom wants to talk" (Rotom möchte reden) erscheint; Links / Rechts wählen seine Antworten |
 | Kampf | Steuerkreuz | Befehle auf einer Raute: oben Fight (Kampf), rechts Bag (Beutel), unten Run (Flucht), links Pokémon |
@@ -212,7 +226,8 @@ Bildschirm.
 | Kampf, Attacken | L | Die Beschreibung der Attacke |
 | Kampf, Attacken | R | Z-Power oder Mega-Entwicklung an/aus (der Name der Z-Attacke erscheint darüber) |
 | Beutel | L / R | Tasche |
-| Party, PC | Y | Ein Pokémon verschieben / seine Details |
+| Party | Y | Ein Pokémon verschieben |
+| PC | A / Y / X | Ein Pokémon aufnehmen, um es zu verschieben / seine Details / das Menü des Spiels dafür |
 | PC | L / R | Vorherige / nächste Box; gedrückt gehalten blättert es weiter (eine Box pro Durchlauf der spieleigenen Animation) |
 | Pokémon Refresh | ZL gedrückt + C-Stick | Streicheln: Die Hand streichelt das Pokémon |
 | Pokémon Refresh | Y | Schale mit Poké Beans auf / zu |
@@ -241,13 +256,15 @@ Wird beim Spielstart gelesen. Die nützlichen:
   erscheint nur, während du einen Befehl wählst (bei Attacken rückt sie auch zur Seite); `always`
   lässt sie immer sichtbar, `off` zeigt sie nie (der Befehl Pokémon listet deine Party trotzdem
   auf).
-- `battle_size = medium` (Standard, `[battle]`): `small` zeichnet die Kampfanzeige (Statustafeln,
-  Party-Leiste, Befehls- und Attackenmenüs, Meldungen) auf 80 %, jeden Teil zu seiner eigenen Ecke
-  hin. `minimal` zeichnet statt der Statustafeln eine schmale Leiste pro Pokémon: Name, Level, KP
-  (mit den Zahlen auf deiner Seite), ein Status-Chip und der Shiny-Stern; keine Typen,
-  Statuswertveränderungen oder Party-Leiste. Auch in den Optionen des Spiels (X menu > Options
-  (X-Menü > Optionen)) als "Battle Size" (Medium / Small / Minimal) ("Kampfanzeige-Größe" (Mittel /
-  Klein / Minimal)) unter den eigenen Einstellungen des Spiels.
+- `battle_size = small` (Standard, `[battle]`; bis beta.29 medium): zeichnet die Kampfanzeige
+  (Statustafeln, Party-Leiste, Befehls- und Attackenmenüs, Meldungen) auf 80 %, jeden Teil zu
+  seiner eigenen Ecke hin. `medium` zeichnet sie in voller Größe, `extra_small` auf 65 %. `minimal`
+  zeichnet statt der Statustafeln eine schmale Leiste pro Pokémon: Name, Level, KP (mit den Zahlen
+  auf deiner Seite), ein Status-Chip und der Shiny-Stern; keine Typen, Statuswertveränderungen oder
+  Party-Leiste. Auch in den Optionen des Spiels (X-Menü > Optionen) als "Kampfanzeige" (Mittel /
+  Klein / Sehr klein / Minimal) unter den eigenen Einstellungen des Spiels. Eine
+  Einstellungsdatei, die noch auf dem alten Standard (medium) steht, wechselt einmalig zu small,
+  wenn beta.29 oder neuer zum ersten Mal startet; wählst du wieder Mittel, bleibt es dabei.
 - `fps60 = field` (Standard): 60 Bilder pro Sekunde beim Laufen in der Oberwelt (Kämpfe, Menüs,
   Events und das Reiten auf einem Pokémon vom Ride Pager bleiben bei 30, so wie das Spiel sie
   gemacht hat). Die Spiellogik läuft doppelt so oft, daher braucht es den emulierten CPU-Takt der
@@ -262,24 +279,34 @@ Wird beim Spielstart gelesen. Die nützlichen:
   Bewegung bleiben bei 60), falls dir das besser gefällt.
 - `instant_text`, `battle_messages`, `battle_bars`: schnellerer Text und schnellere Kämpfe.
 - `glyphs`: die Tastensymbole (3ds, xbox, playstation, nintendo).
-- `save_key`, `pc_key`, `map_key`, `panel_key`, `touch_key`: die Tastenkürzel von oben.
+- `save_key`, `map_key`, `panel_key`, `touch_key`: die Tastenkürzel von oben.
+- `pc_key` (standardmäßig aus; z. B. `R+X`): öffnet die PC-Boxen von der Oberwelt aus. `photo_key`
+  (standardmäßig aus; z. B. `R+Select`): hält das Spiel an und blendet die Stars-Deluxe-Menüs für
+  einen Screenshot aus. Beide gibt es auch im Select-Menü.
 
 Lösch die Datei, um die Standardwerte zurückzubekommen.
 
 ## Bekannte Einschränkungen
 
-- Kein Online-Spiel (Battle / Trade der Festival Plaza, Quick Link, QR Scanner).
+- Kein Online-Spiel (Battle / Trade der Festival Plaza, Quick Link).
+- QR Scanner: Die Android-App hat keinen Kamerazugriff, daher sieht der Scanner dort nichts. Auf dem
+  Mac und unter Windows können die Kameraeinstellungen des Emulators (System > Camera, Camera Image
+  Source: Still Image) dem Scanner einen QR-Code zeigen, der als Bilddatei gespeichert ist; selbst
+  getestet haben wir das nicht.
 - Einige selten genutzte Bildschirme sind noch die originalen des Spiels und werden in einem
   Fenster gezeigt: die Formauswahl der Pokédex-Suche, die Inseln von Poké Pelago, das Photo Album
   (seine Menüs in der Ecke, das Foto im Blick), Pokémon Refresh und die Rotom-Karte.
-- Auf Smartphones sind die meisten HD-Bildschirme noch keine Touchscreens. Tippen funktioniert bei
-  den Kampfbefehlen, Attacken, Zielen, der Pokémon-Liste und dem Beutel, dem X-Menü, dem Ride
-  Pager, den Optionen, beim Erlernen von Attacken, bei der Party (Liste und Optionen), im Beutel
-  (tipp ein Item an, tipp es noch mal an, um es zu öffnen; die Hälften des Taschennamens wechseln
-  die Tasche), beim Textfeld der Oberwelt (wie A) und bei Auswahllisten sowie bei der
-  HD-Namenstastatur; anderswo im Kampf und in der Oberwelt bewirkt ein Tippen nichts (nimm die
-  Bildschirmtasten, siehe Schritt 6 der Android-Installation; wenn der untere Bildschirm des Spiels
-  per L + R angezeigt wird, funktioniert Tippen darauf). Das Spiel läuft nur im Querformat.
+- Auf Smartphones funktioniert Tippen auf den meisten HD-Bildschirmen: beim Titelbildschirm, bei
+  den Kampfbefehlen, Attacken, Zielen, der Pokémon-Liste und dem Beutel, dem X-Menü, der Party, den
+  Tasten des Berichts, im Beutel (tipp ein Item an, tipp es noch mal an, um es zu öffnen; das Symbol
+  einer Tasche oder die Hälften des Taschennamens wechseln die Tasche), bei den PC-Boxen (Plätze,
+  Party, Pfeile, der Boxname und die Boxliste), den Pokédex-Listen, den Läden, dem Ride Pager, den
+  Optionen, beim Erlernen von Attacken, beim Textfeld der Oberwelt (wie A), bei Auswahllisten und
+  Rotoms Antworten sowie bei der HD-Namenstastatur. Auch die Tastenhinweise auf diesen Bildschirmen
+  ("A Öffnen", "B Zurück", "L / R"...) lassen sich antippen. In der Oberwelt und auf dem Kampffeld
+  selbst bewirkt ein Tippen nichts (nimm die Bildschirmtasten, siehe Schritt 6 der
+  Android-Installation; wenn der untere Bildschirm des Spiels per L + R angezeigt wird, funktioniert
+  Tippen darauf). Das Spiel läuft nur im Querformat.
 - Der HD-Bildschirm des PCs ist die Pokémon-Ansicht. Sein Item-Modus und die Battle Box sind die
   originalen des Spiels: Drück L + R, um den Bildschirm des Spiels zu zeigen, dann wechselt X
   zwischen den dreien (Pokémon, Items, Battle Box); L + R noch mal, wenn du fertig bist.
@@ -287,9 +314,11 @@ Lösch die Datei, um die Standardwerte zurückzubekommen.
   festgelegt: L + R, dann + antippen.
 - Das Öffnen des Pokédex dauert etwa 4 Sekunden; das meiste davon ist die eigene
   Eröffnungsanimation des Spiels.
-- Die neuen HD-Menüs gibt es nur auf Englisch. Wenn du beim Start eines neuen Spiels eine andere
-  Sprache wählst, folgt der Text des Spiels selbst (Namen, Dialoge, Beschreibungen) dieser Sprache,
-  aber unsere Menübeschriftungen bleiben englisch, und ein paar davon lesen sich eventuell falsch.
+- Die HD-Menüs sind ins Spanische, Französische, Deutsche, Italienische und brasilianische
+  Portugiesisch übersetzt (von der Community; Dank siehe unten). Sie folgen der Sprache deines
+  Spiels; für Portugiesisch setz `language = pt-BR` in usum-onescreen.ini. Menütexte, die seit der
+  letzten Übersetzung hinzugekommen sind, erscheinen auf Englisch, bis sie übersetzt sind, und
+  andere Spielsprachen bekommen englische Menüs.
 - Wenn ein Pokémon in den Kampf geschickt wird, kann die Kamera schneiden, während es noch mitten
   im Sprung ist (bei einem großen Pokémon für ein Frame), oder nachdem ein kleines schon unter die
   Nahaufnahme gefallen ist. Das ist das Timing des Spiels selbst.
@@ -309,7 +338,7 @@ report" (Fehlerbericht)), nicht bei Azahar oder beim Plugin USUM One Screen: Der
 unterstützen diesen modifizierten Build nicht. Gib an, welches Gerät, welche App-Version, was du
 getan und was du gesehen hast; ein Screenshot hilft. Füg die Logs hinzu: Unter Android drück
 während des Spiels Back (oder wisch vom Bildschirmrand nach innen), um das Menü im Spiel zu öffnen,
-und wähl **Export logs** (Logs exportieren). Das speichert eine ZIP-Datei namens
+und wähl **Protokolle exportieren** (Export logs). Das speichert eine ZIP-Datei namens
 `report-<date>-<time>.zip` im Ordner `reports` innerhalb des Ordners, den du als
 Stars-Deluxe-Benutzerordner gewählt hast (öffne ihn mit der Dateien-App des Smartphones; er enthält
 die Logs und Einstellungen, keine Spielstände). Wenn sich die App schließt, bevor du dieses Menü
@@ -352,3 +381,6 @@ Danke an die Betatester im Stars-Deluxe-Discord: Eure Berichte, Clips und Logs s
 vielen der Fixes in jedem Release.
 
 - **HXW (Waysel07)** für die Windows-Version und jeden Windows-Fix seitdem.
+- **Dowflamingow** für die französische Übersetzung der Menüs.
+- **Duet** für die spanische, deutsche, italienische und brasilianisch-portugiesische Übersetzung
+  der Menüs.

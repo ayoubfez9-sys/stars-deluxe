@@ -1,4 +1,4 @@
-Translated from FAQ.md at commit 0e568bb380aa548b475a5309a880b070626c4f3e
+Translated from FAQ.md for Stars Deluxe 0.1.0-beta.35
 
 # Perguntas frequentes e solução de problemas do Stars Deluxe
 
@@ -149,17 +149,18 @@ As causas mais comuns, em ordem:
 
 Se não for nenhuma dessas, envie um log (seção 11).
 
-## 4. "That wasn't the v1.2 update"
+## 4. "Couldn't confirm the v1.2 update"
 
-**No Android, instalei um arquivo e apareceu "That wasn't the v1.2 update" ("Isso não era a
-atualização v1.2"). O que isso quer dizer?**
-O app diz: "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun would
-run as v1.0 and Stars Deluxe can't start." ("O arquivo foi instalado, mas a atualização v1.2 do
-Ultra Sun ainda não está lá, então o Ultra Sun rodaria como v1.0 e o Stars Deluxe não pode
-iniciar.") O arquivo que você instalou era outra coisa, na maioria das vezes o próprio jogo. A
-atualização é um `.cia` próprio, de cerca de 67 MB, normalmente com "Update" e "v1.2" no nome. Um
-arquivo de vários GB é o jogo: coloque esse na sua pasta de jogos, ele não precisa ser instalado.
-Depois instale a atualização com **Install CIA file**, e o Stars Deluxe inicia sozinho.
+**No Android, apareceu "Couldn't confirm the v1.2 update" ("Não foi possível confirmar a atualização
+v1.2"). O que isso quer dizer?**
+O app não encontrou a atualização v1.2 do Ultra Sun onde o emulador a instala, então o Ultra Sun
+pode rodar como v1.0 (uma tela preta ao iniciar). Ele mostra isso quando o app abre, ou logo depois
+que você instala um arquivo que não era a atualização. Na maioria das vezes, esse arquivo era o
+próprio jogo. A atualização é um `.cia` próprio, de cerca de 67 MB, normalmente com "Update" e
+"v1.2" no nome. Um arquivo de vários GB é o jogo: coloque esse na sua pasta de jogos, ele não
+precisa ser instalado. Depois instale a atualização com **Install CIA file**, e o Stars Deluxe
+inicia sozinho. Se você tem certeza de que a atualização está instalada, **Start anyway** (Iniciar
+mesmo assim) inicia o jogo (ele aparece quando o seu jogo está na lista).
 
 **Instalei um arquivo de 67 MB e ainda aparece isso.**
 Confira se é a atualização do **Ultra Sun**. A atualização do Ultra Moon tem o mesmo tamanho, mas
@@ -172,10 +173,12 @@ não funciona com o Ultra Sun. Você pode conferir na sua pasta de usuário do S
 Dentro de `001b5000/content`, o arquivo `.app` da atualização v1.2 do Ultra Sun tem exatamente
 70.115.328 bytes.
 
-**E "The v1.2 update can't be read" ("A atualização v1.2 não pode ser lida")?**
+**E "The v1.2 update can't be read" ("Não foi possível ler a atualização v1.2")?**
 A atualização foi instalada, mas o conteúdo dela ainda está criptografado, ou não está em um formato
 que o emulador consiga abrir, então o jogo rodaria como v1.0. Instale uma cópia da atualização que
 funcione com **Install CIA file** (ela substitui esta). A melhor é a extraída do seu próprio 3DS.
+Quando o seu jogo está na lista, a mensagem também oferece **Start anyway** (Iniciar mesmo assim),
+para quando você tem certeza de que a atualização está boa.
 
 **O jogo mostra "Stars Deluxe is not active." ("O Stars Deluxe não está ativo.")**
 A mensagem completa é "Stars Deluxe is not active. It needs the Pokemon Ultra Sun v1.2 update.
@@ -257,9 +260,10 @@ perguntam:
   bandeja de Poké Bean; **B** sai.
 
 **Posso tocar na tela do celular?**
-Em muitas telas HD, sim: comandos de batalha, golpes, a Bag, o X menu, a Party e mais. A lista
-completa está em [Limitações conhecidas](PLAYING.pt-BR.md#limitações-conhecidas). No resto, use os
-botões na tela. O jogo roda só na horizontal.
+Na maioria das telas HD, sim: comandos de batalha e golpes, o X menu, a Party e os botões do
+Summary, a Bag, as caixas do PC, as listas da Pokédex, as lojas e mais. A lista completa está em
+[Limitações conhecidas](PLAYING.pt-BR.md#limitações-conhecidas). No resto, use os botões na tela. O
+jogo roda só na horizontal.
 
 ## 7. Desempenho: resolução, Vulkan vs. OpenGL, perfis
 
@@ -302,7 +306,7 @@ O Stars Deluxe escolhe as configurações gráficas iniciais de acordo com o apa
 GPU abaixo da categoria do AYN Thor (Adreno mais antigas, Mali mais antigas, PowerVR) começam em 2x
 (1x nos mais fracos) sem filtro de textura, alguns no OpenGL ES, e celulares mais modestos começam
 com o overworld aos 30 fps do próprio jogo. Um valor que você mesmo definir continua valendo. Veja
-[Especificações recomendadas](../PLAYING.md#recommended-specs) (em inglês).
+[Especificações recomendadas](PLAYING.pt-BR.md#especificações-recomendadas).
 
 **O mundo 3D fica pixelado, não em HD.**
 A parte em HD são os menus e as telas de batalha. O mundo 3D segue a resolução do emulador: aumente

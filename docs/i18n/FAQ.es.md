@@ -1,4 +1,4 @@
-Translated from FAQ.md at commit 0e568bb380aa548b475a5309a880b070626c4f3e
+Translated from FAQ.md for Stars Deluxe 0.1.0-beta.35
 
 # Preguntas frecuentes y solución de problemas de Stars Deluxe
 
@@ -149,16 +149,17 @@ Las causas más habituales, por orden:
 
 Si no es nada de eso, envía un registro (sección 11).
 
-## 4. "That wasn't the v1.2 update" (Eso no era la actualización v1.2)
+## 4. "No se pudo confirmar la actualización v1.2"
 
-**En Android instalé un archivo y apareció "That wasn't the v1.2 update". ¿Qué significa?**
-La app dice: "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun would
-run as v1.0 and Stars Deluxe can't start." (El archivo se instaló, pero la actualización v1.2 de
-Ultra Sun sigue sin estar, así que Ultra Sun se ejecutaría como v1.0 y Stars Deluxe no puede
-arrancar). El archivo que instalaste era otra cosa, casi siempre el propio juego. La actualización es
-su propio `.cia` de unos 67 MB, normalmente con "Update" y "v1.2" en el nombre. Un archivo de varios
-GB es el juego: ese ponlo en tu carpeta de juegos, no hace falta instalarlo. Luego instala la
-actualización con **Install CIA file**, y Stars Deluxe arranca por sí sola.
+**En Android apareció "No se pudo confirmar la actualización v1.2". ¿Qué significa?**
+La app no encontró la actualización v1.2 de Ultra Sun donde el emulador la instala, así que Ultra Sun
+podría ejecutarse como v1.0 (una pantalla negra al empezar). Lo muestra al abrir la app, o justo después
+de que instales un archivo que no era la actualización. Casi siempre ese archivo era el propio juego. La
+actualización es su propio `.cia` de unos 67 MB, normalmente con "Update" y "v1.2" en el nombre. Un
+archivo de varios GB es el juego: ese ponlo en tu carpeta de juegos, no hace falta instalarlo. Luego
+instala la actualización con **Install CIA file**, y Stars Deluxe arranca por sí sola. Si estás seguro de
+que la actualización está instalada, **Iniciar igualmente** arranca el juego (aparece cuando tu juego
+está en la lista).
 
 **He instalado un archivo de 67 MB y sigue apareciendo.**
 Comprueba que sea la actualización de **Ultra Sun**. La actualización de Ultra Moon tiene el mismo
@@ -171,10 +172,12 @@ en `sdmc/Nintendo 3DS/<zeros>/<zeros>/title/0004000e/`:
 Dentro de `001b5000/content`, el archivo `.app` de la actualización v1.2 de Ultra Sun ocupa
 exactamente 70.115.328 bytes.
 
-**¿Y "The v1.2 update can't be read" (No se puede leer la actualización v1.2)?**
+**¿Y "No se puede leer la actualización v1.2"?**
 La actualización se instaló, pero su contenido sigue cifrado, o no está en un formato que el emulador
 pueda abrir, así que el juego se ejecutaría como v1.0. Instala una copia de la actualización que
 funcione con **Install CIA file** (sustituye a esta). La mejor es una volcada desde tu propia 3DS.
+Cuando tu juego está en la lista, el mensaje también ofrece **Iniciar igualmente**, por si estás seguro
+de que la actualización está bien.
 
 **El juego muestra "Stars Deluxe is not active." (Stars Deluxe no está activo).**
 El mensaje completo es "Stars Deluxe is not active. It needs the Pokemon Ultra Sun v1.2 update.
@@ -230,7 +233,7 @@ ocultarlos.
 **Un botón queda cortado en el borde de la pantalla, o los botones estorban.**
 En el mismo menú lateral, **Overlay Options** te permite mover, cambiar de tamaño y hacer más
 transparentes los botones en pantalla; **Reset Overlay** (Restablecer superposición) los devuelve a
-su posición inicial. **On-screen controls over menus** (Controles en pantalla sobre los menús),
+su posición inicial. **Controles en pantalla sobre los menús**,
 también en las opciones de superposición, decide si los botones se quedan encima de los menús HD
 (activado por defecto).
 
@@ -255,9 +258,10 @@ La tabla completa está en [Controles](PLAYING.es.md#controles). Los que más pr
   bandeja de Poké Bean; **B** sale.
 
 **¿Puedo tocar la pantalla en mi móvil?**
-En muchas pantallas HD, sí: los comandos de combate, los movimientos, la Mochila, el menú X, el Equipo
-y más. La lista completa está en [Limitaciones conocidas](PLAYING.es.md#limitaciones-conocidas). En el
-resto, usa los botones en pantalla. El juego solo se juega en horizontal.
+En la mayoría de las pantallas HD, sí: los comandos de combate y los movimientos, el menú X, el Equipo
+y los botones de la pantalla de Datos, la Mochila, las Cajas del PC, las listas de la Pokédex, las
+tiendas y más. La lista completa está en [Limitaciones conocidas](PLAYING.es.md#limitaciones-conocidas).
+En el resto, usa los botones en pantalla. El juego solo se juega en horizontal.
 
 ## 7. Rendimiento: resolución, Vulkan u OpenGL, perfiles
 
@@ -299,7 +303,7 @@ Stars Deluxe elige sus ajustes gráficos iniciales según el dispositivo. Los m�
 debajo de la gama de la AYN Thor (Adreno más antiguas, Mali más antiguas, PowerVR) empiezan a 2x (1x
 en los más débiles) sin filtro de texturas, algunos con OpenGL ES, y los móviles menos potentes
 empiezan con el mundo a los 30 fps propios del juego. Si pones tú un valor, se mantiene. Mira
-[Requisitos recomendados](../PLAYING.md#recommended-specs) (en inglés).
+[Requisitos recomendados](PLAYING.es.md#requisitos-recomendados).
 
 **El mundo 3D se ve pixelado, no en HD.**
 La parte en HD son los menús y las pantallas de combate. El mundo 3D sigue la resolución del
@@ -457,7 +461,7 @@ No. Stars Deluxe no incluye ni comparte ningún archivo del juego, y eso incluye
 En Android no: la app no tiene soporte de cámara. En Mac y Windows debería funcionar, pero no se ha
 probado: guarda el código QR como imagen y luego, en **System > Camera** (Sistema > Cámara) de los
 ajustes, pon **Camera Image Source** (Origen de imagen de la cámara) en **Still Image** (Imagen fija)
-y elige el archivo. El botón QR Scanner sigue en el menú X.
+y elige el archivo. El botón **Lector QR** sigue en el menú X.
 
 ## 11. Cómo enviar un registro
 
@@ -469,7 +473,7 @@ app, qué hiciste y qué viste; una captura de pantalla o un clip corto ayudan.
 
 **Android: ¿cómo consigo los registros?**
 Mientras el juego está en marcha, pulsa **Back** (o desliza desde el borde de la pantalla) para abrir
-el menú del juego y elige **Export logs** (Exportar registros). Guarda un zip,
+el menú del juego y elige **Exportar registros**. Guarda un zip,
 `report-<date>-<time>.zip`, en la carpeta `reports` dentro de tu carpeta de usuario de Stars Deluxe
 (ábrela con la app Archivos del móvil). Contiene los registros y los ajustes, no partidas guardadas.
 Publica ese zip.

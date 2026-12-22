@@ -1,4 +1,4 @@
-Translated from PLAYING.md at commit e265eca27fce1cf2b09bacfa80de3f9ff433f378
+Translated from PLAYING.md for Stars Deluxe 0.1.0-beta.35
 
 # Giocare a Pokémon Stars Deluxe
 
@@ -21,6 +21,19 @@ un progetto amatoriale non ufficiale e non contiene file di gioco: ti serve una 
   di nuovo seguendo la guida all'estrazione su 3ds.hacks.guide. Il perché: il post di Azahar
   [game loading changes](https://azahar-emu.org/blog/game-loading-changes/).
 - Il download di Stars Deluxe per il tuo dispositivo, solo dalla pagina delle release del progetto.
+
+## Requisiti consigliati
+
+- **Android**: Android 10 o successivo (64 bit), 6 GB di RAM o più. Va meglio su uno Snapdragon con
+  Adreno 730 o successiva (Snapdragon 8 Gen 1 e successivi, l'AYN Thor), oppure con una Mali-G710 o
+  successiva / Immortalis. Le Adreno più vecchie, le Mali più vecchie (la maggior parte dei telefoni
+  MediaTek economici) e le PowerVR funzionano, ma più lentamente: con queste l'app parte a 2x (1x
+  sulle più deboli) e in alcuni casi con OpenGL ES.
+- **Mac**: Apple silicon (M1 o successivo), macOS 13.4 o successivo. I Mac Intel non sono supportati.
+- **Windows** (build della community di HXW): Windows 10 o 11 a 64 bit, una GPU con Vulkan (meglio)
+  o OpenGL 4.3.
+- **Tutti**: la tua copia di Pokémon Ultra Sun (USA) e il suo aggiornamento v1.2, e circa 1 GB
+  libero.
 
 ## Installazione su Android
 
@@ -55,7 +68,7 @@ cartella `StarsDeluxe`; fanne un backup prima di ogni aggiornamento (vedi sotto)
 Serve un Mac con Apple silicon (M1 o successivo) e macOS 13.4 (Ventura) o successivo; i Mac Intel
 non possono eseguire questa build.
 
-1. Decomprimi `StarsDeluxe-<version>-macOS.zip` e sposta `Stars Deluxe.app` in Applications (Applicazioni).
+1. Decomprimi `StarsDeluxe-<version>-macos-arm64.zip` e sposta `Stars Deluxe.app` in Applications (Applicazioni).
 2. L'app non è firmata da un account sviluppatore Apple, quindi il primo avvio viene bloccato: apri
    System Settings > Privacy & Security (Impostazioni di Sistema > Privacy e sicurezza) e fai clic su "Open Anyway" (Apri comunque) sotto il messaggio su Stars Deluxe.
    Serve solo la prima volta. (Se macOS dice che l'app "is damaged" (è danneggiata), esegui
@@ -113,7 +126,7 @@ in Ultra Sun, e Pokémon Bank / HOME potrebbero rifiutarlo; nel gioco funziona c
 
 I leggendari e le Ultracreature che affronti (Necrozma, Solgaleo, i Tapu...) e i Pokémon ricevuti in dono come
 Tipo Zero possono essere cromatici in Stars Deluxe: salva davanti a uno di loro e fai soft reset per cacciarlo. Premi
-**Select** per aprire il menu di Stars Deluxe, dove **Shiny odds** (probabilità di cromatici) imposta la probabilità per ogni tentativo (1 su 8192,
+**Select** per aprire il menu di Stars Deluxe, dove **Prob. cromatici** imposta la probabilità per ogni tentativo (1 su 8192,
 4096 come nel gioco originale, 2048, 1365 come con il Cromamuleto, 1024 o 512); il Cromamuleto aggiunge comunque
 i suoi tentativi extra. PKHeX potrebbe considerare impossibile un leggendario della storia cromatico; nel gioco è un
 Pokémon normale.
@@ -181,7 +194,7 @@ Tutto ciò che il gioco fa sul suo schermo inferiore (touch) si trova sui pulsan
 |---|---|---|
 | Mondo di gioco | X | Menu (un dock a destra; il campo resta visibile) |
 | Mondo di gioco | Y | Ride Pager |
-| Mondo di gioco | R + Y | Salvataggio rapido (una piccola nota "Saved · time" (Salvato · ora) in alto a destra) |
+| Mondo di gioco | R + Y | Salvataggio rapido (una piccola nota "Salvato · ora" in alto a destra) |
 | Mondo di gioco | ZR | Mappa (la mappa di Rotom del gioco, grande; puoi camminare con la mappa aperta, B la chiude) |
 | Mondo di gioco | Su (Mac: anche un clic sul gioco) | Parla con Rotom quando compare "Rotom wants to talk" (Rotom vuole parlare); Sinistra / Destra scelgono le risposte |
 | Lotta | Croce direzionale | Comandi su un rombo: su Fight (Lotta), destra Bag (Borsa), giù Run (Fuga), sinistra Pokémon |
@@ -189,7 +202,8 @@ Tutto ciò che il gioco fa sul suo schermo inferiore (touch) si trova sui pulsan
 | Lotta, mosse | L | La descrizione della mossa |
 | Lotta, mosse | R | Z-Power o megaevoluzione attivo/disattivo (il nome della mossa Z compare sopra) |
 | Borsa | L / R | Tasca |
-| Squadra, PC | Y | Sposta un Pokémon / i suoi dettagli |
+| Squadra | Y | Sposta un Pokémon |
+| PC | A / Y / X | Prendi un Pokémon per spostarlo / i suoi dettagli / il menu del gioco per quel Pokémon |
 | PC | L / R | Box precedente / successivo; tenendo premuto continua a girare (un box per ogni giro dell'animazione del gioco) |
 | Pokémon Refresh | ZL tenuto + C-stick | Coccole: la mano accarezza il Pokémon |
 | Pokémon Refresh | Y | Vassoio dei Poké Bean aperto / chiuso |
@@ -215,12 +229,14 @@ Vengono lette all'avvio del gioco. Quelle utili:
 - `party_bar = menu` (predefinito, `[battle]`): la barra della squadra sotto il tuo Pokémon in lotta compare
   solo mentre scegli un comando (e si sposta anche durante gli attacchi); `always` la tiene sempre visibile,
   `off` non la mostra mai (il comando Pokémon elenca comunque la tua squadra).
-- `battle_size = medium` (predefinito, `[battle]`): `small` disegna l'interfaccia di lotta (riquadri, barra
-  della squadra, menu dei comandi e delle mosse, messaggi) all'80 %, ogni parte verso il proprio angolo. `minimal`
+- `battle_size = small` (predefinito, `[battle]`; medium fino alla beta.29): disegna l'interfaccia di lotta
+  (riquadri, barra della squadra, menu dei comandi e delle mosse, messaggi) all'80 %, ogni parte verso il
+  proprio angolo. `medium` la disegna a grandezza piena, `extra_small` al 65 %. `minimal`
   disegna una barra sottile per ogni Pokémon al posto dei riquadri: nome, livello, PS (con i numeri dalla
   tua parte), un indicatore di stato e la stella dei cromatici; niente tipi, modifiche alle statistiche né barra della squadra. Si trova anche
-  nelle Options (Opzioni) del gioco (menu X > Options), come "Battle Size" (Dimensione lotta) (Medium / Small / Minimal, cioè media / piccola / minima) sotto le
-  impostazioni del gioco stesso.
+  nelle Opzioni del gioco (menu X > Opzioni), come "Dimensione lotta" (Media / Piccola / Minuscola / Minima) sotto le
+  impostazioni del gioco stesso. Un file di impostazioni ancora sul vecchio valore predefinito (medium) passa a small
+  una volta sola, la prima volta che si avvia la beta.29 o successiva; se scegli di nuovo Media, resta così.
 - `fps60 = field` (predefinito): 60 fotogrammi al secondo mentre cammini nel mondo di gioco (lotte,
   menu, eventi e la cavalcata di un Pokémon del Ride Pager restano a 30, come li ha fatti il gioco). Fa girare la logica del gioco due volte più spesso,
   quindi richiede il clock della CPU emulata dell'app al 200% e la risoluzione a 4x o inferiore (entrambi i
@@ -234,31 +250,43 @@ Vengono lette all'avvio del gioco. Quelle utili:
   preferisci quell'effetto.
 - `instant_text`, `battle_messages`, `battle_bars`: testo e lotte più veloci.
 - `glyphs`: le icone dei pulsanti (3ds, xbox, playstation, nintendo).
-- `save_key`, `pc_key`, `map_key`, `panel_key`, `touch_key`: le scorciatoie qui sopra.
+- `save_key`, `map_key`, `panel_key`, `touch_key`: le scorciatoie qui sopra.
+- `pc_key` (disattivato per impostazione predefinita; per esempio `R+X`): apre i Box del PC dal mondo di
+  gioco. `photo_key` (disattivato per impostazione predefinita; per esempio `R+Select`): blocca il gioco e
+  nasconde i menu di Stars Deluxe per uno screenshot. Si trovano entrambi anche nel menu Select.
 
 Elimina il file per tornare ai valori predefiniti.
 
 ## Limiti noti
 
-- Niente gioco online (Lotta / Scambio della Festival Plaza, Quick Link, QR Scanner).
+- Niente gioco online (Lotta / Scambio della Festival Plaza, Quick Link).
+- QR Scanner: l'app Android non ha accesso alla fotocamera, quindi lì lo scanner non vede nulla. Su Mac
+  e Windows, le impostazioni della fotocamera dell'emulatore (System > Camera, Camera Image Source: Still
+  Image, cioè Sistema > Fotocamera, Origine immagine fotocamera: Immagine fissa) possono mostrare allo
+  scanner un codice QR salvato come file immagine; non l'abbiamo testato noi.
 - Alcune schermate usate di rado sono ancora quelle del gioco, mostrate in una finestra: il selettore
   della forma nella ricerca del Pokédex, le isole del Poké Pelago, il Photo Album (i suoi menu nell'angolo,
   la foto in vista), Pokémon Refresh e la mappa di Rotom.
-- Sui telefoni la maggior parte delle schermate HD non è ancora touch. I tocchi funzionano sui comandi di lotta,
-  sulle mosse, sui bersagli, sull'elenco dei Pokémon e sulla Borsa, sul menu X, sul Ride Pager, sulle Options, sull'apprendimento delle mosse, sulla squadra (il suo elenco e le sue opzioni), sulla Borsa (tocca uno strumento, toccalo di nuovo per
-  aprirlo; le due metà del nome della tasca cambiano tasca), sul riquadro dei messaggi nel mondo di gioco (come A) e
-  sugli elenchi di scelta, e sulla tastiera HD per i nomi; altrove, in lotta e nel
-  mondo di gioco, un tocco non fa nulla (usa i pulsanti su schermo, vedi il passaggio 6 dell'installazione su Android; con lo schermo inferiore del gioco mostrato con
-  L + R, i tocchi funzionano su di esso). Il gioco si gioca
-  solo in orizzontale.
+- Sui telefoni i tocchi funzionano sulla maggior parte delle schermate HD: la schermata del titolo, i comandi
+  di lotta, le mosse, i bersagli, l'elenco dei Pokémon e la Borsa, il menu X, la squadra, i pulsanti
+  della schermata Info, la Borsa (tocca uno strumento, toccalo di nuovo per aprirlo; l'icona di una tasca o
+  le due metà del nome della tasca cambiano tasca), i Box del PC (caselle, squadra, frecce, il nome del Box
+  e l'elenco dei Box), gli elenchi del Pokédex, i negozi, il Ride Pager, le Opzioni, l'apprendimento delle
+  mosse, il riquadro dei messaggi nel mondo di gioco (come A), gli elenchi di scelta e le risposte di Rotom,
+  e la tastiera HD per i nomi. Anche i suggerimenti dei pulsanti su queste schermate ("A Apri",
+  "B Indietro", "L / R"...) rispondono ai tocchi. Nel mondo di gioco e sul campo di lotta vero e proprio un
+  tocco non fa nulla (usa i pulsanti su schermo, vedi il passaggio 6 dell'installazione su Android; con lo
+  schermo inferiore del gioco mostrato con L + R, i tocchi funzionano su di esso). Il gioco si gioca solo in
+  orizzontale.
 - La schermata HD del PC è la vista dei Pokémon. La sua modalità strumenti e il Battle Box sono quelli del gioco:
   premi L + R per mostrare la schermata del gioco, poi X passa tra le tre (Pokémon, strumenti,
   Battle Box); di nuovo L + R quando hai finito.
 - Anche il + del Ride Pager (una cavalcatura sulla croce direzionale) si imposta sulla schermata del gioco: L + R, poi tocca +.
 - Aprire il Pokédex richiede circa 4 secondi; la maggior parte è l'animazione di apertura del gioco stesso.
-- I nuovi menu HD sono solo in inglese. Se scegli un'altra lingua quando inizi una nuova partita, il
-  testo del gioco (nomi, dialoghi, descrizioni) segue quella lingua, ma le etichette dei nostri menu restano in inglese,
-  e alcune potrebbero leggersi in modo sbagliato.
+- I menu HD sono tradotti in spagnolo, francese, tedesco, italiano e portoghese brasiliano (dalla
+  community; i ringraziamenti sono più sotto). Seguono la lingua del tuo gioco; per il portoghese, imposta
+  `language = pt-BR` in usum-onescreen.ini. I testi dei menu aggiunti dopo l'ultima traduzione compaiono
+  in inglese finché non vengono tradotti, e con le altre lingue del gioco i menu sono in inglese.
 - Quando un Pokémon viene mandato in campo, la telecamera può staccare mentre è ancora a metà salto (un Pokémon grande per
   un fotogramma) o dopo che uno piccolo è sceso sotto l'inquadratura ravvicinata. È la tempistica del gioco stesso.
 - Le lotte sono state verificate contro Pokémon selvatici, SOS, contro Allenatori in singolo e in doppio, in una Battle Royal
@@ -276,7 +304,7 @@ Segnala i bug di Stars Deluxe nella pagina GitHub Issues di questo progetto (il 
 Azahar né al plugin USUM One Screen: i loro sviluppatori non supportano questa build modificata.
 Indica il dispositivo, la versione dell'app, cosa hai fatto e cosa hai visto; uno screenshot aiuta. Aggiungi i
 log: su Android, mentre il gioco è in esecuzione premi Back (o scorri dal bordo dello schermo) per aprire
-il menu di gioco e scegli **Export logs** (Esporta log). Salva un unico zip, chiamato `report-<date>-<time>.zip`,
+il menu di gioco e scegli **Esporta log**. Salva un unico zip, chiamato `report-<date>-<time>.zip`,
 nella cartella `reports` dentro la cartella che hai scelto come cartella utente di Stars Deluxe (aprila
 con l'app File del telefono; contiene i log e le impostazioni, nessun salvataggio). Se l'app si chiude prima
 che tu possa raggiungere quel menu, invia direttamente i file: `log/azahar_log.txt` e
@@ -314,3 +342,5 @@ Grazie ai beta tester del Discord di Stars Deluxe: le vostre segnalazioni, clip 
 alla base di molte delle correzioni di ogni release.
 
 - **HXW (Waysel07)**, per aver creato la versione Windows e ogni correzione per Windows da allora.
+- **Dowflamingow**, per la traduzione francese dei menu.
+- **Duet**, per le traduzioni dei menu in spagnolo, tedesco, italiano e portoghese brasiliano.
