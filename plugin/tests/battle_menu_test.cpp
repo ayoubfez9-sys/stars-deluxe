@@ -2172,6 +2172,51 @@ static void TestZCrystals(void)
     CHECK(ZMoveFor(777, 53, 9, 0xFF) == 0);   // category unknown
 }
 
+// In a double the partner on the field is no choice, and a Switch that ended on
+// a Pokemon's page doesn't bring that one in for the next choice.
+static void TestListInDoubles(void)
+{
+    {
+        FakeGame game;
+        BattleMenu menu;
+        game.snap.menu = GameMenu::Pokemon;
+        game.snap.ownInBattle = 2;
+        game.Run(menu, BattleMenu::ListSettleFrames + 2);
+        CHECK(menu.Cursor() >= 2 && game.snap.party[menu.Cursor()].hp > 0);
+        const u8 from = menu.Cursor();
+        for (int i = 0; i < 12 && menu.Cursor() > 1; i++) game.Frame(menu, BattleKeys::DUp);
+        if (menu.Cursor() == 0) game.Frame(menu, BattleKeys::DRight);
+        CHECK(menu.Cursor() == 1 && from != 1);
+        game.taps.clear();
+        game.Frame(menu, BattleKeys::A);
+        game.Frame(menu, BattleKeys::A);
+        game.Run(menu, 60);
+        CHECK(game.taps.empty() && !menu.Note().empty());
+    }
+    FakeGame game;
+    BattleMenu menu;
+    game.snap.menu = GameMenu::Pokemon;
+    game.Run(menu, BattleMenu::ListSettleFrames + 2);
+    const u8 first = menu.Cursor();
+    game.Frame(menu, BattleKeys::A);
+    game.Frame(menu, BattleKeys::A);
+    for (int i = 0; i < 400 && menu.Busy(); i++)
+    {
+        game.ignoreTaps = game.snap.menu == GameMenu::PokemonPage;      // its Switch goes unheard
+        game.Frame(menu);
+    }
+    game.ignoreTaps = false;
+    CHECK(game.snap.menu == GameMenu::PokemonPage && game.switchedTo < 0);
+    for (int i = 0; i < 12 && (menu.Cursor() == first || menu.Cursor() == 0 || game.snap.party[menu.Cursor()].hp == 0 || game.snap.party[menu.Cursor()].egg); i++)
+        game.Frame(menu, i % 2 ? BattleKeys::DDown : BattleKeys::DRight);
+    const u8 want = menu.Cursor();
+    CHECK(want != first && want != 0);
+    game.Frame(menu, BattleKeys::A);
+    game.Frame(menu, BattleKeys::A);
+    for (int i = 0; i < 400 && menu.Busy(); i++) game.Frame(menu);
+    CHECK(game.switchedTo == (int)want);
+}
+
 int main(int argc, char **argv)
 {
     TestZCrystals();
@@ -2191,6 +2236,7 @@ int main(int argc, char **argv)
     TestLabels();
     TestItems();
     TestParty();
+    TestListInDoubles();
     TestBag();
     TestQuestion();
     TestTarget();

@@ -541,7 +541,9 @@ namespace OneScreen
         {
             std::vector<std::string> labels;
             int cursor = -1;
-            now.choosing = (FieldChoices(labels, cursor) && !labels.empty()) || ShopCounterUp();
+            now.choosing = (FieldChoices(labels, cursor) && !labels.empty()) || ShopCounterUp()
+                           // The catch's and the evolution's Yes / No are buttons: a tap on the box picked the lit one.
+                           || ((BattleScreenCatchQuestion() || evolution) && ButtonChoices(labels, cursor));
         }
         // Also after a catch (the Pokedex's "Please select a Pokemon to swap from your party."),
         // in an evolution and in the intro: the same HD box, where a tap did nothing and a

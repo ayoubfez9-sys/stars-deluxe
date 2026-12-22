@@ -466,12 +466,35 @@ static void TestDrawing(const char *preview)
     CHECK(LearnAccuracyText(101) == "-" && LearnAccuracyText(95) == "95");
 }
 
+// With the learner's moves not read, the check says "Don't learn" and that is what is sent.
+static void TestUnread(void)
+{
+    MoveLearnMenu menu;
+    LearnSnapshot snap = AskSnap();
+    const u8 count = snap.moveCount;
+    snap.moveCount = 0;
+    Idle(menu, snap, MoveLearnMenu::ShowFrames + 2);
+    CHECK(menu.Page() == LearnPage::Hidden);            // it waits longer for them
+    Idle(menu, snap, MoveLearnMenu::ShowUnreadFrames);
+    CHECK(menu.Page() == LearnPage::Choose);
+    menu.Update(snap, LearnKeys::A);
+    CHECK(menu.Page() == LearnPage::Confirm);
+    MoveLearnMenu late = menu;
+    CHECK(menu.Update(snap, LearnKeys::A).action == MoveLearnAction(LearnSkipRow));
+    snap.moveCount = count;                             // they come in while the check is up: back to the list
+    CHECK(late.Update(snap, LearnKeys::A).action == nullptr && late.Page() == LearnPage::Choose);
+    late.Update(snap, LearnKeys::A);
+    Idle(late, snap, 40);
+    CHECK(late.Page() == LearnPage::Confirm);
+}
+
 int main(int argc, char **argv)
 {
     TestMovePack();
     TestRealMoveData(argc > 2 ? argv[2] : nullptr);
     TestPages();
     TestSkipAndFailure();
+    TestUnread();
     TestActions();
     TestDrawing(argc > 1 ? argv[1] : nullptr);
     if (s_failures != 0)

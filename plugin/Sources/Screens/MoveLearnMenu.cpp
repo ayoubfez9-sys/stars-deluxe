@@ -153,7 +153,7 @@ namespace Screens
             // Keys pressed for the messages before it don't reach the
             // question while it slides in (B there could mean "keep").
             out.capture = asked && !m_answered;
-            if (asked && !m_answered && !snap.actionRunning && m_stable >= ShowFrames)
+            if (asked && !m_answered && !snap.actionRunning && m_stable >= (snap.moveCount > 0 ? ShowFrames : ShowUnreadFrames))
             {
                 m_cursor = 0;
                 m_note.clear();
@@ -173,6 +173,13 @@ namespace Screens
             out.capture = true;
             if (snap.actionRunning)
                 break;
+            // The moves came in only now: the check asked "Don't learn?" about no move at all.
+            if (m_page == LearnPage::Confirm && m_unread && snap.moveCount > 0)
+            {
+                Go(LearnPage::Choose);
+                break;
+            }
+            m_unread = snap.moveCount == 0;
             if (m_page == LearnPage::Choose)
             {
                 if (pressed & LearnKeys::Up)
@@ -190,7 +197,8 @@ namespace Screens
                 Go(LearnPage::Choose);
             else if (pressed & LearnKeys::A)
             {
-                out.action = MoveLearnAction(m_cursor);
+                // What is sent is what the check says (with no moves read it forgot the first one).
+                out.action = MoveLearnAction(m_cursor < snap.moveCount ? m_cursor : LearnSkipRow);
                 m_choice = m_cursor < snap.moveCount
                     ? snap.monName + " forgot " + MoveLabel(snap.moves[m_cursor]) + " and learned " + MoveLabel(snap.newMove)
                     : snap.monName + " did not learn " + MoveLabel(snap.newMove);
@@ -209,7 +217,7 @@ namespace Screens
         case LearnPage::Done:
             // Another Pokémon may ask next (Exp. Share); the question went
             // away in between, so m_answered is clear again.
-            if (asked && !m_answered && !snap.actionRunning && m_stable >= ShowFrames)
+            if (asked && !m_answered && !snap.actionRunning && m_stable >= (snap.moveCount > 0 ? ShowFrames : ShowUnreadFrames))
             {
                 m_cursor = 0;
                 m_note.clear();

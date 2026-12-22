@@ -98,6 +98,7 @@ namespace Screens
         // Frames the game's question or list must have been up before the
         // screen shows (it slides in), and how long the result stays.
         static const u32 ShowFrames = 30;
+        static const u32 ShowUnreadFrames = 120;    // while the learner's moves aren't read yet
         static const u32 DoneFrames = 240;
         // The action's own timeouts are shorter; this only frees the screen
         // if it never hears back.
@@ -133,6 +134,7 @@ namespace Screens
         void Go(LearnPage page);
 
         LearnPage m_page = LearnPage::Hidden;
+        bool m_unread = false;      // the page is up without the moves
         u8 m_cursor = 0;
         bool m_field = false;
         u32 m_stable = 0;       // frames the game's question / list has been up

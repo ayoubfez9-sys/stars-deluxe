@@ -6,6 +6,7 @@
 
 #include "ActionQueue.hpp"
 #include "Screens/Boxes.hpp"
+#include "Screens/BoxesGrid.hpp"
 #include "UI/Device.hpp"
 #include "UI/Layer.hpp"
 #include "UI/Record.hpp"
@@ -89,7 +90,7 @@ namespace OneScreen
         name.color = T::WindowText;
         T::DrawText(canvas, d.name.empty() ? d.species : d.name, UI::Rect{ x, a.y + 8, w - 60, 20 }, name);
         // Back to the boxes: Y, at the bottom of the card.
-        T::DrawButtonPrompt(canvas, x, a.Bottom() - 26, T::Button::Y, "Boxes");
+        T::DrawButtonPrompt(canvas, BoxDetailsPromptRect().x, BoxDetailsPromptRect().y, T::Button::Y, "Boxes");
         T::TextStyle lv;
         lv.size = T::TextSize::Small;
         lv.color = T::SunGold;

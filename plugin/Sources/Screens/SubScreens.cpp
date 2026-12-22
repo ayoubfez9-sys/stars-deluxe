@@ -167,7 +167,7 @@ namespace OneScreen
     }
 
     // One line of a full-load MsgData (docs/RE2-text.md); "" if anything is off.
-    static std::string MsgLine(u32 msg, u32 line)
+    static std::string MsgLine(u32 msg, u32 line, bool female = false)
     {
         if (!Readable(msg, 0x30) || Read32(msg) != VtMsgData || Read8(msg + 0x08) != 1)
             return "";
@@ -185,7 +185,7 @@ namespace OneScreen
         u16 encrypted[96], text[96];
         for (u32 i = 0; i < length; i++)
             encrypted[i] = Read16(section + offset + i * 2);
-        DecryptMsgLine(encrypted, length, line, text, 96);
+        DecryptMsgLine(encrypted, length, line, text, 96, female);
         char utf8[3 * 96 + 1];
         Utf16ToUtf8(text, 96, utf8, sizeof(utf8));
         return utf8;
@@ -211,6 +211,7 @@ namespace OneScreen
         }
         d.idValid = Readable(status + 8, 4);
         d.id = d.idValid ? Read32(status + 8) : 0;
+        const bool female = Readable(status + 0x0C, 4) && Read8(status + 0x0D) == 1;    // MyStatus's own +5
         const u32 misc = Read32(work + 0x24);
         d.moneyValid = Readable(misc, 12) && Read32(misc) == VtMisc;
         d.money = d.moneyValid ? Read32(misc + 8) : 0;
@@ -229,8 +230,8 @@ namespace OneScreen
             d.labelTime = MsgLine(msg, 13);
             for (int i = 0; i < PassportPages; i++)
             {
-                d.stampName[i] = MsgLine(msg, 22 + 2 * i);
-                d.stampText[i] = MsgLine(msg, 23 + 2 * i);
+                d.stampName[i] = MsgLine(msg, 22 + 2 * i, female);
+                d.stampText[i] = MsgLine(msg, 23 + 2 * i, female);
             }
         }
         return d;

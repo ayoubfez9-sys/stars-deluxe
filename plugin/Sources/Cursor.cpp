@@ -232,8 +232,27 @@ namespace OneScreen
         y = (float)ty;
     }
 
+    static u32 s_fingerX = 0, s_fingerY = 0;
+    static volatile u64 s_fingerUntil = 0;
+    void CursorTestFinger(u32 x, u32 y, u32 ms)
+    {
+        s_fingerX = x;
+        s_fingerY = y;
+        s_fingerUntil = osGetTime() + ms;
+    }
+
     bool CaptureRealTouch(u32 &x, u32 &y)
     {
+        if (s_fingerUntil != 0)
+        {
+            if (osGetTime() < s_fingerUntil)
+            {
+                x = s_fingerX;
+                y = s_fingerY;
+                return true;
+            }
+            s_fingerUntil = 0;
+        }
         x = s_realX;
         y = s_realY;
         return s_realTouching != 0;

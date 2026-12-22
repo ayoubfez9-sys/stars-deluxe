@@ -80,7 +80,7 @@ def main():
             return 1
         print(f"{HEADER_PATH.relative_to(REPO)} matches {JSON_PATH.relative_to(REPO)}")
         return 0
-    HEADER_PATH.write_text(text, encoding="utf-8", newline="\n")
+    HEADER_PATH.write_bytes(text.encode("utf-8"))
     print(f"wrote {HEADER_PATH.relative_to(REPO)}")
     return 0
 

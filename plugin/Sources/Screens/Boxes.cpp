@@ -500,10 +500,10 @@ namespace OneScreen
         case BoxesCommand::Details:
             // An empty slot has no details: the game stays on its boxes, and the HD page would
             // have hidden the grid over nothing (a blank screen with no way back).
-            if (!s_details && BoxCursorKindOf(cursor) != BoxCursorKind::Party && LabelAt(cursor).empty()
-                && BoxCursorKindOf(cursor) == BoxCursorKind::Slot)
+            // The same for an empty place in the party, the box's name and the Box List button.
+            if (!s_details && LabelAt(cursor).empty())
             {
-                log.push_back("boxes: details refused, empty slot");
+                log.push_back("boxes: details refused, no Pokemon there");
                 return;
             }
             s_details = !s_details;
@@ -1092,6 +1092,11 @@ namespace OneScreen
             s_view.heldBall = 0;
             s_view.heldIcon = 0;
             s_view.heldTray = s_view.heldIndex = -1;
+        }
+        if (s_view.details != (bool)s_details)
+        {
+            s_view.details = s_details;
+            s_dirty = true;
         }
         if (s_view.cursor != s_game.cursor || s_view.mode != s_game.mode)
         {

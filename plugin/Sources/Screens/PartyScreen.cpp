@@ -131,8 +131,10 @@ namespace OneScreen
         u32 signature = 0, stable = 0, sinceProgress = 0;
         int actions = 0;
         // The Ask page: what it answers.
-        enum AskKind : u8 { AskNone, AskYesNo, AskMenu, AskTeach } ask = AskNone;
+        enum AskKind : u8 { AskNone, AskYesNo, AskMenu, AskTeach, AskPp } ask = AskNone;
         int menuEntries = 0;            // AskMenu: entries of the game's menu
+        bool asked = false;             // a question of the game's was shown
+        bool declined = false;          // and answered with Cancel: no word about an effect
         u16 teachMove = 0;
         std::string learned;            // "Torracat learned Work Up" style, from the teaching screen
     };
@@ -147,6 +149,7 @@ namespace OneScreen
     // --- OSD callback ---
 
     static std::vector<UI::Theme::PromptHit> s_partyPrompts;   // under s_viewLock
+    static std::vector<UI::Theme::RowHit> s_partyRows;         // the same: the item list's rows, a question's answers
     static UI::Layer s_layer;
     static u32 s_drawnVersion = ~0u;
 
@@ -215,12 +218,16 @@ namespace OneScreen
             UI::Canvas canvas = s_layer.Begin();
             std::vector<UI::Theme::PromptHit> hits;
             UI::Theme::CapturePrompts(&hits);
+            std::vector<UI::Theme::RowHit> rows;
+            UI::Theme::CaptureRows(&rows);
             if (s_drawIsSummary)
                 DrawSummary(canvas, s_drawSummary);
             else
                 DrawParty(canvas, s_drawParty);
             UI::Theme::CapturePrompts(nullptr);
+            UI::Theme::CaptureRows(nullptr);
             s_partyPrompts = hits;
+            s_partyRows = rows;
             s_drawnVersion = s_viewVersion;
             s_viewLock.Unlock();
         }
@@ -389,6 +396,9 @@ namespace OneScreen
             s_listKey = key;
             log.push_back(Utils::Format("party-ui: party %u: ", s_party.count) + key);
         }
+        // The cursor is from the last time: with fewer Pokemon now it stood on none, and A took one unseen.
+        if (!s_mons.empty() && s_menu.Cursor() >= (int)s_mons.size())
+            s_menu.SetCursor(s_menu.Cursor(), (int)s_mons.size());
         ReadPocketItems();
     }
 
@@ -399,7 +409,10 @@ namespace OneScreen
 
     static std::string NameAt(int pos)
     {
-        return pos >= 0 && pos < Count() ? s_mons[pos].name : std::string("?");
+        if (pos < 0 || pos >= Count())
+            return "?";
+        // An Egg from elsewhere can carry its Pokemon's name.
+        return s_mons[pos].egg ? std::string("Egg") : s_mons[pos].name;
     }
 
     std::vector<PartyMonView> PartyScreenMons(u32 sceneManager)
@@ -557,6 +570,7 @@ namespace OneScreen
     static u32 s_promptKey = 0;
     static std::string s_promptLog;
     static bool s_takesTaps = false;
+    static int s_tappedRow = -1;            // this frame's tap, on a row of the items or a question's answer
     bool PartyScreenTakesTaps(void) { return s_takesTaps; }
     static int TappedTarget(bool &isCard)
     {
@@ -565,6 +579,7 @@ namespace OneScreen
         const bool touching = CaptureRealTouch(tx, ty);
         const bool began = touching && !s_was;
         s_was = touching;
+        s_tappedRow = -1;
         if (!began || !s_takesTaps)
             return -1;
         float fx, fy;
@@ -599,6 +614,12 @@ namespace OneScreen
             return -1;
         }
         isCard = false;
+        if (s_menu.Page() == PartyPage::Items || s_menu.Page() == PartyPage::Ask)
+        {
+            s_viewLock.Lock();
+            if (s_drawParty.page == s_menu.Page()) s_tappedRow = UI::Theme::HitRow(s_partyRows, x, y);
+            s_viewLock.Unlock();
+        }
         return s_menu.Page() == PartyPage::Menu ? PartyOptionAt(x, y) : -1;
     }
 
@@ -610,24 +631,30 @@ namespace OneScreen
         const u32 keys = PressedKeys() | promptKey;
         s_promptKey = 0;
         const PartyPage pageBefore = s_menu.Page();
+        if (keys != 0 || tapped >= 0 || s_tappedRow >= 0) s_note.clear();
         if (!s_promptLog.empty()) { log.push_back(s_promptLog); s_promptLog.clear(); }
-        if (keys == 0 && tapped < 0)
+        const int row = s_tappedRow;
+        if (keys == 0 && tapped < 0 && row < 0)
             return;
         PartyMenuInput in;
         in.count = Count();
         in.items = &s_items[(int)s_menu.Pocket()];
         in.holding = s_menu.Cursor() < Count() && s_mons[s_menu.Cursor()].itemId != 0;
+        in.egg = s_menu.Cursor() < Count() && s_mons[s_menu.Cursor()].egg;
         in.choices = (int)s_ask.choices.size();
         in.cancelChoice = s_askCancel;
         if (tapped >= 0 && isCard)
+        {
             in.holding = tapped < Count() && s_mons[tapped].itemId != 0;
+            in.egg = tapped < Count() && s_mons[tapped].egg;
+        }
         if (tapped >= 0)
             log.push_back(Utils::Format("party-ui: tap on %s %d", isCard ? "card" : "option", tapped + 1));
-        const PartyCommand cmd = tapped >= 0 ? (isCard ? s_menu.TapCard(tapped, in) : s_menu.TapOption(tapped, in))
+        const PartyCommand cmd = row >= 0 ? s_menu.TapRow(row, in) : tapped >= 0 ? (isCard ? s_menu.TapCard(tapped, in) : s_menu.TapOption(tapped, in))
                                              : s_menu.Press(keys, in);
         // A tapped prompt our menu doesn't act on (B on the list: the game itself closes the Party):
         // as the real button, to the game.
-        if (promptKey != 0 && cmd.kind == PartyCommand::None && s_menu.Page() == pageBefore)
+        if (promptKey != 0 && cmd.kind == PartyCommand::None && s_menu.Page() == pageBefore && pageBefore == PartyPage::List)
             ButtonsPress(promptKey, 3);
         if (s_menu.Cursor() != s_lastCursorLogged)
         {
@@ -641,7 +668,7 @@ namespace OneScreen
             std::string line = std::string("party-ui: page ") + pages[(int)s_menu.Page()];
             if (s_menu.Page() == PartyPage::Menu)
             {
-                const std::vector<PartyMenuItem> entries = PartyMenuEntries(in.holding, Count());
+                const std::vector<PartyMenuItem> entries = PartyMenuEntries(in.holding, Count(), in.egg);
                 const int i = s_menu.MenuCursor() < (int)entries.size() ? s_menu.MenuCursor() : (int)entries.size() - 1;
                 line += std::string(", ") + PartyMenuLabel(entries[i]);
             }
@@ -750,6 +777,7 @@ namespace OneScreen
         }
         s_note = !learned.empty() ? learned : changed ? j.item.name + " used on " + b.name
                          : ok ? "It won't have any effect" : "Something went wrong (see the log)";
+        if (s_job.declined && !changed) s_note.clear();
     }
 
     static void BackOut(u32 sceneManager, const std::string &why, std::vector<std::string> &log)
@@ -854,6 +882,12 @@ namespace OneScreen
 
     // --- Following the game after Use / Give ---
 
+    // The PP items that ask which move (Ether, Max Ether, PP Up, PP Max).
+    static bool AsksForMove(u16 item)
+    {
+        return item == 38 || item == 39 || item == 51 || item == 53;
+    }
+
     static PartyGame ReadGame(u32 sceneManager, const std::string &scene, u32 &signature, BagGame &bag,
                               TeachScreenState &teach)
     {
@@ -874,22 +908,17 @@ namespace OneScreen
         signature = bag.Signature();
         switch (bag.mode)
         {
-        case BagMode::List:    return PartyGame::BagList;
+        case BagMode::List:    return bag.over && s_job.kind == ItemJob::Use && AsksForMove(s_job.item.id) ? PartyGame::BagMoves : PartyGame::BagList;
         case BagMode::Menu:    return bag.YesNo() ? PartyGame::BagYesNo : PartyGame::BagMenu;
         case BagMode::Message: return PartyGame::BagMessage;
         default:               return PartyGame::BagBusy;
         }
     }
 
-    // The PP items that ask which move (Ether, Max Ether, PP Up, PP Max).
-    static bool AsksForMove(u16 item)
-    {
-        return item == 38 || item == 39 || item == 51 || item == 53;
-    }
-
     static void ShowAsk(const BagGame &bag, const TeachScreenState &teach, PartyGame game, std::vector<std::string> &log)
     {
         ItemJob &j = s_job;
+        j.asked = true;
         s_ask = PartyAskView();
         s_askCancel = -1;
         const PartyMonView &mon = j.pos < Count() ? s_mons[j.pos] : j.before;
@@ -923,6 +952,23 @@ namespace OneScreen
             s_ask.choices = { PartyChoice{ "Yes" }, PartyChoice{ "No" } };
             s_askCancel = 1;
             log.push_back("party-ui: ask yes/no: " + s_ask.title.substr(0, s_ask.title.find('\n')));
+        }
+        else if (game == PartyGame::BagMoves)
+        {
+            j.ask = ItemJob::AskPp;
+            s_ask.title = "Restore PP of which move?";
+            s_ask.moves = true;
+            for (int i = 0; i < 4 && mon.moves[i] != 0; i++)
+            {
+                PartyChoice c;
+                c.move = mon.moves[i];
+                c.pp = mon.pp[i];
+                c.label = MoveNameOf(mon.moves[i]);
+                s_ask.choices.push_back(c);
+            }
+            s_ask.choices.push_back(PartyChoice{ "Cancel" });
+            s_askCancel = (int)s_ask.choices.size() - 1;
+            log.push_back("party-ui: ask which move: " + j.item.name);
         }
         else
         {
@@ -989,6 +1035,10 @@ namespace OneScreen
         case ItemJob::AskYesNo:
             MakePartyYesNoAction(s_action, choice == 0);
             break;
+        case ItemJob::AskPp:
+            MakePartyPpAction(s_action, choice == s_askCancel ? -1 : choice);
+            j.declined = choice == s_askCancel;
+            break;
         default:
             MakePartyBagMenuAction(s_action, j.menuEntries - choice);
             break;
@@ -1034,7 +1084,10 @@ namespace OneScreen
             if (teach.valid && teach.newMove != 0)
                 j.teachMove = teach.newMove;
         }
-        const PartyFollowDo next = PartyFollow(game, j.stable, learnPage);
+        PartyFollowDo next = PartyFollow(game, j.stable, learnPage);
+        // Ether, PP Up...: the game's "which move?" list may still be on its way.
+        if (next == PartyFollowDo::LeaveBag && j.kind == ItemJob::Use && AsksForMove(j.item.id) && !j.asked && j.stable < 60)
+            next = PartyFollowDo::Wait;
         switch (next)
         {
         case PartyFollowDo::Done:
@@ -1074,7 +1127,7 @@ namespace OneScreen
         if (j.sinceProgress > limit)
         {
             static const char *const names[] = { "gap", "party list", "party", "bag list", "bag menu", "bag yes/no",
-                                                 "bag message", "bag busy", "teach", "teach page", "other" };
+                                                 "bag message", "bag busy", "teach", "teach page", "other", "bag moves" };
             log.push_back(std::string("party-ui: follow FAILED: stuck on ") + names[(int)game] + " (scene "
                           + (scene.empty() ? "(none)" : scene) + "); the native screen steps aside (L+R panel)");
             s_stage = Stage::Idle;
@@ -1091,7 +1144,7 @@ namespace OneScreen
         {
         case PartyCommand::Summary:
             log.push_back(Utils::Format("party-ui: summary %d (%s)", cmd.pos + 1, NameAt(cmd.pos).c_str()));
-            MakePartySummaryAction(s_action, cmd.pos);
+            MakePartySummaryAction(s_action, cmd.pos, cmd.pos >= 0 && cmd.pos < Count() && s_mons[cmd.pos].egg);
             s_summaryPos = cmd.pos;
             Start(Stage::Summary, sceneManager, "Summary: " + NameAt(cmd.pos) + "...", log);   // short: the dock is 180 px
             break;
@@ -1626,10 +1679,18 @@ namespace OneScreen
             const bool owning = !ActionRunning()
                                 && ((inParty && s_stage == Stage::Idle && (ActionProbeFlags() & WorldPartyList))
                                     || s_stage == Stage::Asking);
-            s_takesTaps = owning && UI::Record::HostTapsOnPicture()
-                          && (s_menu.Page() == PartyPage::List || s_menu.Page() == PartyPage::Menu
-                              || s_menu.Page() == PartyPage::Swap);
-            CursorHideTouch(16, inParty && UI::Record::HostTapsOnPicture());
+            // Every page: a player without buttons was stuck in the item list and in the game's questions.
+            s_takesTaps = owning && UI::Record::HostTapsOnPicture();
+            CursorHideTouch(16, (inParty || s_stage == Stage::Asking) && UI::Record::HostTapsOnPicture());
+            {
+                // A result ("Moved Pikachu") stands where the button hints are: it goes after four seconds or
+                // with the next press, or nobody without buttons could close the list.
+                static std::string s_noteWas;
+                static u64 s_noteMs = 0;
+                const u64 now = osGetTime();
+                if (s_note != s_noteWas) { s_noteWas = s_note; s_noteMs = now; }
+                else if (!s_note.empty() && owning && now - s_noteMs > 4000) s_note.clear();
+            }
             if (owning)
             {
                 SetCapture(s_menu.Keys() | (u32)Key::CPad);

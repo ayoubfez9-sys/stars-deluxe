@@ -41,6 +41,7 @@ namespace OneScreen
     // Scene object (main image), top of the scene manager's stack.
     static const u32 VtBagScene = 0x6488C8;
     static const u32 SceneList = 0x88, SceneFrame = 0x90;
+    static const u32 SceneListOn = 0x2D;        // byte: the item list has the input (0 under a menu or another list)
     // Item list window: rows shown, cursor row, first row (float, animates).
     static const u32 ListVisible = 0x14, ListCursor = 0x18, ListScroll = 0x1C;
     // Bag frame (Bag CRO): the open pocket as pointers to MyItem slots, mode bytes, param.
@@ -116,6 +117,7 @@ namespace OneScreen
             g.mode = BagMode::List;
         else
             g.mode = BagMode::Busy;
+        g.over = g.mode == BagMode::List && Read8(scene + SceneListOn) == 0;
 
         g.tab = Read8(param + ParamTab);
         if (g.tab >= BagTabCount)
@@ -399,6 +401,8 @@ namespace OneScreen
     static std::vector<u16> s_iconOrder;         // oldest first
     static std::set<u16> s_iconFailed;
     static const size_t IconKeep = 32;
+    static std::vector<std::pair<u64, std::map<u16, UI::Image>::node_type>> s_iconsGone;    // dropped, freed after IconGoneMs
+    static const u64 IconGoneMs = 2000;
 
     static u16 IconIndex(u16 item)
     {
@@ -424,6 +428,8 @@ namespace OneScreen
         const BagAssets *assets = Assets();
         if (assets == nullptr || s_romfs == 0 || assets->iconAt.empty())
             return false;
+        while (!s_iconsGone.empty() && osGetTime() - s_iconsGone.front().first > IconGoneMs)
+            s_iconsGone.erase(s_iconsGone.begin());
         std::set<u16> shown;
         u16 want = 0xFFFF;
         for (int i = 0; i < count; i++)
@@ -455,7 +461,8 @@ namespace OneScreen
         {
             auto old = std::find_if(s_iconOrder.begin(), s_iconOrder.end(), [&](u16 i) { return !shown.count(i); });
             if (old == s_iconOrder.end()) break;
-            s_icons.erase(*old);
+            // Not freed yet: the view on screen may still point at it, and the app reads its pixels later.
+            s_iconsGone.push_back({ osGetTime(), s_icons.extract(*old) });
             s_iconOrder.erase(old);
         }
         s_icons[want] = std::move(image);
@@ -1278,6 +1285,15 @@ namespace OneScreen
         if (s_sellCounter && (!inBag || !UI::Record::HostActive() || s_game.mode == BagMode::List
                               || s_game.mode == BagMode::Pick))
             s_sellCounter = false;
+        // With one of an item there is nothing to count: the game asks its price at once. No flow of
+        // ours asks here, so this Yes / No is the shop's, and the card says the game's own words.
+        std::string price, rest;
+        if (!s_sellCounter && !s_levelCard && s_enabled && !s_yield && inBag && UI::Record::HostActive() && s_game.Valid()
+            && s_game.mode == BagMode::Menu && s_game.YesNo() && !s_flow.active && SellMessage(price, rest))
+        {
+            s_sellCounter = true;
+            log.push_back("bag: the shop asks without a counter: " + price);
+        }
         const bool aside = s_enabled && !s_yield && inBag && s_game.Valid()
                            && (emptyMenu || s_sellCounter || s_levelCard
                                || BagFollowGame(s_game.mode, s_busyFrames, s_flow.active, s_aside) == BagFollow::Aside);

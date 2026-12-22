@@ -315,6 +315,15 @@
       },
       "notes": ["the top text box names the Pokemon; 28 px pitch; inner highlight rects measured (x 223-308), outer edges approximate"]
     },
+    "party_egg_menu": {
+      "scene": "main:00647FCC",
+      "reach": "Party: tap an Egg's slot",
+      "buttons": {
+        "summary": {"rect": [215, 179, 315, 201], "tap": [266, 190], "does": "Summary (scene Status)", "verified": "tap", "evidence": "nui/egg-bottom (Thor, 22 Dec)"},
+        "back": {"rect": [215, 207, 315, 229], "tap": [266, 218], "does": "closes the menu", "verified": "measured", "evidence": "nui/egg-bottom"}
+      },
+      "notes": ["only these two entries, at the bottom of the usual menu's place"]
+    },
     "party_held_menu": {
       "scene": "main:00647FCC",
       "reach": "Party: tap a slot, Held Item (\"You can choose an item in the Bag and use it or give it to a Pokemon.\")",
@@ -379,6 +388,17 @@
         "no": {"rect": [206, 122, 310, 148], "tap": [258, 135], "does": "No: back to the list, the held item stays (no message)", "verified": "tap", "evidence": "p24 q1 -> q2 (Poke Ball to Pichu holding Quick Claw)"}
       },
       "notes": ["'Would you like to switch the two items?' Same menu object as the item menu, entries 0x12 Yes, 0x13 No."]
+    },
+    "bag_pp": {
+      "scene": "main:006488C8",
+      "reach": "Party: slot -> Restore, an Ether -> Use this item (\"Which move's PP do you want to restore?\")",
+      "buttons": {
+        "move1": {"rect": [5, 60, 313, 86], "tap": [160, 73], "does": "move 1: restores its PP", "verified": "tap", "evidence": "Flamethrower 2 -> 12 (Mac, 22 Dec)"},
+        "move2": {"rect": [5, 90, 313, 116], "tap": [160, 103], "does": "move 2: restores its PP", "verified": "tap", "evidence": "Slash, full: no effect (Mac, 22 Dec)"},
+        "move3": {"rect": [5, 120, 313, 146], "tap": [160, 133], "does": "move 3: restores its PP", "verified": "tap", "evidence": "row seen at this place on the list (Mac, 22 Dec), not tapped itself"},
+        "move4": {"rect": [5, 150, 313, 176], "tap": [160, 163], "does": "move 4: restores its PP", "verified": "tap", "evidence": "row seen at this place on the list (Mac, 22 Dec), not tapped itself"}
+      },
+      "notes": ["B goes back to the list. The Bag's mode words stay as in the plain list; only the item list's input byte (scene +0x2D) is 0."]
     },
     "bag_party": {
       "scene": "main:006488C8",

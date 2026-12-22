@@ -105,7 +105,8 @@ namespace OneScreen
     const char *PartyMenuLabel(PartyMenuItem item);
     // The menu for a Pokémon: Take only while it holds an item, Move only
     // with two or more Pokémon.
-    std::vector<PartyMenuItem> PartyMenuEntries(bool holding, int count);
+    // An egg takes no items: only Summary, Move and Cancel.
+    std::vector<PartyMenuItem> PartyMenuEntries(bool holding, int count, bool egg = false);
 
     // What a key press asks the plugin to do.
     struct PartyCommand
@@ -126,6 +127,7 @@ namespace OneScreen
         bool holding = false;                           // the cursor's Pokémon holds an item
         int choices = 0;                                // Ask page: how many
         int cancelChoice = -1;                          // Ask page: what B answers (-1: B does nothing)
+        bool egg = false;                               // the cursor's Pokémon is an egg
     };
 
     // The native screen's state: page and cursors. Press() takes the keys
@@ -140,6 +142,7 @@ namespace OneScreen
         // button would. Nothing on other pages.
         PartyCommand TapCard(int pos, const PartyMenuInput &in);
         PartyCommand TapOption(int index, const PartyMenuInput &in);
+        PartyCommand TapRow(int index, const PartyMenuInput &in);     // the item list, a question's answers
         // The game asks something: show `choices` answers (Ask page).
         void Ask(int cursor = 0);
         // Leave the Ask page (answered, or the game moved on).
@@ -180,7 +183,7 @@ namespace OneScreen
     };
 
     // Summary of position `pos`: tap the slot, then Summary; done in Status.
-    void MakePartySummaryAction(PartyAction &out, int pos);
+    void MakePartySummaryAction(PartyAction &out, int pos, bool egg = false);
     // Move mode (the Y button), put the game's cursor on `from` (a tap moves
     // it; skipped if `gameCursor` is already there), A picks it, a tap on
     // `to` swaps them, B leaves move mode; done on the plain list.
@@ -201,6 +204,8 @@ namespace OneScreen
     // The Bag's menu (item menu, or a question's answers): tap the entry
     // `fromBottom` places from the bottom (1 = the last one, 1-5).
     void MakePartyBagMenuAction(PartyAction &out, int fromBottom);
+    // The PP list of an Ether or PP Up: tap move `row`, or B (-1).
+    void MakePartyPpAction(PartyAction &out, int row);
     // Yes / No of the Bag's question ("switch the two items?").
     void MakePartyYesNoAction(PartyAction &out, bool yes);
     // One A (the Bag, as the native Bag does) or B (the Party screen's
@@ -247,6 +252,7 @@ namespace OneScreen
         Teach,          // the teaching screen's move list
         TeachPage,      // one move's page on it
         Other,          // another scene (evolution, ...)
+        BagMoves,       // the Bag's "Which move's PP do you want to restore?"
     };
 
     enum class PartyFollowDo : u8

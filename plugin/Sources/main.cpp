@@ -1565,6 +1565,8 @@ namespace CTRPluginFramework
             OneScreen::CursorDrag(a, b, x1, y1, fr);
         else if (std::sscanf(line.c_str(), "move %u %u", &a, &b) == 2)
             OneScreen::CursorMoveTo(a, b);
+        else if (std::sscanf(line.c_str(), "finger %u %u %u", &a, &b, &fr) == 3)
+            OneScreen::CursorTestFinger(a, b, fr);      // test only: a finger on the picture, in the touch screen's px, for ms
         else if (line == "touch on")
             OneScreen::CursorSetTouching(true);
         else if (line == "touch off")

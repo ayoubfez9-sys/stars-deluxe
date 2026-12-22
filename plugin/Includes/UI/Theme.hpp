@@ -212,6 +212,11 @@ namespace Theme
     void CapturePrompts(std::vector<PromptHit> *sink);
     // A clickable area that acts as `button` (a chip drawn without DrawButtonPrompt).
     void AddPromptHit(const Rect &area, Button button);
+    // The same for rows of a list as they are drawn (the Party's items and answers).
+    struct RowHit { Rect r; int index; };
+    void CaptureRows(std::vector<RowHit> *sink);
+    void AddRowHit(const Rect &area, int index);
+    int HitRow(const std::vector<RowHit> &hits, s32 x, s32 y);     // -1 none
     // The prompt under (x, y), with a few pixels of slack; false if none.
     bool HitPrompt(const std::vector<PromptHit> &hits, s32 x, s32 y, Button &out);
     s32 PromptWidth(Button button, const std::string &label, TextSize size = TextSize::Body);

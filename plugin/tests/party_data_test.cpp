@@ -240,6 +240,13 @@ static void TestMsgLine(void)
     EncryptMsgLine(berry, 155, encrypted, &length);
     CHECK(DecryptMsgLine(encrypted, length, 155, out, 32) == 10 && Equals(out, "Oran Berry"));
 
+    // The player's gender is a tag of the same kind (Italian Trainer Passport, stamp 1).
+    const u16 trainer[] = {'A', 'l', 'l', 'e', 'n', 'a', 't', 0x10, 3, 0x1100, 0x00FF, 0x0403,
+                           'o', 'r', 'e', 'r', 'i', 'c', 'e', '!', 0};
+    EncryptMsgLine(trainer, 22, encrypted, &length);
+    CHECK(DecryptMsgLine(encrypted, length, 22, out, 32) == 11 && Equals(out, "Allenatore!"));
+    CHECK(DecryptMsgLine(encrypted, length, 22, out, 32, true) == 12 && Equals(out, "Allenatrice!"));
+
     // Other tags are dropped; a tag running past the line ends it.
     const u16 other[] = {'A', 0x10, 2, 0x0100, 0x0005, 'B', 0x10, 9, 'C', 0};
     EncryptMsgLine(other, 7, encrypted, &length);

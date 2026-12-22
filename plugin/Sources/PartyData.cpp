@@ -330,7 +330,7 @@ namespace OneScreen
         return found;
     }
 
-    u32 DecryptMsgLine(const u16 *encrypted, u32 length, u32 line, u16 *out, u32 cap)
+    u32 DecryptMsgLine(const u16 *encrypted, u32 length, u32 line, u16 *out, u32 cap, bool female)
     {
         if (cap == 0)
             return 0;
@@ -351,6 +351,7 @@ namespace OneScreen
         // byte is the length of the singular ending that follows the tag, the
         // high byte the length of the plural ending after that
         // ("Oran Berr" [1101 00FE 0301] "y" "ies"). Keep the singular.
+        // The player's gender 0x1100 is built the same way: "Allenat" [1100 00FF 0403] "ore" "rice".
         u32 n = 0;
         for (u32 i = 0; i < length && plain[i] != 0 && n + 1 < cap;)
         {
@@ -364,12 +365,17 @@ namespace OneScreen
             if (words == 0 || end > length)
                 break;
             i = end;
-            if (plain[end - words] == 0x1101)
+            const u16 tag = plain[end - words];
+            if (words >= 2 && (tag == 0x1101 || tag == 0x1100))
             {
-                const u32 singular = plain[end - 1] & 0xFF, plural = plain[end - 1] >> 8;
-                for (u32 k = 0; k < singular && i < length && n + 1 < cap; k++)
+                const u32 first = plain[end - 1] & 0xFF, second = plain[end - 1] >> 8;
+                const bool other = tag == 0x1100 && female;
+                if (other)
+                    i += first;
+                for (u32 k = 0; k < (other ? second : first) && i < length && n + 1 < cap; k++)
                     out[n++] = plain[i++];
-                i += plural;
+                if (!other)
+                    i += second;
             }
         }
         out[n] = 0;

@@ -819,6 +819,19 @@ namespace Theme
         return false;
     }
 
+    static std::vector<RowHit> *s_rowSink = nullptr;
+    void CaptureRows(std::vector<RowHit> *sink) { s_rowSink = sink; }
+    void AddRowHit(const Rect &area, int index)
+    {
+        if (s_rowSink != nullptr && s_rowSink->size() < 16) s_rowSink->push_back(RowHit{ area, index });
+    }
+    int HitRow(const std::vector<RowHit> &hits, s32 x, s32 y)
+    {
+        for (const RowHit &h : hits)
+            if (x >= h.r.x && x < h.r.Right() && y >= h.r.y && y < h.r.Bottom()) return h.index;
+        return -1;
+    }
+
     void AddPromptHit(const Rect &area, Button button)
     {
         if (s_promptSink != nullptr && s_promptSink->size() < 16)

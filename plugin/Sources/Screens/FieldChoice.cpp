@@ -44,12 +44,22 @@ namespace OneScreen
     // Taps on the field's HD list (phones, Mac; host flag 8): the game's touch screen spans the
     // picture there and would get the tap (the Rotom Dex under it), so it is hidden from the game
     // and the row under the tap is chosen with the game's own keys: Up / Down to it, then A.
-    static void ChoiceTaps(bool listUp, int cursor, int count)
+    void PressAnswer(AnswerTap::Press press)
+    {
+        if (press == AnswerTap::Press::None) return;
+        ButtonsPress(press == AnswerTap::Press::A ? (u32)Key::A : press == AnswerTap::Press::Down ? (u32)Key::DPadDown : (u32)Key::DPadUp,
+                     AnswerTap::PressFrames);
+    }
+
+    // `held`: the game's list is gone and ours only stays drawn a moment longer: a tap on it is for nothing.
+    static void ChoiceTaps(bool listUp, bool held, int cursor, int count)
     {
         static bool s_was = false;
-        static int s_moves = 0;            // > 0 down, < 0 up, still to press
-        static bool s_pressA = false;
+        static AnswerTap s_answer;
+        static int s_step = 0;             // one row past the list's end (its scroll arrows)
+        static std::string s_asked;        // the list the tap was for
         static u32 s_wait = 0, s_after = 0;
+        static u32 s_answered = 0;         // frames left in which the list just answered takes no tap
         const bool take = listUp && UI::Record::HostTapsOnPicture();
         // Keeps the touch hidden a little after the list goes (the host's block comes back
         // within a few frames).
@@ -57,23 +67,34 @@ namespace OneScreen
         else if (s_after > 0) s_after--;
         s_takesTaps = take;
         CursorHideTouch(1, take || s_after > 0);
+        if (!listUp || held) s_answered = 0;
+        else if (s_answered > 0) s_answered--;
+        if (held || s_answered > 0)
+        {
+            u32 x = 0, y = 0;
+            s_was = CaptureRealTouch(x, y);
+            s_step = 0;
+            s_answer.Cancel();
+            return;
+        }
         if (s_wait > 0) { s_wait--; return; }
-        if (s_moves != 0 && listUp)
+        if (s_step != 0 && listUp)
         {
-            ButtonsPress(s_moves > 0 ? (u32)Key::DPadDown : (u32)Key::DPadUp, 3);
-            s_moves += s_moves > 0 ? -1 : 1;
+            ButtonsPress(s_step > 0 ? (u32)Key::DPadDown : (u32)Key::DPadUp, 3);
+            s_step = 0;
             s_wait = 6;
             return;
         }
-        if (s_pressA && listUp)
+        s_step = 0;
+        std::string asked;
+        for (const std::string &l : s_now.labels) asked += l + "\n";
+        if (s_answer.Active())
         {
-            ButtonsPress(Key::A, 3);
-            s_pressA = false;
-            s_wait = 6;
+            const AnswerTap::Press press = s_answer.Step(listUp && asked == s_asked, cursor, count);
+            PressAnswer(press);
+            if (press == AnswerTap::Press::A) s_answered = 30;
             return;
         }
-        s_moves = 0;
-        s_pressA = false;
         u32 tx = 0, ty = 0;
         const bool touching = CaptureRealTouch(tx, ty);
         const bool began = touching && !s_was;
@@ -87,8 +108,8 @@ namespace OneScreen
             return;
         // Just above or below the rows (the scroll arrows of a long list): one step that way.
         const s32 bottom = s_rowY + s_rowCount * s_rowPitch;
-        if (oy < s_rowY && oy >= s_rowY - 16) { s_moves = -1; return; }
-        if (oy >= bottom && oy < bottom + 16) { s_moves = 1; return; }
+        if (oy < s_rowY && oy >= s_rowY - 16) { s_step = -1; return; }
+        if (oy >= bottom && oy < bottom + 16) { s_step = 1; return; }
         if (oy < s_rowY || oy >= bottom)
             return;
         const int row = (int)((oy - s_rowY) / s_rowPitch);
@@ -97,8 +118,8 @@ namespace OneScreen
         // A short question (Yes / No) picks at once; a longer list (hairstyles, the Battle Tree's
         // music...) takes two taps: the first moves the cursor there, the second picks (tester:
         // a single tap picked rows they only meant to look at).
-        s_moves = row - cursor;
-        s_pressA = count <= 3 || row == cursor;
+        s_asked = asked;
+        s_answer.Start(row, count <= 3 || row == cursor);
     }
 
     void FieldChoiceUpdate(const std::string &scene)
@@ -160,7 +181,7 @@ namespace OneScreen
         // Field lists, and the catch / evolution questions (same list; tester: the nickname Yes / No
         // took no taps). In the shop too: its Yes / No under the money (clicks did nothing there,
         // PuggyPup, Windows beta.11).
-        ChoiceTaps(UI::Record::HostActive() && (buttons || (host && scene == SceneField)) && !now.labels.empty(), now.cursor,
+        ChoiceTaps(UI::Record::HostActive() && (buttons || (host && scene == SceneField)) && !now.labels.empty(), grace, now.cursor,
                    (int)now.labels.size());
         const bool hide = host || grace;     // the game's own list stays hidden through the gap
         if (hide != s_hidden)

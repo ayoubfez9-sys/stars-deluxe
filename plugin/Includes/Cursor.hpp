@@ -33,6 +33,7 @@ namespace OneScreen
     // The game's latest touch read before capture masking (real or injected
     // touch); false if not touching. See InputCaptureBegin.
     bool CaptureRealTouch(u32 &x, u32 &y);
+    void CursorTestFinger(u32 x, u32 y, u32 ms);    // test command "finger"
 
     // While true the game reads no touch (a screen hit-tests the taps itself; CaptureRealTouch
     // still sees them). A touch held when it ends stays hidden until lifted.

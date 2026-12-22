@@ -189,6 +189,7 @@ namespace Screens
         // The battle party, in battle order.
         BattlePartyMon party[6];
         u8 partyCount = 0;
+        u8 ownInBattle = 1;         // how many of them, from the first, are in battle (2 in doubles)
         // Bag (menu Bag): tab, item page, the open pocket's items, the item
         // an item page shows, "Which Pokémon...?" and its cursor (0xFF
         // unknown).
@@ -474,6 +475,7 @@ namespace Screens
         // Step driver.
         Goal m_goal = Goal::None;
         int m_goalArg = 0;
+        int m_pageSlot = -1;        // the party slot whose page our last tap opened
         u16 m_goalItem = 0;
         u32 m_goalFrames = 0;
         u32 m_goalSteps = 0;

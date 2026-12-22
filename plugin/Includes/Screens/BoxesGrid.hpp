@@ -66,6 +66,7 @@ namespace OneScreen
         int heldTray = -1, heldIndex = -1;  // carrying: where it came from (cursor index)
         std::string busy;                   // an action is running: what it does
         // Stars Deluxe: the HD box picker (A on "Box List"), instead of the game's own list.
+        bool details = false;               // the Details card is up
         bool picker = false;
         int pickCursor = 0;
         int counts[32] = {};                // Pokémon per box, -1 while still being counted
@@ -88,6 +89,7 @@ namespace OneScreen
         int index = 0;
     };
     BoxesHit BoxesHitTest(const BoxesView &view, int x, int y);
+    UI::Rect BoxDetailsPromptRect(void);    // "Y Boxes" on the Current look's Details card
     // The footer line: hints, or what is happening.
     std::string BoxesFooter(const BoxesView &view);
     // Each Pokémon's box icon comes from `icons` (nullptr, or an icon not

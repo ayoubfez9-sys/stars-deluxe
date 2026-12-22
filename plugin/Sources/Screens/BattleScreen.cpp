@@ -25,6 +25,7 @@
 #include "Settings.hpp"
 #include "Screens/BattleMenu.hpp"
 #include "Screens/Bag.hpp"
+#include "Screens/LevelUpWho.hpp"
 #include "Screens/MoveLearn.hpp"
 #include "Screens/ZMoveText.hpp"
 #include "UI/Assets.hpp"
@@ -131,6 +132,7 @@ namespace OneScreen
         bool egg = false, shiny = false, hiddenAbility = false;
         u8 gender = 2;
         u8 form = 0;
+        u16 stats[5] = {};      // Attack to Speed, 0 if not read
         // Illusion (Zorua, Zoroark): the Pokemon it shows as, while the record has one (viewSpecies 0
         // none). Only the plates use it; the party list shows the real one, as the game's does.
         u16 viewSpecies = 0;
@@ -168,6 +170,7 @@ namespace OneScreen
         extra.hiddenAbility = mon.hiddenAbility;
         extra.gender = mon.gender;
         extra.form = mon.altForm;
+        for (int i = 0; i < 5; i++) extra.stats[i] = mon.calcValid ? mon.stats[i + 1] : 0;
         if (battle.fakeParam != 0)
         {
             const Pk7 fake = ReadPokemonParam(battle.fakeParam);
@@ -1190,6 +1193,12 @@ namespace OneScreen
             SetLevelUpHidden(host);
             static int s_lvBase[6] = {};
             static bool s_lvWas = false;
+            // Whose panel it is: another one of ours than the first in battle can level up (doubles, Exp. Share).
+            static std::string s_lvLine, s_lvName;      // the message under the panel, or the last one before it
+            static u8 s_lvLevel = 0;
+            std::string say1, say2;
+            if (!host) s_lvLine.clear();
+            else if (BattleMessageLines(say1, say2)) s_lvLine = say1 + " " + say2;
             if (host && s_plates[0].valid && BattleLevelUpStats(total, add))
             {
                 // Two pages: the old values with the gains, then the new totals (the game fades the
@@ -1202,11 +1211,26 @@ namespace OneScreen
                 if (totalsPage)
                     for (int i = 0; i < 6; i++) add[i] = -1;
                 want.valid = true;
-                want.name = s_plates[0].name;
-                want.level = s_plates[0].level;
+                LevelUpMon team[6];
+                int gain[6];
+                for (int i = 0; i < 6; i++) gain[i] = totalsPage ? total[i] - s_lvBase[i] : add[i];
+                const int count = std::min<int>(s_snap.partyCount, 6);
+                for (int i = 0; i < count; i++)
+                {
+                    team[i].name = s_snap.party[i].name;
+                    team[i].level = s_snap.party[i].level;
+                    team[i].stats[0] = s_snap.party[i].maxHp;
+                    for (int k = 0; k < 5; k++) team[i].stats[k + 1] = s_extra[i].stats[k];
+                }
+                u8 level = 0;
+                const int who = LevelUpWho(s_lvLine, team, count, s_lvBase, gain, level);
+                if (who >= 0) { s_lvName = team[who].name; s_lvLevel = level; }
+                else if (s_lvName.empty()) { s_lvName = s_plates[0].name; s_lvLevel = s_plates[0].level; }
+                want.name = s_lvName;
+                want.level = s_lvLevel;
                 for (int i = 0; i < 6; i++) { want.total[i] = total[i]; want.add[i] = add[i]; }
             }
-            if (!want.valid) s_lvWas = false;
+            if (!want.valid) { s_lvWas = false; s_lvName.clear(); }
             s_levelCardUp = want.valid;
             bool changed = want.valid != s_drawLevel.valid || want.name != s_drawLevel.name || want.level != s_drawLevel.level;
             for (int i = 0; i < 6 && !changed; i++)
@@ -1860,6 +1884,7 @@ namespace OneScreen
             ReadPartyExtra(sceneManager, state);
         listsBefore = lists;
         snap.partyCount = state.partyCount[0] < 6 ? state.partyCount[0] : 6;
+        snap.ownInBattle = s_twoOwn ? 2 : 1;
         for (u8 i = 0; i < snap.partyCount; i++)
         {
             const BattleMon &mon = state.party[i];

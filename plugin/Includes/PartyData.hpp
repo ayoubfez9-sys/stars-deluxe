@@ -109,7 +109,7 @@ namespace OneScreen
     // most cap - 1 units and a 0. Returns the number of units written
     // (without the 0).
     static const u32 MsgLineMax = 512; // descriptions exceed the old 128-unit name limit
-    u32 DecryptMsgLine(const u16 *encrypted, u32 length, u32 line, u16 *out, u32 cap);
+    u32 DecryptMsgLine(const u16 *encrypted, u32 length, u32 line, u16 *out, u32 cap, bool female = false);
 
     // Appends UTF-16 text (0-terminated or `cap` units) to `out` as UTF-8.
     // Returns the number of bytes written (without the 0); `out` always ends

@@ -82,6 +82,7 @@ namespace OneScreen
         std::vector<u8> commands;       // Menu: its entries (BagCommand)
         int partyCursor = -1;           // Pick: the party slot the cursor is on
         u16 item = 0;                   // the item the game's menu / pick is about
+        bool over = false;              // List: something lies over it (the "which move?" list of an Ether)
 
         bool Valid(void) const { return mode != BagMode::None; }
         int  Index(void) const { return scroll < 0 ? -1 : scroll + cursorRow; }

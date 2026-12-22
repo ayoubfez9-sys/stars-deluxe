@@ -81,10 +81,15 @@ namespace OneScreen
         return (u32)item < (u32)PartyMenuItem::Count ? labels[(u32)item] : "?";
     }
 
-    std::vector<PartyMenuItem> PartyMenuEntries(bool holding, int count)
+    std::vector<PartyMenuItem> PartyMenuEntries(bool holding, int count, bool egg)
     {
-        std::vector<PartyMenuItem> entries = { PartyMenuItem::Summary, PartyMenuItem::UseItem, PartyMenuItem::GiveItem };
-        if (holding)
+        std::vector<PartyMenuItem> entries = { PartyMenuItem::Summary };
+        if (!egg)
+        {
+            entries.push_back(PartyMenuItem::UseItem);
+            entries.push_back(PartyMenuItem::GiveItem);
+        }
+        if (holding && !egg)
             entries.push_back(PartyMenuItem::TakeItem);
         if (count > 1)
             entries.push_back(PartyMenuItem::Move);
@@ -178,6 +183,24 @@ namespace OneScreen
         return Press(PartyKey::A, in);
     }
 
+    PartyCommand PartyMenuState::TapRow(int index, const PartyMenuInput &in)
+    {
+        const bool items = m_page == PartyPage::Items;
+        const int n = items ? (in.items != nullptr ? (int)in.items->size() : 0) : m_page == PartyPage::Ask ? in.choices : 0;
+        if (index < 0 || index >= n)
+            return PartyCommand();
+        int &cursor = items ? m_item : m_ask;
+        // A short question is answered at once; in the items and "Forget which move?" the first tap
+        // only goes there.
+        if (cursor != index && (items || n > 3))
+        {
+            cursor = index;
+            return PartyCommand();
+        }
+        cursor = index;
+        return Press(PartyKey::A, in);
+    }
+
     PartyCommand PartyMenuState::Press(u32 keys, const PartyMenuInput &in)
     {
         PartyCommand cmd;
@@ -208,7 +231,7 @@ namespace OneScreen
 
         case PartyPage::Menu:
         {
-            const std::vector<PartyMenuItem> entries = PartyMenuEntries(in.holding, count);
+            const std::vector<PartyMenuItem> entries = PartyMenuEntries(in.holding, count, in.egg);
             const int n = (int)entries.size();
             if (m_menu >= n)
                 m_menu = n - 1;
@@ -390,12 +413,12 @@ namespace OneScreen
         s.push_back(StepWait(20));
     }
 
-    void MakePartySummaryAction(PartyAction &out, int pos)
+    void MakePartySummaryAction(PartyAction &out, int pos, bool egg)
     {
         Begin(out, "party-summary", "Party: tap the slot, Summary", PartyList());
         std::vector<ActionStep> &s = out.def.steps;
         OpenSlotMenu(s, pos);
-        s.push_back(StepTap("party_slot_menu.summary"));
+        s.push_back(StepTap(egg ? "party_egg_menu.summary" : "party_slot_menu.summary"));    // an Egg's menu has only Summary and Back
         s.push_back(StepWaitFor(InScene(SceneStatus), 180));
     }
 
@@ -489,6 +512,14 @@ namespace OneScreen
         out.def.steps.push_back(StepWait(20));
     }
 
+    void MakePartyPpAction(PartyAction &out, int row)
+    {
+        static const char *const rows[4] = { "bag_pp.move1", "bag_pp.move2", "bag_pp.move3", "bag_pp.move4" };
+        Begin(out, row < 0 ? "party-pp-back" : "party-pp-move", "Party's Bag: which move's PP", InScene(SceneBag));
+        out.def.steps.push_back(row < 0 ? StepPress(ActionKeyB) : StepTap(rows[row > 3 ? 3 : row]));
+        out.def.steps.push_back(StepWait(20));
+    }
+
     void MakePartyYesNoAction(PartyAction &out, bool yes)
     {
         Begin(out, yes ? "party-bag-yes" : "party-bag-no", "Party's Bag: answer the question", InScene(SceneBag));
@@ -571,6 +602,7 @@ namespace OneScreen
         case PartyGame::PartyOther: return stable >= 15 ? PartyFollowDo::Advance : PartyFollowDo::Wait;
         case PartyGame::BagList:    return stable >= 20 ? PartyFollowDo::LeaveBag : PartyFollowDo::Wait;
         case PartyGame::BagMessage: return stable >= 12 ? PartyFollowDo::Advance : PartyFollowDo::Wait;
+        case PartyGame::BagMoves:   return stable >= 12 ? PartyFollowDo::Ask : PartyFollowDo::Wait;
         case PartyGame::BagYesNo:
         case PartyGame::BagMenu:    return stable >= 8 ? PartyFollowDo::Ask : PartyFollowDo::Wait;
         case PartyGame::Teach:      return stable >= 20 ? PartyFollowDo::Teach : PartyFollowDo::Wait;
@@ -845,7 +877,7 @@ namespace OneScreen
 
     // A move as a light row: type plate, name, PP (max from the move table
     // when it is loaded).
-    static void DrawMoveRow(UI::Canvas &canvas, const UI::Rect &r, u16 move, const std::string &name, u8 pp, bool selected)
+    static void DrawMoveRow(UI::Canvas &canvas, const UI::Rect &r, u16 move, const std::string &name, u8 pp, u8 ups, bool selected)
     {
         Theme::DrawRowBackground(canvas, r, Theme::RowKind::List);
         const UI::GameAssets *assets = UI::GetGameAssets();
@@ -857,8 +889,8 @@ namespace OneScreen
                                  info.type, Theme::Upper(assets->TypeName(info.type)));
             x += Theme::TypePlateW + 6;
         }
-        // Only the current PP is known here; never show a maximum below it (PP Ups).
-        const std::string ppText = info.valid && info.pp ? Format("%d/%d", pp, pp > info.pp ? pp : info.pp) : Format("PP %d", pp);
+        const int most = info.pp * (5 + (ups > 3 ? 3 : ups)) / 5;
+        const std::string ppText = info.valid && info.pp ? Format("%d/%d", pp, pp > most ? pp : most) : Format("PP %d", pp);
         const int ppW = Theme::MeasureText("88/88", Theme::TextSize::Small) + 4;
         Theme::TextStyle ppStyle = Style(Theme::TextSize::Small, Theme::RowText(canvas), UI::Align::Right);
         Theme::DrawText(canvas, ppText, UI::Rect{ r.Right() - 12 - ppW, r.y, ppW, r.h }, ppStyle);
@@ -1124,6 +1156,7 @@ namespace OneScreen
         const std::string name = view.cursor >= 0 && view.cursor < (int)view.mons.size()
                                  ? view.mons[view.cursor].name : std::string();
         const bool holding = view.cursor >= 0 && view.cursor < (int)view.mons.size() && view.mons[view.cursor].itemId != 0;
+        const bool egg = view.cursor >= 0 && view.cursor < (int)view.mons.size() && view.mons[view.cursor].egg;
         const int qx = PartyArea.x + Pad, qw = PartyArea.w - 2 * Pad;
         const UI::Rect question = { qx, PartyArea.y + Pad, qw, 48 };
 
@@ -1133,7 +1166,7 @@ namespace OneScreen
             // right, touching (28 px pitch), no prompts under them.
             const UI::Rect q = { qx, question.y, qw, 44 };
             std::vector<std::string> labels;
-            for (PartyMenuItem item : PartyMenuEntries(holding, (int)view.mons.size()))
+            for (PartyMenuItem item : PartyMenuEntries(holding, (int)view.mons.size(), egg))
                 labels.push_back(PartyMenuLabel(item));
             const int w = 160;
             if (Theme::Modern(canvas))
@@ -1182,6 +1215,7 @@ namespace OneScreen
             {
                 const UI::Rect row = { x, y, w, Theme::RowHeight };
                 Theme::DrawRow(canvas, row, Theme::RowKind::List, view.items[i].name, i == view.itemCursor);
+                Theme::AddRowHit(row, i);
                 Theme::DrawText(canvas, Format("x%d", view.items[i].count), UI::Rect{ row.x, row.y, row.w - 14, row.h },
                                 Style(Theme::TextSize::Small, NameText(canvas), UI::Align::Right));
             }
@@ -1204,8 +1238,15 @@ namespace OneScreen
                 {
                     const PartyChoice &c = view.ask.choices[i];
                     const UI::Rect row = { x, q.Bottom() + 4 + i * (h + 2) + (i == 4 ? 4 : 0), w, h };
+                    Theme::AddRowHit(row, i);
                     if (c.move != 0)
-                        DrawMoveRow(canvas, row, c.move, c.label, c.pp, i == view.askCursor);
+                    {
+                        u8 ups = 0;
+                        if (view.cursor >= 0 && view.cursor < (int)view.mons.size())
+                            for (int k = 0; k < 4; k++)
+                                if (view.mons[view.cursor].moves[k] == c.move) ups = view.mons[view.cursor].ppUps[k];
+                        DrawMoveRow(canvas, row, c.move, c.label, c.pp, ups, i == view.askCursor);
+                    }
                     else
                         Theme::DrawRow(canvas, row, Theme::RowKind::Option, c.label, i == view.askCursor);
                 }
@@ -1217,6 +1258,8 @@ namespace OneScreen
                     labels.push_back(c.label);
                 const int w = 160;
                 DrawOptions(canvas, PartyArea.Right() - Pad - w, q.Bottom() + 8, w, labels, view.askCursor);
+                for (int i = 0; i < (int)labels.size(); i++)
+                    Theme::AddRowHit(UI::Rect{ PartyArea.Right() - Pad - w, q.Bottom() + 8 + i * Theme::RowPitch, w, Theme::RowPitch }, i);
             }
         }
 

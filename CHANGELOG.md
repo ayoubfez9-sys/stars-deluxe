@@ -4,6 +4,37 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [Unreleased]
+
+## [0.1.0-beta.36]
+
+A fixes-only release for all platforms.
+
+### Fixed
+
+- Party: Ether, Max Ether, PP Up, PP Max and Leppa Berry did nothing from "Use item". The question
+  which move to use them on now comes up.
+- Shops and other questions, by touch or mouse: tapping "No" could count as "Yes" if the game missed the key press in
+  between. The answer is now only confirmed once the cursor really stands on it. A second tap on a
+  question that has just closed no longer answers the next one.
+- Learning a move: if the Pokémon's moves were not read yet, "Don't learn" could forget the first one.
+- Battle: after a Switch the game refused, choosing another Pokémon could bring in the first one.
+- Double battles: the Pokémon list starts on one that can come in, not on your partner already in
+  battle, and says so if you pick it.
+- The level-up card names the Pokémon that levelled up, also in double battles and with Exp. Share.
+- Party on touch screens: the item list, its pockets and the game's questions now take taps, and the
+  button hints come back after a message like "Moved Pikachu".
+- Party: an Egg's Summary opens again ("The summary didn't open"), and its menu no longer offers items,
+  which an Egg can't take.
+- Party: with fewer Pokémon than at the last visit, the cursor could stand on an empty place.
+- Selling the only one of an item: the question shows the price again. Reported by satoshimarius.
+- After a catch, a tap on the text box no longer answers the nickname question.
+- PC: tapping the Details card no longer reaches the boxes under it, and Y on an empty place, the
+  box's name or the Box List no longer opens an empty page.
+- Bag: an item's picture could be freed while it was still being drawn.
+- Trainer Passport in Italian and other languages: words that depend on your character are written
+  correctly.
+
 ## [0.1.0-beta.35]
 
 A fixes-only release for all platforms.

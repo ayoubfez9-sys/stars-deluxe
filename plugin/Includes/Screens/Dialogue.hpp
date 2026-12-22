@@ -1,4 +1,6 @@
 #pragma once
+
+#include "Screens/AnswerTap.hpp"
 #include <CTRPluginFramework.hpp>
 #include <string>
 
@@ -34,6 +36,7 @@ namespace OneScreen
 
     // The Poké Mart's buy and sell list, in HD.
     void ShopUpdate(const std::string &scene);                    // plugin thread
+    void PressAnswer(AnswerTap::Press press);                     // AnswerTap's key, to the game (FieldChoice.cpp)
     bool ShopCounterUp(void);                                     // plugin thread
     bool ShopTakesTaps(void);                                     // the HD shop list takes taps
     bool ShopOnScreen(const CTRPluginFramework::Screen &screen);  // OSD callback

@@ -13,7 +13,7 @@ OUT      := build
 PYTHON   ?= python3
 CODE_BIN ?=
 
-TESTS    := $(OUT)/record_test $(OUT)/photo_mode_test $(OUT)/quick_save_test $(OUT)/image_test $(OUT)/hires_test $(OUT)/band_column_test $(OUT)/layer_runs_test $(OUT)/pillarbox_test $(OUT)/input_capture_test $(OUT)/settings_test $(OUT)/settings_file_test $(OUT)/ui_host_test $(OUT)/party_data_test $(OUT)/action_queue_test $(OUT)/xmenu_test $(OUT)/battle_menu_test $(OUT)/keyboard_test $(OUT)/pokedex_test $(OUT)/native_screens_test $(OUT)/bag_test $(OUT)/map_test $(OUT)/party_menu_test $(OUT)/boxes_test $(OUT)/field_settle_test $(OUT)/catch_scenes_test $(OUT)/pc_anywhere_test $(OUT)/move_learn_test $(OUT)/rotom_prompt_test $(OUT)/theme_test $(OUT)/screen_buffer_test $(OUT)/poke_icons_test $(OUT)/festival_plaza_test $(OUT)/pelago_test $(OUT)/side_panels_test $(OUT)/battle_widescreen_test $(OUT)/field_fov_test $(OUT)/zmove_text_test $(OUT)/learner_pick_test
+TESTS    := $(OUT)/record_test $(OUT)/photo_mode_test $(OUT)/quick_save_test $(OUT)/image_test $(OUT)/hires_test $(OUT)/band_column_test $(OUT)/layer_runs_test $(OUT)/pillarbox_test $(OUT)/input_capture_test $(OUT)/settings_test $(OUT)/settings_file_test $(OUT)/ui_host_test $(OUT)/party_data_test $(OUT)/action_queue_test $(OUT)/xmenu_test $(OUT)/battle_menu_test $(OUT)/keyboard_test $(OUT)/pokedex_test $(OUT)/native_screens_test $(OUT)/bag_test $(OUT)/map_test $(OUT)/party_menu_test $(OUT)/boxes_test $(OUT)/field_settle_test $(OUT)/answer_tap_test $(OUT)/catch_scenes_test $(OUT)/pc_anywhere_test $(OUT)/move_learn_test $(OUT)/rotom_prompt_test $(OUT)/theme_test $(OUT)/screen_buffer_test $(OUT)/poke_icons_test $(OUT)/festival_plaza_test $(OUT)/pelago_test $(OUT)/side_panels_test $(OUT)/battle_widescreen_test $(OUT)/field_fov_test $(OUT)/zmove_text_test $(OUT)/learner_pick_test
 
 .DEFAULT_GOAL := all
 
@@ -61,6 +61,10 @@ $(OUT)/layer_runs_test: layer_runs_test.cpp ../Includes/UI/LayerRuns.hpp
 $(OUT)/input_capture_test: input_capture_test.cpp ../Sources/InputCapture.cpp ../Includes/InputCapture.hpp
 	@mkdir -p $(OUT)
 	$(CXX) $(CXXFLAGS) input_capture_test.cpp ../Sources/InputCapture.cpp -o $@
+
+$(OUT)/answer_tap_test: answer_tap_test.cpp ../Includes/Screens/AnswerTap.hpp
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) answer_tap_test.cpp -o $@
 
 $(OUT)/field_settle_test: field_settle_test.cpp ../Includes/FieldSettle.hpp
 	@mkdir -p $(OUT)
@@ -282,6 +286,7 @@ run: $(TESTS)
 	./$(OUT)/settings_test
 	./$(OUT)/settings_file_test
 	./$(OUT)/field_settle_test
+	./$(OUT)/answer_tap_test
 	./$(OUT)/panel_wait_test
 	./$(OUT)/catch_scenes_test
 	./$(OUT)/quick_save_test
@@ -310,6 +315,28 @@ run: $(TESTS)
 	./$(OUT)/rotom_prompt_test $(ROTOM_PREVIEW) $(PLACE_GARC)
 	./$(OUT)/theme_test $(THEME_PREVIEW)
 	$(PYTHON) -I sigscan_test.py $(CODE_BIN)
+
+# Taps on closed lists and the level-up name: the lines under test are cut from the sources.
+TESTS += $(OUT)/list_taps_test $(OUT)/level_up_who_test
+run: battle_report_run
+battle_report_run: $(OUT)/list_taps_test $(OUT)/level_up_who_test
+	./$(OUT)/list_taps_test
+	./$(OUT)/level_up_who_test
+$(OUT)/talk_taps.inc: cut.py ../Sources/Screens/Dialogue.cpp
+	@mkdir -p $(OUT)
+	$(PYTHON) -I cut.py ../Sources/Screens/Dialogue.cpp "^        // A choice list is waiting" "^        // The PC's question under" > $(OUT)/talk_choosing.inc
+	$(PYTHON) -I cut.py ../Sources/Screens/Dialogue.cpp "^    static bool s_takesTaps = false" "^    void DialogueUpdate" > $@.tmp && mv $@.tmp $@
+LISTTAP_SRCS := $(BATTLE_SRCS) $(UI_SRCS)
+$(OUT)/list_taps_test: list_taps_test.cpp $(OUT)/talk_taps.inc stubs/3ds.h stubs/CTRPluginFramework.hpp ../Sources/Screens/FieldChoice.cpp $(LISTTAP_SRCS) $(UI_HDRS)
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) -I stubs list_taps_test.cpp $(LISTTAP_SRCS) -o $@
+$(OUT)/level_card.inc: cut.py ../Sources/Screens/BattleScreen.cpp
+	@mkdir -p $(OUT)
+	$(PYTHON) -I cut.py ../Sources/Screens/BattleScreen.cpp "^            // The level-up panel: the game's own" "^            s_levelCardUp = want.valid" > $(OUT)/level_fill.inc
+	$(PYTHON) -I cut.py ../Sources/Screens/BattleScreen.cpp "^    struct LevelCard" "^    static LevelCard s_drawLevel" > $@.tmp && mv $@.tmp $@
+$(OUT)/level_up_who_test: level_up_who_test.cpp $(OUT)/level_card.inc $(wildcard ../Includes/Screens/LevelUpWho.hpp) stubs/3ds.h $(UI_SRCS) $(UI_HDRS)
+	@mkdir -p $(OUT)
+	$(CXX) $(CXXFLAGS) -I stubs level_up_who_test.cpp $(UI_SRCS) -o $@
 
 clean:
 	rm -rf $(OUT)

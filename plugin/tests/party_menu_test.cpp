@@ -65,6 +65,27 @@ static void TestState(void)
     PartyMenuState s;
     s.Reset(6);
     CHECK(s.Page() == PartyPage::List && s.Cursor() == 0);
+    {
+        // Fewer Pokemon than at the last visit: the cursor comes back onto one.
+        PartyMenuState few;
+        few.Reset(6);
+        few.SetCursor(5, 6);
+        few.SetCursor(few.Cursor(), 1);
+        CHECK(few.Cursor() == 0);
+        // Taps on a question: two answers go at once, four moves are pointed at first.
+        PartyMenuInput q = in;
+        q.choices = 2;
+        few.Ask(0);
+        CHECK(few.TapRow(2, q).kind == PartyCommand::None && few.Page() == PartyPage::Ask);
+        const PartyCommand yes = few.TapRow(1, q);
+        CHECK(yes.kind == PartyCommand::Answer && yes.choice == 1);
+        q.choices = 5;
+        few.Ask(0);
+        CHECK(few.TapRow(3, q).kind == PartyCommand::None && few.Page() == PartyPage::Ask && few.AskCursor() == 3);
+        const PartyCommand move = few.TapRow(3, q);
+        CHECK(move.kind == PartyCommand::Answer && move.choice == 3);
+        CHECK(few.TapRow(0, q).kind == PartyCommand::None);       // back on the list: no rows there
+    }
     // B is the game's on the list (it closes the Party screen), ours elsewhere.
     CHECK((s.Keys() & PartyKey::B) == 0);
     CHECK((s.Keys() & PartyKey::A) != 0 && (s.Keys() & PartyKey::Y) != 0);
@@ -368,6 +389,7 @@ struct FakeParty
     int order[6] = { 0, 1, 2, 3, 4, 5 };
     int picked = -1;
     int menuFor = -1;           // slot menu / Bag for this position
+    int eggAt = -2;             // this one is an Egg: its menu has only Summary and Back
     int bagCount = 9, bagScroll = 2, bagRow = 4;
     int pocketTaps = 0;
     std::vector<u8> menu = { 0x06, 0x07, 0x11 };   // the item menu's entries
@@ -413,7 +435,7 @@ struct FakeParty
         switch (mode)
         {
         case List: case MoveMode: case MovePicked: return "party";
-        case SlotMenu: return "party_slot_menu";
+        case SlotMenu: return menuFor == eggAt ? "party_egg_menu" : "party_slot_menu";
         case HeldMenu: return "party_held_menu";
         case Bag: return "bag";
         case ItemMenu: return "party_bag_menu";
@@ -463,7 +485,7 @@ struct FakeParty
         }
         else if (name == "party.move_pokemon" && mode == List)
             Set(SceneParty, MoveMode);
-        else if (name == "party_slot_menu.summary")
+        else if (name == "party_slot_menu.summary" || name == "party_egg_menu.summary")
             Go(SceneStatus, Status);
         else if (name == "party_slot_menu.restore")
             Go(SceneBag, Bag);
@@ -663,6 +685,12 @@ static void TestActions(void)
         MakePartyBagMenuAction(a, k);
         CHECK(CheckAction(a.def).empty() == (k <= 3));
     }
+    for (int r = -1; r < 4; r++)
+    {
+        MakePartyPpAction(a, r);
+        CHECK(CheckAction(a.def).empty());
+    }
+    CHECK(PartyFollow(PartyGame::BagMoves, 11) == PartyFollowDo::Wait && PartyFollow(PartyGame::BagMoves, 12) == PartyFollowDo::Ask);
     for (int r = 0; r < 5; r++)
     {
         MakePartyTeachAction(a, r);
@@ -689,6 +717,14 @@ static void TestActions(void)
         CHECK(game.world.scene == SceneStatus);
         CHECK(game.tapped.size() == 2 && game.tapped[0] == "party.slot5" && game.tapped[1] == "party_slot_menu.summary");
         CHECK(game.presses.empty());
+    }
+    // An Egg's menu is shorter: its Summary stands further down.
+    {
+        FakeParty game;
+        game.eggAt = 2;
+        MakePartySummaryAction(a, 2, true);
+        CHECK(CheckAction(a.def).empty() && Run(game, a) && game.world.scene == SceneStatus);
+        CHECK(game.tapped.size() == 2 && game.tapped[0] == "party.slot3" && game.tapped[1] == "party_egg_menu.summary");
     }
     // Refused off the plain list (e.g. a slot menu up).
     {

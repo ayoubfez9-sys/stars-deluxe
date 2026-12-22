@@ -378,6 +378,16 @@ namespace Screens
         }
     }
 
+    // Where the Pokemon list starts: the first one that could come in (0: none could). In a double the
+    // second is in battle too.
+    static u8 FirstInReserve(const BattleSnapshot &snap)
+    {
+        for (u8 i = std::max<u8>(1, snap.ownInBattle); i < snap.partyCount && i < 6; i++)
+            if (snap.party[i].hp > 0 && !snap.party[i].egg)
+                return i;
+        return 0;
+    }
+
     void BattleMenu::Enter(BattlePage page, const BattleSnapshot &snap)
     {
         m_fromGame = (m_page == BattlePage::Game && m_menu != GameMenu::Other) || m_page == BattlePage::Party
@@ -431,12 +441,7 @@ namespace Screens
         if (page == BattlePage::Party)
         {
             // The first Pokémon that could come in.
-            for (u8 i = 1; i < snap.partyCount; i++)
-                if (snap.party[i].hp > 0 && !snap.party[i].egg)
-                {
-                    m_cursor = i;
-                    break;
-                }
+            m_cursor = FirstInReserve(snap);
         }
         if (page == BattlePage::Target) m_cursor = FirstTarget(snap.targets, m_moveTarget);
         m_bagCursor = 0;
@@ -556,15 +561,22 @@ namespace Screens
             if (snap.menu == GameMenu::Pokemon)
             {
                 if (m_used)
-                    EndGoal(MonName(snap, 0) + " can't be switched out (trapped)");
+                    EndGoal(MonName(snap, snap.choosing < snap.partyCount ? snap.choosing : 0) + " can't be switched out (trapped)");
                 else if (m_goalArg >= 0 && m_goalArg < 6)
+                {
                     Tap(out, PartySlots[m_goalArg]);
+                    m_pageSlot = m_goalArg;
+                }
             }
+            else if (snap.menu == GameMenu::PokemonPage && m_pageSlot != m_goalArg)
+                // Another Pokemon's page, left open by a Switch that went nowhere: its Switch would
+                // bring that one in. Back to the list first.
+                Tap(out, "battle_party_page.back");
             else if (snap.menu == GameMenu::PokemonPage)
             {
                 // Two taps on Switch (a first one can be lost), then the game's refusal.
                 if (m_used && m_tries >= 2)
-                    EndGoal(MonName(snap, 0) + " can't be switched out (trapped)");
+                    EndGoal(MonName(snap, snap.choosing < snap.partyCount ? snap.choosing : 0) + " can't be switched out (trapped)");
                 else
                 {
                     Tap(out, "battle_party_page.switch", 2);
@@ -728,7 +740,7 @@ namespace Screens
                 m_note = "An Egg can't battle!";
             else if (mon.hp == 0)
                 m_note = MonName(snap, m_cursor) + " has no energy left to battle!";
-            else if (m_cursor == 0)
+            else if (m_cursor < std::max<u8>(1, snap.ownInBattle))
                 m_note = MonName(snap, m_cursor) + " is already in battle!";
             else
             {
@@ -1186,13 +1198,7 @@ namespace Screens
                             m_peek = BattlePage::Party;
                             m_forced = false;
                             m_popup = false;
-                            m_peekCursor = 0;
-                            for (u8 i = 1; i < snap.partyCount; i++)
-                                if (snap.party[i].hp > 0 && !snap.party[i].egg)
-                                {
-                                    m_peekCursor = i;
-                                    break;
-                                }
+                            m_peekCursor = FirstInReserve(snap);
                         }
                     }
                 }

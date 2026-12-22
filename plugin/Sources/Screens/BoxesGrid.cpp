@@ -545,6 +545,11 @@ namespace OneScreen
         return -1;
     }
 
+    UI::Rect BoxDetailsPromptRect(void)
+    {
+        return { 22, 206, Theme::PromptWidth(Theme::Button::Y, "Boxes"), Theme::PromptHeight };
+    }
+
     BoxesHit BoxesHitTest(const BoxesView &view, int x, int y)
     {
         BoxesHit hit;
@@ -562,6 +567,9 @@ namespace OneScreen
                 return { BoxesHit::Key, (int)BoxesKeyB };
             return hit;
         }
+        // The Details card lies over the boxes: only its own Y counts, not the slots under it.
+        if (view.details)
+            return Inside(UI::Inset(BoxDetailsPromptRect(), -5), x, y) ? BoxesHit{ BoxesHit::Key, (int)BoxesKeyY } : hit;
         if (!Waiting(view, true))
             return hit;
         for (u32 i = 0; i < BoxSlots + BoxPartySlots; i++)
