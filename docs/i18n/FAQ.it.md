@@ -1,4 +1,4 @@
-Translated from FAQ.md at commit 0e568bb380aa548b475a5309a880b070626c4f3e
+Translated from FAQ.md for Stars Deluxe 0.1.0-beta.35
 
 # Stars Deluxe: domande frequenti e risoluzione dei problemi
 
@@ -148,17 +148,17 @@ Le cause più comuni, in ordine:
 
 Se non è nessuna di queste, invia un log (sezione 11).
 
-## 4. "That wasn't the v1.2 update"
+## 4. "Impossibile confermare l'aggiornamento v1.2"
 
-**Su Android ho installato un file e ho ottenuto "That wasn't the v1.2 update" (Quello non era
-l'aggiornamento v1.2). Cosa significa?**
-L'app dice: "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun
-would run as v1.0 and Stars Deluxe can't start." (Il file è stato installato, ma l'aggiornamento
-v1.2 di Ultra Sun non c'è ancora, quindi Ultra Sun girerebbe come v1.0 e Stars Deluxe non può
-avviarsi.) Il file che hai installato era un'altra cosa, molto spesso il gioco stesso.
-L'aggiornamento è un `.cia` a sé di circa 67 MB, di solito con "Update" e "v1.2" nel nome. Un file
-di diversi GB è il gioco: mettilo invece nella cartella dei giochi, non va installato. Poi installa
-l'aggiornamento con **Install CIA file**, e Stars Deluxe si avvia da solo.
+**Su Android ho ricevuto "Impossibile confermare l'aggiornamento v1.2". Cosa significa?**
+L'app non ha trovato l'aggiornamento v1.2 di Ultra Sun dove l'emulatore lo installa, quindi Ultra
+Sun potrebbe girare come v1.0 (uno schermo nero all'avvio). Il messaggio compare quando l'app si
+apre, oppure subito dopo che hai installato un file che non era l'aggiornamento. Molto spesso quel
+file era il gioco stesso. L'aggiornamento è un `.cia` a sé di circa 67 MB, di solito con "Update" e
+"v1.2" nel nome. Un file di diversi GB è il gioco: mettilo invece nella cartella dei giochi, non va
+installato. Poi installa l'aggiornamento con **Install CIA file**, e Stars Deluxe si avvia da solo.
+Se sei sicuro che l'aggiornamento sia installato, **Avvia comunque** avvia il gioco (compare quando
+il tuo gioco è nell'elenco).
 
 **Ho installato un file da 67 MB e il messaggio compare ancora.**
 Controlla che sia l'aggiornamento di **Ultra Sun**. L'aggiornamento di Ultra Moon ha la stessa
@@ -171,11 +171,12 @@ Deluxe, in `sdmc/Nintendo 3DS/<zeros>/<zeros>/title/0004000e/`:
 Dentro `001b5000/content`, il file `.app` dell'aggiornamento v1.2 di Ultra Sun è di esattamente
 70.115.328 byte.
 
-**E "The v1.2 update can't be read" (L'aggiornamento v1.2 non può essere letto)?**
+**E "Impossibile leggere l'aggiornamento v1.2"?**
 L'aggiornamento è installato, ma il suo contenuto è ancora criptato, o non è in una forma che
 l'emulatore può aprire, quindi il gioco girerebbe come v1.0. Installa una copia funzionante
 dell'aggiornamento con **Install CIA file** (sostituisce questa). La migliore è quella estratta dal
-tuo 3DS.
+tuo 3DS. Quando il tuo gioco è nell'elenco, il messaggio offre anche **Avvia comunque**, per quando
+sei sicuro che l'aggiornamento sia a posto.
 
 **Il gioco mostra "Stars Deluxe is not active." (Stars Deluxe non è attivo.)**
 Il messaggio completo è "Stars Deluxe is not active. It needs the Pokemon Ultra Sun v1.2 update.
@@ -232,7 +233,7 @@ li nasconde di nuovo.
 **Un pulsante è tagliato sul bordo dello schermo, oppure i pulsanti danno fastidio.**
 Nello stesso menu laterale, **Overlay Options** ti permette di spostare, ridimensionare e rendere
 più trasparenti i pulsanti su schermo; **Reset Overlay** (Ripristina overlay) li rimette dov'erano
-all'inizio. **On-screen controls over menus** (Comandi su schermo sopra i menu), sempre nelle
+all'inizio. **Controlli a schermo sopra i menu**, sempre nelle
 opzioni dell'overlay, decide se i pulsanti restano sopra i menu HD (attivo per impostazione
 predefinita).
 
@@ -259,7 +260,8 @@ più:
   il vassoio dei Poké Bean; **B** esce.
 
 **Posso toccare lo schermo del telefono?**
-Su molte schermate HD sì: comandi di lotta, mosse, la Borsa, il menu X, la squadra e altro.
+Sulla maggior parte delle schermate HD sì: i comandi di lotta e le mosse, il menu X, la squadra e i
+pulsanti della schermata Info, la Borsa, i Box del PC, gli elenchi del Pokédex, i negozi e altro.
 L'elenco completo è in [Limiti noti](PLAYING.it.md#limiti-noti). Altrove usa i pulsanti su
 schermo. Il gioco si gioca solo in orizzontale.
 
@@ -303,8 +305,7 @@ Stars Deluxe sceglie le impostazioni grafiche di partenza in base al dispositivo
 GPU di fascia inferiore a quella dell'AYN Thor (Adreno più vecchie, Mali più vecchie, PowerVR)
 partono a 2x (1x sui più deboli) senza filtro delle texture, alcuni con OpenGL ES, e i telefoni meno
 potenti partono con il mondo di gioco ai 30 fps originali del gioco. Un valore che imposti tu resta.
-Vedi [Recommended specs](../PLAYING.md#recommended-specs) (requisiti consigliati, nella guida in
-inglese).
+Vedi [Requisiti consigliati](PLAYING.it.md#requisiti-consigliati).
 
 **Il mondo 3D sembra squadrato, non in HD.**
 La parte in HD sono i menu e le schermate di lotta. Il mondo 3D segue la risoluzione
@@ -476,7 +477,7 @@ cosa hai fatto e cosa hai visto; uno screenshot o una breve clip aiuta.
 
 **Android: come ottengo i log?**
 Mentre il gioco è in esecuzione, premi **Back** (o scorri dal bordo dello schermo) per aprire il
-menu di gioco e scegli **Export logs** (Esporta log). Salva un unico zip,
+menu di gioco e scegli **Esporta log**. Salva un unico zip,
 `report-<date>-<time>.zip`, nella cartella `reports` dentro la tua cartella utente di Stars Deluxe
 (aprila con l'app File del telefono). Contiene i log e le impostazioni, nessun salvataggio. Pubblica
 quello zip.

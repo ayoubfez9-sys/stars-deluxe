@@ -135,15 +135,16 @@ The most common causes, in order:
 
 If none of those is it, send a log (section 11).
 
-## 4. "That wasn't the v1.2 update"
+## 4. "Couldn't confirm the v1.2 update"
 
-**On Android I installed a file and got "That wasn't the v1.2 update". What does it mean?**
-The app says: "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun
-would run as v1.0 and Stars Deluxe can't start." The file you installed was something else, most
-often the game itself. The update is its own `.cia` of about 67 MB, usually named with "Update"
-and "v1.2". A file of several GB is the game: put that one in your games folder instead, it doesn't
-need installing. Then install the update with **Install CIA file**, and Stars Deluxe starts by
-itself.
+**On Android I got "Couldn't confirm the v1.2 update". What does it mean?**
+The app didn't find the Ultra Sun v1.2 update where the emulator installs it, so Ultra Sun may run
+as v1.0 (a black screen at start). It shows this when the app opens, or right after you install a
+file that wasn't the update. Most often that file was the game itself. The update is its own
+`.cia` of about 67 MB, usually named with "Update" and "v1.2". A file of several GB is the game:
+put that one in your games folder instead, it doesn't need installing. Then install the update
+with **Install CIA file**, and Stars Deluxe starts by itself. If you're sure the update is in,
+**Start anyway** starts the game (it shows when your game is in the list).
 
 **I installed a 67 MB file and still get it.**
 Check that it is the **Ultra Sun** update. The Ultra Moon update is the same size but won't work
@@ -159,7 +160,8 @@ bytes.
 **And "The v1.2 update can't be read"?**
 The update installed, but its contents are still encrypted, or aren't in a form the emulator can
 open, so the game would run as v1.0. Install a working copy of the update with **Install CIA
-file** (it replaces this one). The best one is dumped from your own 3DS.
+file** (it replaces this one). The best one is dumped from your own 3DS. When your game is in the
+list, the message also offers **Start anyway**, for when you're sure the update is fine.
 
 **The game shows "Stars Deluxe is not active."**
 The full message is "Stars Deluxe is not active. It needs the Pokemon Ultra Sun v1.2 update.
@@ -234,9 +236,10 @@ The full table is in [Controls](PLAYING.md#controls). The ones players ask about
   tray; **B** leaves.
 
 **Can I tap the screen on my phone?**
-On many HD screens, yes: battle commands, moves, the Bag, the X menu, the Party and more. The full
-list is in [Known limits](PLAYING.md#known-limits). Elsewhere, use the on-screen buttons. The game
-plays in landscape only.
+On most HD screens, yes: battle commands and moves, the X menu, the Party and the Summary's
+buttons, the Bag, the PC boxes, the Pokédex lists, shops and more. The full list is in
+[Known limits](PLAYING.md#known-limits). Elsewhere, use the on-screen buttons. The game plays in
+landscape only.
 
 ## 7. Performance: resolution, Vulkan vs OpenGL, profiles
 

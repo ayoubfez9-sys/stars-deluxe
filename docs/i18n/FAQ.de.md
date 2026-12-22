@@ -1,4 +1,4 @@
-Translated from FAQ.md at commit 0e568bb380aa548b475a5309a880b070626c4f3e
+Translated from FAQ.md for Stars Deluxe 0.1.0-beta.35
 
 # Stars Deluxe: FAQ und Fehlerbehebung
 
@@ -149,17 +149,19 @@ Die häufigsten Ursachen, der Reihe nach:
 
 Ist es nichts davon, schick ein Log (Abschnitt 11).
 
-## 4. "That wasn't the v1.2 update" (Das war nicht das v1.2-Update)
+## 4. "Update v1.2 nicht bestätigt"
 
-**Unter Android habe ich eine Datei installiert und "That wasn't the v1.2 update" bekommen. Was
-bedeutet das?**
-Die App sagt: "The file installed, but the Ultra Sun v1.2 update still isn't there, so Ultra Sun
-would run as v1.0 and Stars Deluxe can't start." (Die Datei wurde installiert, aber das v1.2-Update
-von Ultra Sun fehlt immer noch, daher würde Ultra Sun als v1.0 laufen, und Stars Deluxe kann nicht
-starten.) Die installierte Datei war etwas anderes, meistens das Spiel selbst. Das Update ist eine
-eigene `.cia` von etwa 67 MB, meistens mit "Update" und "v1.2" im Namen. Eine Datei mit mehreren GB
-ist das Spiel: Leg sie stattdessen in deinen Spieleordner, sie muss nicht installiert werden.
-Installiere dann das Update mit **Install CIA file**, und Stars Deluxe startet von selbst.
+**Unter Android habe ich "Update v1.2 nicht bestätigt" (Couldn't confirm the v1.2 update) bekommen.
+Was bedeutet das?**
+Die App hat das v1.2-Update von Ultra Sun nicht dort gefunden, wo der Emulator es installiert,
+daher läuft Ultra Sun eventuell als v1.0 (ein schwarzer Bildschirm beim Start). Die Meldung
+erscheint, wenn sich die App öffnet, oder direkt nachdem du eine Datei installiert hast, die nicht
+das Update war. Meistens war diese Datei das Spiel selbst. Das Update ist eine eigene `.cia` von
+etwa 67 MB, meistens mit "Update" und "v1.2" im Namen. Eine Datei mit mehreren GB ist das Spiel:
+Leg sie stattdessen in deinen Spieleordner, sie muss nicht installiert werden. Installiere dann das
+Update mit **Install CIA file**, und Stars Deluxe startet von selbst. Wenn du sicher bist, dass das
+Update drin ist, startet **Trotzdem starten** (Start anyway) das Spiel (die Schaltfläche erscheint,
+wenn dein Spiel in der Liste ist).
 
 **Ich habe eine 67-MB-Datei installiert und bekomme es trotzdem.**
 Prüf, ob es das Update für **Ultra Sun** ist. Das Update für Ultra Moon ist genauso groß,
@@ -172,11 +174,12 @@ unter `sdmc/Nintendo 3DS/<zeros>/<zeros>/title/0004000e/`:
 In `001b5000/content` ist die `.app`-Datei des v1.2-Updates von Ultra Sun genau 70.115.328 Bytes
 groß.
 
-**Und "The v1.2 update can't be read" (Das v1.2-Update kann nicht gelesen werden)?**
+**Und "Das Update v1.2 kann nicht gelesen werden" (The v1.2 update can't be read)?**
 Das Update wurde installiert, aber sein Inhalt ist noch verschlüsselt oder liegt nicht in einer Form
 vor, die der Emulator öffnen kann, daher würde das Spiel als v1.0 laufen. Installiere mit **Install
 CIA file** eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die von
-deinem eigenen 3DS gedumpt wurde.
+deinem eigenen 3DS gedumpt wurde. Ist dein Spiel in der Liste, bietet die Meldung außerdem
+**Trotzdem starten** an, für den Fall, dass du sicher bist, dass das Update in Ordnung ist.
 
 **Das Spiel zeigt "Stars Deluxe is not active." (Stars Deluxe ist nicht aktiv.)**
 Die vollständige Meldung lautet "Stars Deluxe is not active. It needs the Pokemon Ultra Sun v1.2
@@ -234,7 +237,7 @@ anzeigen). Mit demselben Schalter blendest du sie wieder aus.
 **Eine Taste ist am Bildschirmrand abgeschnitten, oder die Tasten sind im Weg.**
 Im selben Seitenmenü kannst du die Bildschirmtasten mit **Overlay Options** verschieben, ihre Größe
 ändern und sie transparenter machen; **Reset Overlay** (Overlay zurücksetzen) setzt sie an ihren
-Ausgangsplatz zurück. **On-screen controls over menus** (Bildschirmtasten über Menüs), ebenfalls in
+Ausgangsplatz zurück. **Bildschirmtasten über Menüs** (On-screen controls over menus), ebenfalls in
 den Overlay-Optionen, legt fest, ob die Tasten über den HD-Menüs liegen bleiben (standardmäßig an).
 
 **Die eingebauten Tasten meines Handhelds (AYN Thor, Retroid und andere) funktionieren nicht.**
@@ -260,10 +263,10 @@ am häufigsten fragen:
   **Y** öffnet die Schale mit Poké Beans; **B** verlässt Pokémon Refresh.
 
 **Kann ich auf meinem Smartphone den Bildschirm antippen?**
-Auf vielen HD-Bildschirmen ja: Kampfbefehle, Attacken, der Beutel, das X-Menü, die Party und mehr.
-Die vollständige Liste steht unter [Bekannte
-Einschränkungen](PLAYING.de.md#bekannte-einschränkungen). Anderswo nimm die Bildschirmtasten. Das
-Spiel läuft nur im Querformat.
+Auf den meisten HD-Bildschirmen ja: Kampfbefehle und Attacken, das X-Menü, die Party und die Tasten
+des Berichts, der Beutel, die PC-Boxen, die Pokédex-Listen, die Läden und mehr. Die vollständige
+Liste steht unter [Bekannte Einschränkungen](PLAYING.de.md#bekannte-einschränkungen). Anderswo nimm
+die Bildschirmtasten. Das Spiel läuft nur im Querformat.
 
 ## 7. Leistung: Auflösung, Vulkan vs. OpenGL, Profile
 
@@ -308,7 +311,7 @@ Stars Deluxe wählt seine anfänglichen Grafikeinstellungen je nach Gerät. Smar
 unterhalb der Klasse des AYN Thor (ältere Adreno, ältere Mali, PowerVR) starten mit 2x (die
 schwächsten mit 1x) und ohne Texturfilter, manche mit OpenGL ES, und schwächere Smartphones starten
 mit der Oberwelt in den originalen 30 fps des Spiels. Ein Wert, den du selbst einstellst, bleibt
-erhalten. Siehe [Recommended specs](../PLAYING.md#recommended-specs) in der englischen Anleitung.
+erhalten. Siehe [Empfohlene Systemanforderungen](PLAYING.de.md#empfohlene-systemanforderungen).
 
 **Die 3D-Welt sieht klotzig aus, nicht nach HD.**
 HD sind die Menüs und die Kampfbildschirme. Die 3D-Welt folgt der Auflösung des Emulators: Erhöhe
@@ -444,8 +447,8 @@ installieren:
   Release-Seite von beta.26 mit deinem eigenen Sideloading-Tool. Der Mod ist eingebaut, und spätere
   Releases kommen über **Check for update** (Nach Update suchen) in der App.
 
-Den TestFlight-Link und die vollständige Schritt-für-Schritt-Anleitung findest du in
-#ios-installation-guide im Discord.
+Den TestFlight-Link und die vollständige Schritt-für-Schritt-Anleitung findest du
+in #ios-installation-guide im Discord.
 
 **Wie bekomme ich meinen Spielstand aufs iPhone oder iPad?**
 Starte das Spiel einmal und beende es wieder. Halte das Spiel gedrückt und wähle **Import Save** oder
@@ -471,7 +474,7 @@ Nein. Stars Deluxe enthält und teilt keine Spieldateien, und dazu gehören auch
 Nicht unter Android: Die App unterstützt keine Kamera. Auf dem Mac und unter Windows sollte es
 funktionieren, ist aber ungetestet: Speichere den QR-Code als Bild, stell dann in den Einstellungen
 unter **System > Camera** (System > Kamera) **Camera Image Source** (Bildquelle der Kamera) auf
-**Still Image** (Standbild) und wähl die Datei aus. Der Button QR Scanner bleibt im X-Menü.
+**Still Image** (Standbild) und wähl die Datei aus. Der Eintrag QR-Scanner bleibt im X-Menü.
 
 ## 11. So schickst du ein Log
 
@@ -483,7 +486,7 @@ was du getan und was du gesehen hast; ein Screenshot oder ein kurzer Clip hilft.
 
 **Android: Wie bekomme ich die Logs?**
 Drück während des Spiels **Back** (oder wisch vom Bildschirmrand nach innen), um das Menü im Spiel
-zu öffnen, und wähl **Export logs** (Logs exportieren). Das speichert eine ZIP-Datei,
+zu öffnen, und wähl **Protokolle exportieren** (Export logs). Das speichert eine ZIP-Datei,
 `report-<date>-<time>.zip`, im Ordner `reports` innerhalb deines Stars-Deluxe-Benutzerordners (öffne
 ihn mit der Dateien-App des Smartphones). Sie enthält die Logs und Einstellungen, keine Spielstände.
 Poste diese ZIP-Datei.

@@ -1,4 +1,4 @@
-Translated from PLAYING.md at commit e265eca27fce1cf2b09bacfa80de3f9ff433f378
+Translated from PLAYING.md for Stars Deluxe 0.1.0-beta.35
 
 # Jogando Pokémon Stars Deluxe
 
@@ -21,6 +21,20 @@ um projeto de fã não oficial e não contém nenhum arquivo do jogo: você prec
   de novo seguindo o guia de dump em 3ds.hacks.guide. O motivo: o post
   [game loading changes](https://azahar-emu.org/blog/game-loading-changes/) do Azahar.
 - O download do Stars Deluxe para o seu aparelho, somente pela página de releases do projeto.
+
+## Especificações recomendadas
+
+- **Android**: Android 10 ou mais recente (64 bits), 6 GB de RAM ou mais. Funciona melhor em um
+  Snapdragon com Adreno 730 ou mais recente (Snapdragon 8 Gen 1 em diante, o AYN Thor), ou com uma
+  Mali-G710 ou mais recente / Immortalis. Adreno mais antigas, Mali mais antigas (a maioria dos
+  celulares MediaTek mais baratos) e PowerVR funcionam, mas mais devagar: o app inicia esses
+  aparelhos em 2x (1x nos mais fracos), e alguns no OpenGL ES.
+- **Mac**: Apple silicon (M1 ou mais recente), macOS 13.4 ou posterior. Macs com Intel não são
+  suportados.
+- **Windows** (versão da comunidade feita pelo HXW): Windows 10 ou 11 de 64 bits, uma GPU com
+  Vulkan (melhor) ou OpenGL 4.3.
+- **Todos**: a sua própria cópia de Pokémon Ultra Sun (USA) e a atualização v1.2 dela, e cerca de
+  1 GB livre.
 
 ## Instalação no Android
 
@@ -55,7 +69,7 @@ na pasta `StarsDeluxe`; faça backup deles antes de cada atualização (veja aba
 Precisa de um Mac com Apple silicon (M1 ou mais recente) e macOS 13.4 (Ventura) ou posterior; Macs com Intel
 não conseguem rodar esta build.
 
-1. Descompacte `StarsDeluxe-<version>-macOS.zip` e mova `Stars Deluxe.app` para Applications (Aplicativos).
+1. Descompacte `StarsDeluxe-<version>-macos-arm64.zip` e mova `Stars Deluxe.app` para Applications (Aplicativos).
 2. O app não é assinado por uma conta de desenvolvedor da Apple, então a primeira abertura é bloqueada: abra
    System Settings > Privacy & Security (Ajustes do Sistema > Privacidade e Segurança) e clique em "Open Anyway" ("Abrir Mesmo Assim") abaixo da mensagem sobre o Stars Deluxe.
    Só é preciso uma vez. (Se o macOS disser que o app "is damaged" ("está danificado"), rode
@@ -114,7 +128,7 @@ no Ultra Sun, e o Pokémon Bank / HOME pode recusá-lo; no jogo, ele funciona co
 
 Os lendários e Ultra Beasts que você enfrenta (Necrozma, Solgaleo, os Tapus...) e presentes como
 Type: Null podem ser shiny no Stars Deluxe: salve na frente de um deles e dê soft reset para caçar. Aperte
-**Select** para abrir o menu do Stars Deluxe, onde **Shiny odds** (Chance de shiny) define a chance por tentativa (1 em 8192,
+**Select** para abrir o menu do Stars Deluxe, onde **Shiny odds** (Chance shiny) define a chance por tentativa (1 em 8192,
 4096 como no jogo original, 2048, 1365 como com o Shiny Charm, 1024 ou 512); o Shiny Charm continua
 somando as tentativas extras dele por cima. O PKHeX pode considerar impossível um lendário shiny da história; no jogo, ele é um
 Pokémon normal.
@@ -190,7 +204,8 @@ Tudo o que o jogo faz na tela de baixo (a de toque) está nos botões e na tela 
 | Batalha, golpes | L | A descrição do golpe |
 | Batalha, golpes | R | Z-Power ou Mega Evolution liga/desliga (o nome do Z-Move aparece acima) |
 | Bag | L / R | Bolso |
-| Party (equipe), PC | Y | Mover um Pokémon / os detalhes dele |
+| Party (equipe) | Y | Mover um Pokémon |
+| PC | A / Y / X | Pegar um Pokémon para movê-lo / os detalhes dele / o menu do próprio jogo para ele |
 | PC | L / R | Caixa anterior / próxima; segurando, continua passando (uma caixa a cada giro da animação do próprio jogo) |
 | Pokémon Refresh | ZL segurado + C-stick | Fazer carinho: a mão acaricia o Pokémon |
 | Pokémon Refresh | Y | Abre / fecha a bandeja de Poké Bean |
@@ -216,12 +231,16 @@ Lidas quando o jogo inicia. As mais úteis:
 - `party_bar = menu` (padrão, `[battle]`): a barra da equipe embaixo do seu Pokémon na batalha só aparece
   enquanto você escolhe um comando (ela também sai do caminho durante os ataques); `always` a deixa sempre visível,
   `off` nunca a mostra (o comando Pokémon continua listando a sua equipe).
-- `battle_size = medium` (padrão, `[battle]`): `small` desenha a interface da batalha (placas, barra
-  da equipe, menus de comandos e golpes, mensagens) a 80 %, cada parte em direção ao seu próprio canto. `minimal`
-  desenha uma barra fina por Pokémon no lugar das placas: nome, nível, HP (com os números do
-  seu lado), um indicador de status e a estrela de shiny; sem tipos, mudanças de atributos nem barra da equipe. Também está
-  nas Options do jogo (X menu > Options (menu X > Opções)), como "Battle Size" (Medium / Small / Minimal) ("Tamanho da batalha" (Médio / Pequeno / Mínimo)), abaixo das
-  configurações do próprio jogo.
+- `battle_size = small` (padrão, `[battle]`; era medium até a beta.29): desenha a interface da batalha
+  (placas, barra da equipe, menus de comandos e golpes, mensagens) a 80 %, cada parte em direção ao
+  seu próprio canto. `medium` a desenha no tamanho cheio, `extra_small` a 65 %. `minimal` desenha
+  uma barra fina por Pokémon no lugar das placas: nome, nível, HP (com os números do seu lado), um
+  indicador de status e a estrela de shiny; sem tipos, mudanças de atributos nem barra da equipe.
+  Também está nas Options do jogo (X menu > Options), como "Battle Size" (Medium / Small / Extra
+  Small / Minimal) ("Tamanho da batalha" (Médio / Pequeno / Bem pequeno / Mínimo)), abaixo das
+  configurações do próprio jogo. Um arquivo de configurações ainda com o padrão antigo (medium) passa
+  para small uma vez, na primeira vez que a beta.29 ou mais nova inicia; escolher Medium (Médio) de
+  novo o mantém.
 - `fps60 = field` (padrão): 60 quadros por segundo enquanto você anda pelo overworld (batalhas,
   menus, eventos e andar em um Pokémon do Ride Pager continuam a 30, como o jogo foi feito). Isso roda a lógica do jogo com o dobro da frequência,
   então precisa do clock da CPU emulada do app em 200% e da resolução em 4x ou menos (ambos os
@@ -235,31 +254,41 @@ Lidas quando o jogo inicia. As mais úteis:
   preferir esse visual.
 - `instant_text`, `battle_messages`, `battle_bars`: textos e batalhas mais rápidos.
 - `glyphs`: os ícones dos botões (3ds, xbox, playstation, nintendo).
-- `save_key`, `pc_key`, `map_key`, `panel_key`, `touch_key`: os atalhos acima.
+- `save_key`, `map_key`, `panel_key`, `touch_key`: os atalhos acima.
+- `pc_key` (desligado por padrão; por exemplo, `R+X`): abre as caixas do PC a partir do overworld.
+  `photo_key` (desligado por padrão; por exemplo, `R+Select`): congela o jogo e esconde os menus do
+  Stars Deluxe para uma captura de tela. Os dois também estão no menu do Select.
 
 Apague o arquivo para voltar aos padrões.
 
 ## Limitações conhecidas
 
-- Sem jogo online (Battle / Trade da Festival Plaza, Quick Link, QR Scanner).
+- Sem jogo online (Battle / Trade da Festival Plaza, Quick Link).
+- QR Scanner: o app de Android não tem acesso à câmera, então lá o scanner não vê nada. No Mac e no
+  Windows, as configurações de câmera do emulador (System > Camera, Camera Image Source: Still Image)
+  podem mostrar ao scanner um código QR salvo como arquivo de imagem; nós mesmos não testamos isso.
 - Algumas telas pouco usadas ainda são as do próprio jogo, mostradas em uma janela: o seletor de Shape da
   busca da Pokédex, as ilhas do Poké Pelago, o Photo Album (os menus dele no canto,
   a foto visível), o Pokémon Refresh e o Rotom map.
-- No celular, a maioria das telas HD ainda não aceita toque. Os toques funcionam nos comandos de batalha,
-  golpes, alvos, lista de Pokémon e Bag, no X menu, no Ride Pager, nas Options, no aprendizado de golpes, na Party (a lista e as opções dela), na Bag (toque em um item, toque de novo para abri-lo;
-  as metades do nome do bolso trocam de bolso), na caixa de mensagem do overworld (como A) e nas
-  listas de escolha, e no teclado HD de nomes; no resto da batalha e do
-  overworld, um toque não faz nada (use os botões na tela, veja o passo 6 da instalação no Android; com a tela de baixo do jogo mostrada com
-  L + R, os toques funcionam nela). O jogo roda
-  só na horizontal.
+- No celular, os toques funcionam na maioria das telas HD: a tela de título, os comandos de batalha,
+  golpes, alvos, lista de Pokémon e Bag, o X menu, a Party, os botões do Summary, a Bag (toque em um
+  item, toque de novo para abri-lo; o ícone de um bolso ou as metades do nome do bolso trocam de
+  bolso), as caixas do PC (espaços, equipe, setas, o nome da caixa e a Box List), as listas da
+  Pokédex, as lojas, o Ride Pager, as Options, o aprendizado de golpes, a caixa de mensagem do
+  overworld (como A), as listas de escolha e as respostas do Rotom, e o teclado HD de nomes. As dicas
+  de botão dessas telas ("A Open" ("A Abrir"), "B Back" ("B Voltar"), "L / R"...) também aceitam
+  toques. No overworld e no próprio campo de batalha, um toque não faz nada (use os botões na tela,
+  veja o passo 6 da instalação no Android; com a tela de baixo do jogo mostrada com L + R, os toques
+  funcionam nela). O jogo roda só na horizontal.
 - A tela HD do PC é a visualização de Pokémon. O modo de itens e a Battle Box são os do próprio jogo:
   aperte L + R para mostrar a tela do jogo, e então X alterna entre os três (Pokémon, itens,
   Battle Box); L + R de novo quando terminar.
 - O + do Ride Pager (uma montaria no direcional) também é definido na própria tela do jogo: L + R e depois toque em +.
 - Abrir a Pokédex leva uns 4 segundos; a maior parte disso é a própria animação de abertura do jogo.
-- Os novos menus HD estão só em inglês. Se você escolher outro idioma ao começar um jogo novo, o
-  texto do próprio jogo (nomes, diálogos, descrições) segue esse idioma, mas os textos dos nossos menus continuam em inglês,
-  e alguns deles podem ficar estranhos.
+- Os menus HD estão traduzidos para espanhol, francês, alemão, italiano e português do Brasil (pela
+  comunidade; agradecimentos abaixo). Eles seguem o idioma do seu jogo; para português, coloque
+  `language = pt-BR` em usum-onescreen.ini. Textos de menu adicionados desde a última tradução
+  aparecem em inglês até serem traduzidos, e os outros idiomas do jogo ficam com os menus em inglês.
 - Quando um Pokémon é enviado, a câmera pode cortar enquanto ele ainda está no meio do salto (um Pokémon grande por
   um quadro) ou depois que um pequeno já caiu abaixo do close. Isso é o timing do próprio jogo.
 - As batalhas foram conferidas contra selvagens, SOS, contra treinadores em simples e duplas, em uma Battle Royal
@@ -315,3 +344,5 @@ Obrigado aos beta testers do Discord do Stars Deluxe: os seus relatos, clipes e 
 por trás de muitas das correções em cada release.
 
 - **HXW (Waysel07)**, por criar a versão para Windows e todas as correções para Windows desde então.
+- **Dowflamingow**, pela tradução dos menus para o francês.
+- **Duet**, pelas traduções dos menus para espanhol, alemão, italiano e português do Brasil.
