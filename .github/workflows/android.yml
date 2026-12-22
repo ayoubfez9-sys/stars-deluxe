@@ -1,0 +1,108 @@
+# Alizé: builds the Android APK and puts it on this repository's Releases page.
+# Runs by hand (Actions > Android APK > Run workflow) or on a push to main or alize that changes the app.
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, alize]
+    paths: ["emulator/**", "plugin/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the plugin
+        working-directory: plugin
+        run: |
+          sh tools/ci/install-deps.sh .ci-pkgs
+          make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: plugin/usum-onescreen.3gx
+          if-no-files-found: error
+
+  apk:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    needs: plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      STARS_VERSION: 0.1.${{ github.run_number }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+          path: plugin
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: android-ccache-${{ github.run_id }}
+          restore-keys: android-ccache-
+      # One signing key for every build, so a new APK installs over the old one and keeps settings.
+      - name: Restore the signing key
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: signing
+          key: alize-signing-v1
+      - name: Create the signing key
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p signing
+          keytool -genkeypair -keystore signing/ks.jks -storetype PKCS12 -alias alize -keyalg RSA \
+            -keysize 2048 -validity 10000 -storepass alize-build -keypass alize-build -dname "CN=Alize"
+      - name: Tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ccache
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "cmake;3.30.3" "ndk;27.3.13750724" > /dev/null
+      - name: Get Azahar 2126.2 and apply the patches
+        run: |
+          git clone --depth 1 -b 2126.2 --recurse-submodules --shallow-submodules https://github.com/azahar-emu/azahar.git .local/azahar-src
+          cd .local/azahar-src
+          git apply ../../emulator/stars-deluxe.patch
+          git apply ../../emulator/alize.patch
+          git -C externals/dynarmic apply ../../../../emulator/dynarmic.patch
+          assets=src/android/app/src/main/assets
+          mkdir -p $assets/plugin $assets/lang
+          cp ../../plugin/usum-onescreen.3gx $assets/plugin/
+          cp ../../plugin/lang/*.json $assets/lang/
+      - name: Build the APK
+        working-directory: .local/azahar-src/src/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/signing/ks.jks
+          ANDROID_KEYSTORE_PASS: alize-build
+          ANDROID_KEY_ALIAS: alize
+        run: |
+          export NDK_CCACHE=$(which ccache)
+          chmod +x gradlew
+          ./gradlew assembleVanillaRelease
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/vanilla/release/app-vanilla-release.apk "$GITHUB_WORKSPACE/dist/Alize-$STARS_VERSION.apk"
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "alize-$STARS_VERSION" dist/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "Alizé $STARS_VERSION" \
+            --notes "Android 10+ (64-bit). No game files included: use your own copy. Source: this commit, plus Azahar 2126.2 with the patches in emulator/."

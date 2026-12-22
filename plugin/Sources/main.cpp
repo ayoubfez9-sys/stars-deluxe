@@ -2783,7 +2783,7 @@ namespace CTRPluginFramework
             const u64 tid = Process::GetTitleID();
             const bool ultraSun = tid == 0x00040000001B5000ULL, ultraMoon = tid == 0x00040000001B5100ULL;
             const char *const lines[] = {
-                "Stars Deluxe is not active.",
+                "HD menus are not active.",
                 ultraSun ? "It needs the Pokemon Ultra Sun v1.2 update."
                          : ultraMoon ? "It needs the Pokemon Ultra Moon v1.2 update." : "It works with Pokemon Ultra Sun only.",
                 ultraSun || ultraMoon ? "Install the update in the app, then start the game again."
@@ -2809,8 +2809,14 @@ namespace CTRPluginFramework
         // Stars Deluxe: the version line stays in the log; nothing over the game at startup.
         if (!hooksOk)
         {
-            static const char *const lines[] = { "Stars Deluxe is not active.", "It needs the Pokemon Ultra Sun v1.2 update.",
-                                                 "Install the update in the app, then start the game again." };
+            // The region isn't checked: every region has the same title id, and VerifyHooks compares the
+            // code itself. So with v1.2 reported and other code, the update isn't what's missing.
+            const bool v12 = Process::GetVersion() == 0x0820;
+            const char *const lines[] = {
+                "HD menus are not active.",
+                v12 ? "This copy's v1.2 code is different." : "The game's v1.2 update is missing.",
+                v12 ? "Send usum-onescreen.log to have it added." : "Install the update in the app, then start again.",
+            };
             ShowNotActive(lines);
             OneScreen::UI::Record::Init();
             OneScreen::UI::Record::SetPanel(1, false, 0, 0);   // the plain game's bottom screen, as above

@@ -1,0 +1,1101 @@
+diff --git a/src/android/app/build.gradle.kts b/src/android/app/build.gradle.kts
+index 194b968..8341e6a 100644
+--- a/src/android/app/build.gradle.kts
++++ b/src/android/app/build.gradle.kts
+@@ -63,7 +63,7 @@ android {
+     defaultConfig {
+         // The application ID refers to Lime3DS to allow for
+         // the Play Store listing, which was originally set up for Lime3DS, to still be used.
+-        applicationId = "io.github.starsdeluxe.emu"
++        applicationId = "io.github.ayoubfez9.alize"
+         minSdk = 29
+         targetSdk = 37
+         versionCode = autoVersion
+diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
+index 3927a80..e1b701a 100644
+--- a/src/android/app/src/main/AndroidManifest.xml
++++ b/src/android/app/src/main/AndroidManifest.xml
+@@ -27,6 +27,8 @@
+ 
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+     <uses-permission android:name="android.permission.INTERNET" />
++    <!-- Alizé: the in-game QR scanner; asked for only when the game opens the camera. -->
++    <uses-permission android:name="android.permission.CAMERA" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
+index 6303b0c..463a4f4 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
+@@ -40,7 +40,6 @@ import androidx.recyclerview.widget.RecyclerView
+ import com.google.android.material.bottomsheet.BottomSheetBehavior
+ import com.google.android.material.bottomsheet.BottomSheetDialog
+ import com.google.android.material.button.MaterialButton
+-import com.google.android.material.color.MaterialColors
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+@@ -71,6 +70,17 @@ class GameAdapter(
+ ) : ListAdapter<Game, GameViewHolder>(AsyncDifferConfig.Builder(DiffCallback()).build()),
+     View.OnClickListener,
+     View.OnLongClickListener {
++    companion object {
++        /** Notes the time played and starts [game]; also used by the header's Continue. */
++        fun launchGame(view: View, game: Game) {
++            PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit()
++                .putLong(game.keyLastPlayedTime, System.currentTimeMillis())
++                .apply()
++            val action = HomeNavigationDirections.actionGlobalEmulationActivity(game)
++            view.findNavController().navigate(action)
++        }
++    }
++
+     private var lastClickTime = 0L
+     private var imagePath: String? = null
+     private var dialogShortcutBinding: DialogShortcutBinding? = null
+@@ -118,17 +128,7 @@ class GameAdapter(
+         val holder = view.tag as GameViewHolder
+         gameExists(holder)
+ 
+-        val preferences =
+-            PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
+-        preferences.edit()
+-            .putLong(
+-                holder.game.keyLastPlayedTime,
+-                System.currentTimeMillis()
+-            )
+-            .apply()
+-
+-        val action = HomeNavigationDirections.actionGlobalEmulationActivity(holder.game)
+-        view.findNavController().navigate(action)
++        launchGame(view, holder.game)
+     }
+ 
+     /**
+@@ -225,12 +225,7 @@ class GameAdapter(
+                     View.VISIBLE
+                 }
+ 
+-            binding.cardContents.setBackgroundColor(
+-                MaterialColors.getColor(
+-                    binding.cardContents,
+-                    R.attr.colorSurface
+-                )
+-            )
++            binding.cardContents.setBackgroundResource(R.drawable.alize_card)
+ 
+             binding.textGameTitle.postDelayed(
+                 {
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
+new file mode 100644
+index 0000000..158f916
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
+@@ -0,0 +1,52 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.adapters
++
++import android.view.LayoutInflater
++import android.view.ViewGroup
++import androidx.preference.PreferenceManager
++import androidx.recyclerview.widget.RecyclerView
++import org.citra.citra_emu.CitraApplication
++import org.citra.citra_emu.R
++import org.citra.citra_emu.databinding.ItemHomeHeaderBinding
++import org.citra.citra_emu.model.Game
++
++/** The picture above the game list; its button starts the game played last (or the only one). */
++class HomeHeaderAdapter : RecyclerView.Adapter<HomeHeaderAdapter.HeaderViewHolder>() {
++    private var games: List<Game> = emptyList()
++
++    class HeaderViewHolder(val binding: ItemHomeHeaderBinding) :
++        RecyclerView.ViewHolder(binding.root)
++
++    fun submit(list: List<Game>) {
++        val before = itemCount
++        games = list
++        when {
++            before == itemCount && before == 1 -> notifyItemChanged(0)
++            before == 0 && itemCount == 1 -> notifyItemInserted(0)
++            before == 1 && itemCount == 0 -> notifyItemRemoved(0)
++        }
++    }
++
++    // Hidden while the list is empty: the "no games" notice fills the page then.
++    override fun getItemCount(): Int = if (games.isEmpty()) 0 else 1
++
++    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = HeaderViewHolder(
++        ItemHomeHeaderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
++    )
++
++    override fun onBindViewHolder(holder: HeaderViewHolder, position: Int) {
++        val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
++        val last = games.maxByOrNull { prefs.getLong(it.keyLastPlayedTime, 0L) }
++        val played = last != null && prefs.getLong(last.keyLastPlayedTime, 0L) > 0L
++        val target = if (played) last else games.singleOrNull()
++        holder.binding.headerSubtitle.text =
++            target?.title ?: holder.itemView.context.getString(R.string.alize_pick)
++        holder.binding.headerPlay.apply {
++            visibility = if (target == null) android.view.View.GONE else android.view.View.VISIBLE
++            setText(if (played) R.string.alize_continue else R.string.alize_play)
++            setOnClickListener { view -> target?.let { GameAdapter.launchGame(view, it) } }
++        }
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
+index de6d436..42dd383 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
+@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.lifecycleScope
+ import androidx.lifecycle.repeatOnLifecycle
+ import androidx.preference.PreferenceManager
++import androidx.recyclerview.widget.ConcatAdapter
+ import androidx.recyclerview.widget.GridLayoutManager
+ import com.google.android.material.color.MaterialColors
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder
+@@ -34,6 +35,7 @@ import org.citra.citra_emu.CitraApplication
+ import org.citra.citra_emu.NativeLibrary
+ import org.citra.citra_emu.R
+ import org.citra.citra_emu.adapters.GameAdapter
++import org.citra.citra_emu.adapters.HomeHeaderAdapter
+ import org.citra.citra_emu.databinding.FragmentGamesBinding
+ import org.citra.citra_emu.features.settings.model.BooleanSetting
+ import org.citra.citra_emu.features.settings.model.IntSetting
+@@ -55,6 +57,7 @@ class GamesFragment : Fragment() {
+     private val gamesViewModel: GamesViewModel by activityViewModels()
+     private val homeViewModel: HomeViewModel by activityViewModels()
+     private lateinit var gameAdapter: GameAdapter
++    private val headerAdapter = HomeHeaderAdapter()
+ 
+     private val openImageLauncher = registerForActivityResult(
+         ActivityResultContracts.GetContent()
+@@ -161,11 +164,15 @@ class GamesFragment : Fragment() {
+         )
+ 
+         binding.gridGames.apply {
+-            layoutManager = GridLayoutManager(
+-                requireContext(),
+-                resources.getInteger(R.integer.game_grid_columns)
+-            )
+-            adapter = this@GamesFragment.gameAdapter
++            val columns = resources.getInteger(R.integer.game_grid_columns)
++            layoutManager = GridLayoutManager(requireContext(), columns).apply {
++                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
++                    // The header takes the whole row.
++                    override fun getSpanSize(position: Int): Int =
++                        if (position < headerAdapter.itemCount) columns else 1
++                }
++            }
++            adapter = ConcatAdapter(headerAdapter, this@GamesFragment.gameAdapter)
+         }
+ 
+         binding.swipeRefresh.apply {
+@@ -301,10 +308,12 @@ class GamesFragment : Fragment() {
+     private fun setAdapter(games: List<Game>) {
+         val preferences = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
+         if (preferences.getBoolean(Settings.PREF_SHOW_HOME_APPS, false)) {
+-            (binding.gridGames.adapter as GameAdapter).submitList(games)
++            headerAdapter.submit(games)
++            gameAdapter.submitList(games)
+         } else {
+             val filteredList = games.filter { !it.isSystemTitle }
+-            (binding.gridGames.adapter as GameAdapter).submitList(filteredList)
++            headerAdapter.submit(filteredList)
++            gameAdapter.submitList(filteredList)
+         }
+     }
+ 
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
+index f028f7c..17c3fd5 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
+@@ -109,7 +109,7 @@ class SetupFragment : Fragment() {
+         pages.apply {
+             add(
+                 SetupPage(
+-                    R.drawable.stars_deluxe_logo,
++                    R.drawable.ic_alize,
+                     R.string.welcome,
+                     R.string.welcome_description,
+                     0,
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
+index ca39e71..12f31cd 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsOverlayView.kt
+@@ -864,6 +864,32 @@ class StarsOverlayView @JvmOverloads constructor(
+         canvas.restoreToCount(count)
+     }
+ 
++    /** Alizé: the menus' large navy panels become deep teal glass, lit from the top, with a warm
++     *  line along the upper edge. Small navy shapes (ink on gold) and everything else are left to
++     *  the caller: returns false. Keeps the panel's own opacity. */
++    private fun drawGlass(canvas: Canvas, r: RectF, radius: Float, abgr: Int): Boolean {
++        val colour = argb(abgr)
++        val rgb = colour and 0xFFFFFF
++        val panel = rgb == 0x0E1B2E
++        if ((!panel && rgb != 0x1B2C47) || r.width() < 40f || r.height() < 14f) return false
++        val a = colour and 0xFF000000.toInt()
++        gradientColours[0] = a or (if (panel) 0x17505B else 0x24636D)
++        gradientColours[1] = a or (if (panel) 0x0E3541 else 0x1A4C57)
++        gradientColours[2] = a or (if (panel) 0x0A1F2B else 0x143E49)
++        gradientAa.shader =
++            LinearGradient(0f, r.top, 0f, r.bottom, gradientColours, null, Shader.TileMode.CLAMP)
++        if (radius > 0f) canvas.drawRoundRect(r, radius, radius, gradientAa)
++        else canvas.drawRect(r, gradientAa)
++        gradientAa.shader = null
++        if (panel && radius >= 8f && r.height() >= 60f) {
++            fill.color = 0x99FFC857.toInt()
++            canvas.drawRoundRect(
++                r.left + radius, r.top + 1f, r.left + radius + 28f, r.top + 2.5f, 0.75f, 0.75f, fill
++            )
++        }
++        return true
++    }
++
+     /** Soft shadows under the list's panels (OP_SHADOW), before the layer's clip. */
+     private fun drawShadows(canvas: Canvas, data: ByteArray) {
+         val c = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+@@ -1016,7 +1042,9 @@ class StarsOverlayView @JvmOverloads constructor(
+                     }
+                     rect.set(f(at + 4), f(at + 6), f(at + 4) + f(at + 8), f(at + 6) + f(at + 10))
+                     fill.color = if (hpColour != 0) hpColour else argb(c.getInt(at + 12))
+-                    if (radius > 0f) canvas.drawRoundRect(rect, radius, radius, fill)
++                    if (hpColour == 0 && drawGlass(canvas, rect, radius, c.getInt(at + 12))) {
++                        // drawn as a glass panel
++                    } else if (radius > 0f) canvas.drawRoundRect(rect, radius, radius, fill)
+                     else canvas.drawRect(rect, fill)
+                 }
+                 OP_STROKE_RECT -> {
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
+index bd5455c..5b8cc13 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
+@@ -174,7 +174,7 @@ class StarsTitle(context: Context) {
+         paint.textAlign = Paint.Align.CENTER
+         paint.color = argb(0.20f * clamp01((s - 1500) / 600f), 255, 255, 255)
+         if (!card) canvas.drawText(
+-            "Pokémon Stars Deluxe  ·  fan-made ROM hack, beta  ·  not affiliated with Nintendo, Game Freak or The Pokémon Company",
++            "Alizé, based on Stars Deluxe  ·  unofficial fan project  ·  not affiliated with Nintendo, Game Freak or The Pokémon Company",
+             w / 2, h - 5f * u, paint
+         )
+         // Which build this is, small at the bottom right above the fine print (testers forget
+@@ -450,10 +450,10 @@ class StarsTitle(context: Context) {
+             paint.textAlign = Paint.Align.CENTER
+             paint.textSize = 13 * u
+             paint.color = 0xFFFFC93C.toInt()
+-            canvas.drawText("POKÉMON", 0f, -26 * u, paint)
+-            paint.textSize = 46 * u
++            canvas.drawRoundRect(-22 * u, 32 * u, 22 * u, 35 * u, 1.5f * u, 1.5f * u, paint)
++            paint.textSize = 62 * u
+             paint.color = Color.WHITE
+-            canvas.drawText("STARS DELUXE", 0f, 19 * u, paint)
++            canvas.drawText("Alizé", 0f, 19 * u, paint)
+             paint.textAlign = Paint.Align.LEFT
+         }
+         canvas.restoreToCount(count)
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
+index 8648a15..4d5827c 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
+@@ -86,7 +86,10 @@ class MainActivity :
+     override var themeId: Int = 0
+ 
+     companion object {
+-        // Stars Deluxe: Pokémon Ultra Sun (USA)
++        // Alizé: open on the library; the game starts from Continue or its card.
++        private const val ALIZE_AUTOSTART = false
++
++        // Pokémon Ultra Sun: one title id for every region.
+         private const val STARS_TITLE_ID = 0x00040000001B5000L
+         // Where the installed v1.2 update lives in the user folder (an empty id0/id1, as
+         // Azahar uses).
+@@ -318,7 +321,9 @@ class MainActivity :
+                                     android.widget.Toast.LENGTH_LONG
+                                 ).show()
+                             }
+-                            if (setupDone && game != null && updateInstalled && !starsLaunched && !starsAutoStartTried) {
++                            if (ALIZE_AUTOSTART && setupDone && game != null && updateInstalled &&
++                                !starsLaunched && !starsAutoStartTried
++                            ) {
+                                 starsLaunched = true
+                                 starsAutoStartTried = true
+                                 prefs.edit().putBoolean(STARS_AUTOSTART_PENDING, true).apply()
+diff --git a/src/android/app/src/main/res/drawable/alize_card.xml b/src/android/app/src/main/res/drawable/alize_card.xml
+new file mode 100644
+index 0000000..e9024b7
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/alize_card.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <gradient android:angle="315" android:startColor="#FF1D5560" android:endColor="#FF0F2F3B" />
++</shape>
+diff --git a/src/android/app/src/main/res/drawable/alize_play.xml b/src/android/app/src/main/res/drawable/alize_play.xml
+new file mode 100644
+index 0000000..95448c4
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/alize_play.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item><shape android:shape="oval"><solid android:color="#FFFFC857" /></shape></item>
++    <item android:bottom="8dp" android:drawable="@drawable/ic_alize_play" android:left="8dp" android:right="8dp" android:top="8dp" />
++</layer-list>
+diff --git a/src/android/app/src/main/res/drawable/alize_scene.xml b/src/android/app/src/main/res/drawable/alize_scene.xml
+new file mode 100644
+index 0000000..3ae580d
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/alize_scene.xml
+@@ -0,0 +1,35 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Alizé: original artwork. GPLv2 or any later version. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
++    android:width="400dp"
++    android:height="220dp"
++    android:viewportWidth="400"
++    android:viewportHeight="220">
++    <path android:pathData="M0,0H400V220H0Z">
++        <aapt:attr name="android:fillColor">
++            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="170">
++                <item android:offset="0" android:color="#123B5A" />
++                <item android:offset="0.5" android:color="#2F7F86" />
++                <item android:offset="1" android:color="#FFC27A" />
++            </gradient>
++        </aapt:attr>
++    </path>
++    <path android:fillColor="#FFE2A6" android:pathData="M292,92m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
++    <path android:fillColor="#2C6F78" android:pathData="M0,128C40,96 74,92 112,118C140,100 176,84 214,112C250,96 300,104 400,132V220H0Z" />
++    <path android:pathData="M0,150H400V220H0Z">
++        <aapt:attr name="android:fillColor">
++            <gradient android:type="linear" android:startX="0" android:startY="150" android:endX="0" android:endY="220">
++                <item android:offset="0" android:color="#3FA7A0" />
++                <item android:offset="1" android:color="#12505A" />
++            </gradient>
++        </aapt:attr>
++    </path>
++    <path android:fillColor="#FFE2A6" android:pathData="M250,158H334V161H250ZM262,167H322V169.5H262ZM274,175H312V177H274Z" />
++    <path android:fillColor="#164B4B" android:pathData="M0,152C36,138 84,142 122,160C150,173 176,190 196,220H0Z" />
++    <path android:fillColor="#103C40" android:pathData="M400,176C362,166 322,178 290,196C274,205 262,212 256,220H400Z" />
++    <path android:fillColor="#0D3236" android:pathData="M0,182C40,170 92,182 128,220H0Z" />
++    <path android:fillColor="#0A282C" android:pathData="M62,186C66,160 74,136 90,112L95,114C83,138 76,162 74,188Z" />
++    <path android:fillColor="#0A282C" android:pathData="M92,113C76,100 56,102 44,118C62,110 78,110 92,113ZM92,113C82,94 64,86 48,92C68,94 82,102 92,113ZM92,113C94,94 108,82 124,84C110,90 100,100 92,113ZM92,113C108,102 126,106 134,122C120,114 106,112 92,113ZM92,113C104,116 112,128 110,142C104,130 98,120 92,113Z" />
++    <path android:fillColor="#EAF7F3" android:pathData="M180,62q7,-8 14,0q7,-8 14,0q-8,-3 -14,4q-6,-7 -14,-4ZM216,46q5,-6 10,0q5,-6 10,0q-6,-2 -10,3q-4,-5 -10,-3Z" />
++</vector>
+diff --git a/src/android/app/src/main/res/drawable/alize_scrim.xml b/src/android/app/src/main/res/drawable/alize_scrim.xml
+new file mode 100644
+index 0000000..456fa03
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/alize_scrim.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <gradient android:angle="90" android:startColor="#E60A1F2B" android:centerColor="#660A1F2B" android:endColor="#000A1F2B" />
++</shape>
+diff --git a/src/android/app/src/main/res/drawable/ic_alize.xml b/src/android/app/src/main/res/drawable/ic_alize.xml
+new file mode 100644
+index 0000000..deb7c62
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/ic_alize.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Alizé: original artwork. GPLv2 or any later version. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <path android:fillColor="#FFC857" android:pathData="M54,50m-17,0a17,17 0,1 1,34 0a17,17 0,1 1,-34 0" />
++    <path android:fillColor="#3FA7A0" android:pathData="M20,70C34,54 48,56 58,66C68,56 80,58 90,68C86,82 72,90 54,90C38,90 24,82 20,70Z" />
++    <path android:fillColor="#0A1F2B" android:pathData="M22,76C36,68 52,70 62,78C70,74 80,74 86,77C80,86 68,91 54,91C40,91 28,86 22,76Z" />
++    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M28,42H62C70,42 70,31 62,32" />
++    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M34,51H76C85,51 85,63 76,61" />
++</vector>
+diff --git a/src/android/app/src/main/res/drawable/ic_alize_play.xml b/src/android/app/src/main/res/drawable/ic_alize_play.xml
+new file mode 100644
+index 0000000..7b48707
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/ic_alize_play.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path android:fillColor="#FF0A1F2B" android:pathData="M8,5v14l11,-7z" />
++</vector>
+diff --git a/src/android/app/src/main/res/layout/card_game.xml b/src/android/app/src/main/res/layout/card_game.xml
+index 5b1d558..d174c68 100644
+--- a/src/android/app/src/main/res/layout/card_game.xml
++++ b/src/android/app/src/main/res/layout/card_game.xml
+@@ -6,11 +6,13 @@
+     android:id="@+id/card_game"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:layout_margin="8dp"
+-    android:background="?attr/selectableItemBackground"
++    android:layout_marginHorizontal="12dp"
++    android:layout_marginVertical="6dp"
+     android:clickable="true"
+     android:focusable="true"
+-    app:cardCornerRadius="8dp"
++    app:cardCornerRadius="24dp"
++    app:cardElevation="0dp"
++    app:strokeColor="#33FFFFFF"
+     tools:layout_width="match_parent">
+ 
+     <androidx.constraintlayout.widget.ConstraintLayout
+@@ -18,12 +20,12 @@
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:orientation="horizontal"
+-        android:padding="8dp">
++        android:padding="14dp">
+ 
+         <ImageView
+             android:id="@+id/image_game_screen"
+-            android:layout_width="75dp"
+-            android:layout_height="75dp"
++            android:layout_width="84dp"
++            android:layout_height="84dp"
+             app:layout_constraintBottom_toBottomOf="parent"
+             app:layout_constraintStart_toStartOf="parent"
+             app:layout_constraintTop_toTopOf="parent" />
+@@ -33,25 +35,35 @@
+             android:layout_width="24dp"
+             android:layout_height="24dp"
+             android:src="@drawable/cartridge"
++            app:layout_constraintBottom_toBottomOf="@+id/image_game_screen"
++            app:layout_constraintEnd_toEndOf="@+id/image_game_screen" />
++
++        <ImageView
++            android:id="@+id/image_play"
++            android:layout_width="44dp"
++            android:layout_height="44dp"
++            android:importantForAccessibility="no"
++            android:src="@drawable/alize_play"
+             app:layout_constraintBottom_toBottomOf="parent"
+             app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintTop_toTopOf="parent"
+-            app:layout_constraintVertical_bias="1.0" />
++            app:layout_constraintTop_toTopOf="parent" />
+ 
+         <LinearLayout
+             android:layout_width="0dp"
+             android:layout_height="0dp"
+-            android:layout_marginStart="8dp"
++            android:layout_marginStart="14dp"
++            android:layout_marginEnd="12dp"
+             android:orientation="vertical"
+             android:gravity="center_vertical"
+             app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
++            app:layout_constraintEnd_toStartOf="@+id/image_play"
+             app:layout_constraintStart_toEndOf="@+id/image_game_screen"
+             app:layout_constraintTop_toTopOf="parent">
+ 
+             <TextView
+                 android:id="@+id/text_game_title"
+-                style="@style/TextAppearance.Material3.BodyMedium"
++                style="@style/TextAppearance.Material3.TitleMedium"
++                android:fontFamily="@font/nunito"
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+                 android:textAlignment="viewStart"
+diff --git a/src/android/app/src/main/res/layout/fragment_about.xml b/src/android/app/src/main/res/layout/fragment_about.xml
+index 2c286ee..c8e4c04 100644
+--- a/src/android/app/src/main/res/layout/fragment_about.xml
++++ b/src/android/app/src/main/res/layout/fragment_about.xml
+@@ -43,7 +43,7 @@
+                 android:layout_marginTop="20dp"
+                 android:layout_gravity="center_horizontal"
+                 android:scaleType="fitCenter"
+-                android:src="@drawable/stars_deluxe_logo" />
++                android:src="@drawable/ic_alize" />
+ 
+             <com.google.android.material.divider.MaterialDivider
+                 android:layout_width="match_parent"
+diff --git a/src/android/app/src/main/res/layout/fragment_emulation.xml b/src/android/app/src/main/res/layout/fragment_emulation.xml
+index fdd3f9f..56ec538 100644
+--- a/src/android/app/src/main/res/layout/fragment_emulation.xml
++++ b/src/android/app/src/main/res/layout/fragment_emulation.xml
+@@ -58,7 +58,7 @@
+         <!-- Stars Deluxe: the loading card in the game's design system (navy glass, gold). -->
+         <com.google.android.material.card.MaterialCardView
+             android:id="@+id/loading_indicator"
+-            app:cardBackgroundColor="#E00E1B2E"
++            app:cardBackgroundColor="#E00A1F2B"
+             app:cardCornerRadius="22dp"
+             app:cardElevation="0dp"
+             app:strokeColor="#2EFFFFFF"
+@@ -122,7 +122,7 @@
+                         android:layout_height="wrap_content"
+                         android:layout_marginTop="12dp"
+                         android:indeterminate="true"
+-                        app:indicatorColor="#FFFFC93C"
++                        app:indicatorColor="#FFFFC857"
+                         app:trackColor="#331B2C47"
+                         app:trackCornerRadius="8dp" />
+ 
+@@ -162,9 +162,9 @@
+         android:layout_width="wrap_content"
+         android:layout_height="match_parent"
+         android:layout_gravity="start"
+-        android:background="#F00E1B2E"
++        android:background="#F00A1F2B"
+         app:itemTextColor="#FFFFFFFF"
+-        app:itemIconTint="#FFFFC93C"
++        app:itemIconTint="#FFFFC857"
+         app:itemTextAppearance="@style/StarsMenuText"
+         app:headerLayout="@layout/header_in_game"
+         app:menu="@menu/menu_in_game"
+diff --git a/src/android/app/src/main/res/layout/fragment_home_settings.xml b/src/android/app/src/main/res/layout/fragment_home_settings.xml
+index 9becd81..95b4c7e 100644
+--- a/src/android/app/src/main/res/layout/fragment_home_settings.xml
++++ b/src/android/app/src/main/res/layout/fragment_home_settings.xml
+@@ -23,7 +23,7 @@
+             android:layout_margin="32dp"
+             android:layout_gravity="center_horizontal"
+             android:scaleType="fitCenter"
+-            android:src="@drawable/stars_deluxe_logo" />
++            android:src="@drawable/ic_alize" />
+ 
+         <androidx.recyclerview.widget.RecyclerView
+             android:id="@+id/home_settings_list"
+diff --git a/src/android/app/src/main/res/layout/item_home_header.xml b/src/android/app/src/main/res/layout/item_home_header.xml
+new file mode 100644
+index 0000000..05c505a
+--- /dev/null
++++ b/src/android/app/src/main/res/layout/item_home_header.xml
+@@ -0,0 +1,76 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Alizé: the picture at the top of the library, with Continue for the last game played. -->
++<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:layout_width="match_parent"
++    android:layout_height="196dp"
++    android:layout_marginHorizontal="12dp"
++    android:layout_marginBottom="12dp"
++    app:cardCornerRadius="28dp"
++    app:cardElevation="0dp"
++    app:strokeWidth="0dp">
++
++    <ImageView
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:importantForAccessibility="no"
++        android:scaleType="centerCrop"
++        android:src="@drawable/alize_scene" />
++
++    <View
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:background="@drawable/alize_scrim" />
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_gravity="bottom"
++        android:gravity="center_vertical"
++        android:orientation="horizontal"
++        android:padding="18dp">
++
++        <LinearLayout
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_marginEnd="12dp"
++            android:layout_weight="1"
++            android:orientation="vertical">
++
++            <TextView
++                android:id="@+id/header_title"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:fontFamily="@font/nunito"
++                android:text="@string/alize_home_title"
++                android:textAlignment="viewStart"
++                android:textColor="#FFFFFFFF"
++                android:textSize="24sp"
++                android:textStyle="bold" />
++
++            <TextView
++                android:id="@+id/header_subtitle"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:ellipsize="end"
++                android:fontFamily="@font/nunito"
++                android:maxLines="1"
++                android:textAlignment="viewStart"
++                android:textColor="#FFE3F1EE"
++                android:textSize="15sp" />
++        </LinearLayout>
++
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/header_play"
++            android:layout_width="wrap_content"
++            android:layout_height="56dp"
++            android:fontFamily="@font/nunito"
++            android:text="@string/alize_continue"
++            android:textColor="#FF0A1F2B"
++            android:textSize="16sp"
++            app:backgroundTint="#FFFFC857"
++            app:cornerRadius="28dp"
++            app:icon="@drawable/ic_play"
++            app:iconTint="#FF0A1F2B" />
++    </LinearLayout>
++</com.google.android.material.card.MaterialCardView>
+diff --git a/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 745948e..bcb21f6 100644
+--- a/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/src/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,7 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Stars Deluxe: the owner's star logo picture (art/social/pfp-1200.png, made in Canva), the
+-     same as the X profile picture. It fills the whole icon; the launcher's mask trims the edges. -->
++<!-- Alizé: original artwork. -->
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+     <background android:drawable="@color/ic_launcher_background" />
+-    <foreground android:drawable="@drawable/ic_stars_deluxe_art" />
++    <foreground android:drawable="@drawable/ic_alize" />
+ </adaptive-icon>
+diff --git a/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml b/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
+index 89504d9..a365837 100644
+--- a/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
++++ b/src/android/app/src/main/res/values-b+pt+BR/stars_strings.xml
+@@ -4,20 +4,20 @@
+     <string name="stars_export_logs">Exportar logs</string>
+     <string name="stars_export_logs_done">Logs salvos em reports/%1$s</string>
+     <string name="stars_export_logs_failed">Não foi possível salvar os logs: %1$s</string>
+-    <string name="stars_about">Baseado no Azahar, um emulador de 3DS de código aberto.\n\nStars Deluxe é um projeto de fã não oficial e sem fins comerciais. Não é afiliado à Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. nem ao projeto Azahar, nem endossado por eles. Pokémon e Pokémon Ultra Sun são marcas comerciais de seus donos. Nenhum código, dado ou recurso do jogo está incluído; você precisa usar sua própria cópia obtida legalmente.\n\nRelate problemas na página GitHub Issues do Stars Deluxe, não ao Azahar: os desenvolvedores dele não dão suporte a esta versão modificada.</string>
++    <string name="stars_about">Baseado no Azahar, um emulador de 3DS de código aberto.\n\nAlizé é um projeto de fã não oficial e sem fins comerciais. Não é afiliado à Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. nem ao projeto Azahar, nem endossado por eles. Pokémon e Pokémon Ultra Sun são marcas comerciais de seus donos. Nenhum código, dado ou recurso do jogo está incluído; você precisa usar sua própria cópia obtida legalmente.\n\nRelate problemas na página GitHub Issues do Alizé, não ao Azahar: os desenvolvedores dele não dão suporte a esta versão modificada.</string>
+     <string name="stars_old_state">Save state antigo: as correções novas estão desligadas. Reinicie e carregue seu save do jogo.</string>
+     <string name="stars_controls_over_menus">Controles na tela sobre os menus</string>
+-    <string name="stars_crash_switched_gles">O Stars Deluxe fechou ao iniciar da última vez, então mudou para OpenGL ES (Configurações &gt; Gráficos &gt; API gráfica). Iniciando de novo...</string>
+-    <string name="stars_crash_no_autostart">O Stars Deluxe fechou ao iniciar da última vez, então não iniciou sozinho. Confira Configurações &gt; Gráficos (tente OpenGL ES) e depois inicie o Ultra Sun pela lista.</string>
++    <string name="stars_crash_switched_gles">O Alizé fechou ao iniciar da última vez, então mudou para OpenGL ES (Configurações &gt; Gráficos &gt; API gráfica). Iniciando de novo...</string>
++    <string name="stars_crash_no_autostart">O Alizé fechou ao iniciar da última vez, então não iniciou sozinho. Confira Configurações &gt; Gráficos (tente OpenGL ES) e depois inicie o Ultra Sun pela lista.</string>
+     <string name="stars_light_defaults">Configurações mais leves para este celular: CPU %1$d%%, resolução %2$dx, 30 fps no mundo (mude em Configurações &gt; Gráficos e Sistema).</string>
+     <string name="stars_update_unreadable_title">Não foi possível ler a atualização v1.2</string>
+-    <string name="stars_update_unreadable_encrypted">A atualização v1.2 do Ultra Sun está instalada, mas o conteúdo dela ainda está criptografado, então o jogo rodaria como v1.0 e o Stars Deluxe não pode iniciar.\n\nInstale uma cópia funcional da atualização com Instalar arquivo CIA (ela substitui esta). A melhor é a extraída do seu próprio 3DS.</string>
+-    <string name="stars_update_unreadable_format">A atualização v1.2 do Ultra Sun está instalada, mas o conteúdo dela não está num formato que o emulador consiga abrir, então o jogo rodaria como v1.0 e o Stars Deluxe não pode iniciar.\n\nInstale uma cópia funcional da atualização com Instalar arquivo CIA (ela substitui esta). A melhor é a extraída do seu próprio 3DS.</string>
++    <string name="stars_update_unreadable_encrypted">A atualização v1.2 do Ultra Sun está instalada, mas o conteúdo dela ainda está criptografado, então o jogo rodaria como v1.0 e o Alizé não pode iniciar.\n\nInstale uma cópia funcional da atualização com Instalar arquivo CIA (ela substitui esta). A melhor é a extraída do seu próprio 3DS.</string>
++    <string name="stars_update_unreadable_format">A atualização v1.2 do Ultra Sun está instalada, mas o conteúdo dela não está num formato que o emulador consiga abrir, então o jogo rodaria como v1.0 e o Alizé não pode iniciar.\n\nInstale uma cópia funcional da atualização com Instalar arquivo CIA (ela substitui esta). A melhor é a extraída do seu próprio 3DS.</string>
+     <string name="stars_update_installed_start_from_list">Atualização v1.2 do Ultra Sun instalada. Inicie o Pokémon Ultra Sun pela lista.</string>
+-    <string name="stars_update_installed_starting">Atualização v1.2 do Ultra Sun instalada: iniciando o Stars Deluxe...</string>
++    <string name="stars_update_installed_starting">Atualização v1.2 do Ultra Sun instalada: iniciando o Alizé...</string>
+     <string name="stars_storage_internal">Armazenamento interno</string>
+     <string name="stars_storage_sd_card">Cartão SD</string>
+     <string name="stars_update_unconfirmed_title">Não foi possível confirmar a atualização v1.2</string>
+-    <string name="stars_update_unconfirmed_message">O Stars Deluxe não encontrou a atualização v1.2 do Ultra Sun onde o emulador a instala, então o Ultra Sun pode rodar como v1.0 (tela preta ao iniciar).\n\nA atualização é um arquivo CIA próprio de uns 67 MB, do Ultra Sun (não do Ultra Moon). Instale-a com Instalar arquivo CIA. Um arquivo de vários GB é o próprio jogo: coloque esse na sua pasta de jogos, ele não precisa ser instalado.\n\nSe você tem certeza de que a atualização está instalada, pode iniciar mesmo assim.</string>
++    <string name="stars_update_unconfirmed_message">O Alizé não encontrou a atualização v1.2 do Ultra Sun onde o emulador a instala, então o Ultra Sun pode rodar como v1.0 (tela preta ao iniciar).\n\nA atualização é um arquivo CIA próprio de uns 67 MB, do Ultra Sun (não do Ultra Moon). Instale-a com Instalar arquivo CIA. Um arquivo de vários GB é o próprio jogo: coloque esse na sua pasta de jogos, ele não precisa ser instalado.\n\nSe você tem certeza de que a atualização está instalada, pode iniciar mesmo assim.</string>
+     <string name="stars_start_anyway">Iniciar mesmo assim</string>
+ </resources>
+diff --git a/src/android/app/src/main/res/values-de/stars_strings.xml b/src/android/app/src/main/res/values-de/stars_strings.xml
+index 5b6b14a..2ffd8c5 100644
+--- a/src/android/app/src/main/res/values-de/stars_strings.xml
++++ b/src/android/app/src/main/res/values-de/stars_strings.xml
+@@ -4,20 +4,20 @@
+     <string name="stars_export_logs">Protokolle exportieren</string>
+     <string name="stars_export_logs_done">Protokolle gespeichert in reports/%1$s</string>
+     <string name="stars_export_logs_failed">Die Protokolle konnten nicht gespeichert werden: %1$s</string>
+-    <string name="stars_about">Basiert auf Azahar, einem Open-Source-3DS-Emulator.\n\nStars Deluxe ist ein inoffizielles, nicht kommerzielles Fanprojekt. Es steht in keiner Verbindung zu Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. oder dem Azahar-Projekt und wird von ihnen nicht unterstützt. Pokémon und Pokémon Ultrasonne sind Marken ihrer Inhaber. Weder Code noch Daten oder Inhalte des Spiels sind enthalten; du musst deine eigene, legal erworbene Kopie verwenden.\n\nMelde Probleme auf der GitHub-Issues-Seite von Stars Deluxe, nicht bei Azahar: Dessen Entwickler unterstützen diese veränderte Version nicht.</string>
++    <string name="stars_about">Basiert auf Azahar, einem Open-Source-3DS-Emulator.\n\nAlizé ist ein inoffizielles, nicht kommerzielles Fanprojekt. Es steht in keiner Verbindung zu Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. oder dem Azahar-Projekt und wird von ihnen nicht unterstützt. Pokémon und Pokémon Ultrasonne sind Marken ihrer Inhaber. Weder Code noch Daten oder Inhalte des Spiels sind enthalten; du musst deine eigene, legal erworbene Kopie verwenden.\n\nMelde Probleme auf der GitHub-Issues-Seite von Alizé, nicht bei Azahar: Dessen Entwickler unterstützen diese veränderte Version nicht.</string>
+     <string name="stars_old_state">Älterer Savestate: Neuere Korrekturen sind aus. Starte neu und lade deinen Spielstand aus dem Spiel.</string>
+     <string name="stars_controls_over_menus">Bildschirmtasten über Menüs</string>
+-    <string name="stars_crash_switched_gles">Stars Deluxe wurde beim letzten Start geschlossen und nutzt deshalb jetzt OpenGL ES (Einstellungen &gt; Grafik &gt; Grafik-API). Startet erneut...</string>
+-    <string name="stars_crash_no_autostart">Stars Deluxe wurde beim letzten Start geschlossen und ist deshalb nicht von selbst gestartet. Prüfe Einstellungen &gt; Grafik (versuche OpenGL ES) und starte dann Ultrasonne aus der Liste.</string>
++    <string name="stars_crash_switched_gles">Alizé wurde beim letzten Start geschlossen und nutzt deshalb jetzt OpenGL ES (Einstellungen &gt; Grafik &gt; Grafik-API). Startet erneut...</string>
++    <string name="stars_crash_no_autostart">Alizé wurde beim letzten Start geschlossen und ist deshalb nicht von selbst gestartet. Prüfe Einstellungen &gt; Grafik (versuche OpenGL ES) und starte dann Ultrasonne aus der Liste.</string>
+     <string name="stars_light_defaults">Leichtere Einstellungen für dieses Handy: CPU %1$d%%, %2$dx Auflösung, 30 fps in der Spielwelt (ändern unter Einstellungen &gt; Grafik und System).</string>
+     <string name="stars_update_unreadable_title">Das Update v1.2 kann nicht gelesen werden</string>
+-    <string name="stars_update_unreadable_encrypted">Das Update v1.2 für Ultrasonne ist installiert, aber sein Inhalt ist noch verschlüsselt. Das Spiel würde also als v1.0 laufen, und Stars Deluxe kann nicht starten.\n\nInstalliere mit \"CIA-Datei installieren\" eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die du von deinem eigenen 3DS gedumpt hast.</string>
+-    <string name="stars_update_unreadable_format">Das Update v1.2 für Ultrasonne ist installiert, aber sein Inhalt liegt in keinem Format vor, das der Emulator öffnen kann. Das Spiel würde also als v1.0 laufen, und Stars Deluxe kann nicht starten.\n\nInstalliere mit \"CIA-Datei installieren\" eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die du von deinem eigenen 3DS gedumpt hast.</string>
++    <string name="stars_update_unreadable_encrypted">Das Update v1.2 für Ultrasonne ist installiert, aber sein Inhalt ist noch verschlüsselt. Das Spiel würde also als v1.0 laufen, und Alizé kann nicht starten.\n\nInstalliere mit \"CIA-Datei installieren\" eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die du von deinem eigenen 3DS gedumpt hast.</string>
++    <string name="stars_update_unreadable_format">Das Update v1.2 für Ultrasonne ist installiert, aber sein Inhalt liegt in keinem Format vor, das der Emulator öffnen kann. Das Spiel würde also als v1.0 laufen, und Alizé kann nicht starten.\n\nInstalliere mit \"CIA-Datei installieren\" eine funktionierende Kopie des Updates (sie ersetzt diese). Am besten ist eine, die du von deinem eigenen 3DS gedumpt hast.</string>
+     <string name="stars_update_installed_start_from_list">Update v1.2 für Ultrasonne installiert. Starte Pokémon Ultrasonne aus der Liste.</string>
+-    <string name="stars_update_installed_starting">Update v1.2 für Ultrasonne installiert: Stars Deluxe startet...</string>
++    <string name="stars_update_installed_starting">Update v1.2 für Ultrasonne installiert: Alizé startet...</string>
+     <string name="stars_storage_internal">Interner Speicher</string>
+     <string name="stars_storage_sd_card">SD-Karte</string>
+     <string name="stars_update_unconfirmed_title">Update v1.2 nicht bestätigt</string>
+-    <string name="stars_update_unconfirmed_message">Stars Deluxe hat das Update v1.2 für Ultrasonne nicht dort gefunden, wo der Emulator es installiert. Ultrasonne läuft daher vielleicht als v1.0 (schwarzer Bildschirm beim Start).\n\nDas Update ist eine eigene CIA-Datei von etwa 67 MB für Ultrasonne (nicht Ultramond). Installiere es mit \"CIA-Datei installieren\". Eine Datei mit mehreren GB ist das Spiel selbst: Lege sie stattdessen in deinen Spieleordner, sie muss nicht installiert werden.\n\nWenn du sicher bist, dass das Update installiert ist, kannst du trotzdem starten.</string>
++    <string name="stars_update_unconfirmed_message">Alizé hat das Update v1.2 für Ultrasonne nicht dort gefunden, wo der Emulator es installiert. Ultrasonne läuft daher vielleicht als v1.0 (schwarzer Bildschirm beim Start).\n\nDas Update ist eine eigene CIA-Datei von etwa 67 MB für Ultrasonne (nicht Ultramond). Installiere es mit \"CIA-Datei installieren\". Eine Datei mit mehreren GB ist das Spiel selbst: Lege sie stattdessen in deinen Spieleordner, sie muss nicht installiert werden.\n\nWenn du sicher bist, dass das Update installiert ist, kannst du trotzdem starten.</string>
+     <string name="stars_start_anyway">Trotzdem starten</string>
+ </resources>
+diff --git a/src/android/app/src/main/res/values-es/stars_strings.xml b/src/android/app/src/main/res/values-es/stars_strings.xml
+index 0cf3905..6906755 100644
+--- a/src/android/app/src/main/res/values-es/stars_strings.xml
++++ b/src/android/app/src/main/res/values-es/stars_strings.xml
+@@ -4,20 +4,20 @@
+     <string name="stars_export_logs">Exportar registros</string>
+     <string name="stars_export_logs_done">Registros guardados en reports/%1$s</string>
+     <string name="stars_export_logs_failed">No se pudieron guardar los registros: %1$s</string>
+-    <string name="stars_about">Basado en Azahar, un emulador de 3DS de código abierto.\n\nStars Deluxe es un proyecto fan no oficial y sin ánimo de lucro. No está afiliado a Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. ni al proyecto Azahar, ni cuenta con su respaldo. Pokémon y Pokémon Ultrasol son marcas comerciales de sus propietarios. No incluye código, datos ni recursos del juego; debes usar tu propia copia obtenida legalmente.\n\nInforma de los problemas en la página de GitHub Issues de Stars Deluxe, no a Azahar: sus desarrolladores no dan soporte a esta versión modificada.</string>
++    <string name="stars_about">Basado en Azahar, un emulador de 3DS de código abierto.\n\nAlizé es un proyecto fan no oficial y sin ánimo de lucro. No está afiliado a Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. ni al proyecto Azahar, ni cuenta con su respaldo. Pokémon y Pokémon Ultrasol son marcas comerciales de sus propietarios. No incluye código, datos ni recursos del juego; debes usar tu propia copia obtenida legalmente.\n\nInforma de los problemas en la página de GitHub Issues de Alizé, no a Azahar: sus desarrolladores no dan soporte a esta versión modificada.</string>
+     <string name="stars_old_state">Estado guardado antiguo: las correcciones nuevas no están activas. Reinicia y carga tu partida guardada del juego.</string>
+     <string name="stars_controls_over_menus">Controles en pantalla sobre los menús</string>
+-    <string name="stars_crash_switched_gles">Stars Deluxe se cerró al iniciarse la última vez, así que ha cambiado a OpenGL ES (Ajustes &gt; Gráficos &gt; API de gráficos). Iniciando de nuevo...</string>
+-    <string name="stars_crash_no_autostart">Stars Deluxe se cerró al iniciarse la última vez, así que no se ha iniciado solo. Revisa Ajustes &gt; Gráficos (prueba OpenGL ES) y luego inicia Ultrasol desde la lista.</string>
++    <string name="stars_crash_switched_gles">Alizé se cerró al iniciarse la última vez, así que ha cambiado a OpenGL ES (Ajustes &gt; Gráficos &gt; API de gráficos). Iniciando de nuevo...</string>
++    <string name="stars_crash_no_autostart">Alizé se cerró al iniciarse la última vez, así que no se ha iniciado solo. Revisa Ajustes &gt; Gráficos (prueba OpenGL ES) y luego inicia Ultrasol desde la lista.</string>
+     <string name="stars_light_defaults">Ajustes más ligeros para este teléfono: CPU %1$d%%, resolución %2$dx, 30 fps en el mapa (cámbialos en Ajustes &gt; Gráficos y Sistema).</string>
+     <string name="stars_update_unreadable_title">No se puede leer la actualización v1.2</string>
+-    <string name="stars_update_unreadable_encrypted">La actualización v1.2 de Ultrasol está instalada, pero su contenido sigue cifrado, así que el juego funcionaría como v1.0 y Stars Deluxe no puede iniciarse.\n\nInstala una copia de la actualización que funcione con Instalar archivo CIA (sustituye a esta). La mejor es la que vuelques desde tu propia 3DS.</string>
+-    <string name="stars_update_unreadable_format">La actualización v1.2 de Ultrasol está instalada, pero su contenido no está en un formato que el emulador pueda abrir, así que el juego funcionaría como v1.0 y Stars Deluxe no puede iniciarse.\n\nInstala una copia de la actualización que funcione con Instalar archivo CIA (sustituye a esta). La mejor es la que vuelques desde tu propia 3DS.</string>
++    <string name="stars_update_unreadable_encrypted">La actualización v1.2 de Ultrasol está instalada, pero su contenido sigue cifrado, así que el juego funcionaría como v1.0 y Alizé no puede iniciarse.\n\nInstala una copia de la actualización que funcione con Instalar archivo CIA (sustituye a esta). La mejor es la que vuelques desde tu propia 3DS.</string>
++    <string name="stars_update_unreadable_format">La actualización v1.2 de Ultrasol está instalada, pero su contenido no está en un formato que el emulador pueda abrir, así que el juego funcionaría como v1.0 y Alizé no puede iniciarse.\n\nInstala una copia de la actualización que funcione con Instalar archivo CIA (sustituye a esta). La mejor es la que vuelques desde tu propia 3DS.</string>
+     <string name="stars_update_installed_start_from_list">Actualización v1.2 de Ultrasol instalada. Inicia Pokémon Ultrasol desde la lista.</string>
+-    <string name="stars_update_installed_starting">Actualización v1.2 de Ultrasol instalada: iniciando Stars Deluxe...</string>
++    <string name="stars_update_installed_starting">Actualización v1.2 de Ultrasol instalada: iniciando Alizé...</string>
+     <string name="stars_storage_internal">Almacenamiento interno</string>
+     <string name="stars_storage_sd_card">Tarjeta SD</string>
+     <string name="stars_update_unconfirmed_title">No se pudo confirmar la actualización v1.2</string>
+-    <string name="stars_update_unconfirmed_message">Stars Deluxe no encontró la actualización v1.2 de Ultrasol donde el emulador la instala, así que Ultrasol podría funcionar como v1.0 (pantalla negra al iniciar).\n\nLa actualización es un archivo CIA aparte de unos 67 MB, de Ultrasol (no de Ultraluna). Instálala con Instalar archivo CIA. Un archivo de varios GB es el juego en sí: ponlo en tu carpeta de juegos, no hace falta instalarlo.\n\nSi estás seguro de que la actualización está instalada, puedes iniciar igualmente.</string>
++    <string name="stars_update_unconfirmed_message">Alizé no encontró la actualización v1.2 de Ultrasol donde el emulador la instala, así que Ultrasol podría funcionar como v1.0 (pantalla negra al iniciar).\n\nLa actualización es un archivo CIA aparte de unos 67 MB, de Ultrasol (no de Ultraluna). Instálala con Instalar archivo CIA. Un archivo de varios GB es el juego en sí: ponlo en tu carpeta de juegos, no hace falta instalarlo.\n\nSi estás seguro de que la actualización está instalada, puedes iniciar igualmente.</string>
+     <string name="stars_start_anyway">Iniciar igualmente</string>
+ </resources>
+diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
+new file mode 100644
+index 0000000..6c6d7b2
+--- /dev/null
++++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="alize_home_title">Prêt à partir ?</string>
++    <string name="alize_continue">Continuer</string>
++    <string name="alize_play">Jouer</string>
++    <string name="alize_pick">Choisis un jeu ci-dessous</string>
++</resources>
+diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
+index 676ed0b..f5652d4 100644
+--- a/src/android/app/src/main/res/values-fr/strings.xml
++++ b/src/android/app/src/main/res/values-fr/strings.xml
+@@ -10,7 +10,7 @@
+     <string name="grid_menu_core_settings">Paramètres</string>
+     <string name="home_options">Options</string>
+     <string name="home_search">Rechercher</string>
+-    <string name="home_games">Applications</string>
++    <string name="home_games">Jeux</string>
+     <string name="settings_description">Configurer les paramètres de l\'émulateur</string>
+     <string name="install_game_content">Installer un fichier CIA</string>
+     <string name="install_game_content_description">Installer des applications, des mises à jour ou des DLCs</string>
+@@ -62,7 +62,7 @@
+     <string name="licenses">Licences</string>
+     <!-- Setup strings -->
+     <string name="welcome">Bienvenue !</string>
+-    <string name="welcome_description">Apprends à configurer &lt;b>Azahar&lt;/b> et sauter dans l\'émulation.</string>
++    <string name="welcome_description">Quelques étapes rapides : l\'accès aux fichiers, tes dossiers, puis la mise à jour 1.2 de ton jeu. Ensuite, tes jeux t\'attendent sur l\'accueil.</string>
+     <string name="get_started">Démarrer</string>
+     <string name="step_complete">Terminé !</string>
+     <string name="games">Applications</string>
+diff --git a/src/android/app/src/main/res/values-it/stars_strings.xml b/src/android/app/src/main/res/values-it/stars_strings.xml
+index 1269265..31b3a13 100644
+--- a/src/android/app/src/main/res/values-it/stars_strings.xml
++++ b/src/android/app/src/main/res/values-it/stars_strings.xml
+@@ -4,20 +4,20 @@
+     <string name="stars_export_logs">Esporta log</string>
+     <string name="stars_export_logs_done">Log salvati in reports/%1$s</string>
+     <string name="stars_export_logs_failed">Impossibile salvare i log: %1$s</string>
+-    <string name="stars_about">Basato su Azahar, un emulatore 3DS open source.\n\nStars Deluxe è un progetto amatoriale non ufficiale e senza scopo di lucro. Non è affiliato né approvato da Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. o dal progetto Azahar. Pokémon e Pokémon Ultrasole sono marchi dei rispettivi proprietari. Non sono inclusi codice, dati o risorse del gioco; devi usare una tua copia ottenuta legalmente.\n\nSegnala i problemi nella pagina GitHub Issues di Stars Deluxe, non ad Azahar: i suoi sviluppatori non supportano questa versione modificata.</string>
++    <string name="stars_about">Basato su Azahar, un emulatore 3DS open source.\n\nAlizé è un progetto amatoriale non ufficiale e senza scopo di lucro. Non è affiliato né approvato da Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. o dal progetto Azahar. Pokémon e Pokémon Ultrasole sono marchi dei rispettivi proprietari. Non sono inclusi codice, dati o risorse del gioco; devi usare una tua copia ottenuta legalmente.\n\nSegnala i problemi nella pagina GitHub Issues di Alizé, non ad Azahar: i suoi sviluppatori non supportano questa versione modificata.</string>
+     <string name="stars_old_state">Stato salvato vecchio: le correzioni più recenti sono disattivate. Riavvia e carica il salvataggio del gioco.</string>
+     <string name="stars_controls_over_menus">Controlli a schermo sopra i menu</string>
+-    <string name="stars_crash_switched_gles">Stars Deluxe si è chiuso durante l\'ultimo avvio, quindi è passato a OpenGL ES (Impostazioni &gt; Grafica &gt; API grafica). Riavvio in corso...</string>
+-    <string name="stars_crash_no_autostart">Stars Deluxe si è chiuso durante l\'ultimo avvio, quindi non si è avviato da solo. Controlla Impostazioni &gt; Grafica (prova OpenGL ES), poi avvia Ultrasole dall\'elenco.</string>
++    <string name="stars_crash_switched_gles">Alizé si è chiuso durante l\'ultimo avvio, quindi è passato a OpenGL ES (Impostazioni &gt; Grafica &gt; API grafica). Riavvio in corso...</string>
++    <string name="stars_crash_no_autostart">Alizé si è chiuso durante l\'ultimo avvio, quindi non si è avviato da solo. Controlla Impostazioni &gt; Grafica (prova OpenGL ES), poi avvia Ultrasole dall\'elenco.</string>
+     <string name="stars_light_defaults">Impostazioni più leggere per questo telefono: CPU %1$d%%, risoluzione %2$dx, 30 fps nel mondo di gioco (per cambiarle: Impostazioni &gt; Grafica e Sistema).</string>
+     <string name="stars_update_unreadable_title">Impossibile leggere l\'aggiornamento v1.2</string>
+-    <string name="stars_update_unreadable_encrypted">L\'aggiornamento v1.2 di Ultrasole è installato, ma il suo contenuto è ancora criptato, quindi il gioco partirebbe come v1.0 e Stars Deluxe non può avviarsi.\n\nInstalla una copia funzionante dell\'aggiornamento con Installa file CIA (sostituisce questa). La migliore è quella estratta dal tuo 3DS.</string>
+-    <string name="stars_update_unreadable_format">L\'aggiornamento v1.2 di Ultrasole è installato, ma il suo contenuto non è in un formato che l\'emulatore può aprire, quindi il gioco partirebbe come v1.0 e Stars Deluxe non può avviarsi.\n\nInstalla una copia funzionante dell\'aggiornamento con Installa file CIA (sostituisce questa). La migliore è quella estratta dal tuo 3DS.</string>
++    <string name="stars_update_unreadable_encrypted">L\'aggiornamento v1.2 di Ultrasole è installato, ma il suo contenuto è ancora criptato, quindi il gioco partirebbe come v1.0 e Alizé non può avviarsi.\n\nInstalla una copia funzionante dell\'aggiornamento con Installa file CIA (sostituisce questa). La migliore è quella estratta dal tuo 3DS.</string>
++    <string name="stars_update_unreadable_format">L\'aggiornamento v1.2 di Ultrasole è installato, ma il suo contenuto non è in un formato che l\'emulatore può aprire, quindi il gioco partirebbe come v1.0 e Alizé non può avviarsi.\n\nInstalla una copia funzionante dell\'aggiornamento con Installa file CIA (sostituisce questa). La migliore è quella estratta dal tuo 3DS.</string>
+     <string name="stars_update_installed_start_from_list">Aggiornamento v1.2 di Ultrasole installato. Avvia Pokémon Ultrasole dall\'elenco.</string>
+-    <string name="stars_update_installed_starting">Aggiornamento v1.2 di Ultrasole installato: avvio di Stars Deluxe...</string>
++    <string name="stars_update_installed_starting">Aggiornamento v1.2 di Ultrasole installato: avvio di Alizé...</string>
+     <string name="stars_storage_internal">Memoria interna</string>
+     <string name="stars_storage_sd_card">Scheda SD</string>
+     <string name="stars_update_unconfirmed_title">Impossibile confermare l\'aggiornamento v1.2</string>
+-    <string name="stars_update_unconfirmed_message">Stars Deluxe non ha trovato l\'aggiornamento v1.2 di Ultrasole dove l\'emulatore lo installa, quindi Ultrasole potrebbe partire come v1.0 (schermo nero all\'avvio).\n\nL\'aggiornamento è un file CIA a sé di circa 67 MB, per Ultrasole (non Ultraluna). Installalo con Installa file CIA. Un file di diversi GB è il gioco stesso: mettilo invece nella tua cartella dei giochi, non va installato.\n\nSe sei sicuro che l\'aggiornamento sia installato, puoi avviarlo comunque.</string>
++    <string name="stars_update_unconfirmed_message">Alizé non ha trovato l\'aggiornamento v1.2 di Ultrasole dove l\'emulatore lo installa, quindi Ultrasole potrebbe partire come v1.0 (schermo nero all\'avvio).\n\nL\'aggiornamento è un file CIA a sé di circa 67 MB, per Ultrasole (non Ultraluna). Installalo con Installa file CIA. Un file di diversi GB è il gioco stesso: mettilo invece nella tua cartella dei giochi, non va installato.\n\nSe sei sicuro che l\'aggiornamento sia installato, puoi avviarlo comunque.</string>
+     <string name="stars_start_anyway">Avvia comunque</string>
+ </resources>
+diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
+new file mode 100644
+index 0000000..6a0e60f
+--- /dev/null
++++ b/src/android/app/src/main/res/values/alize_strings.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="alize_home_title">Ready to set off?</string>
++    <string name="alize_continue">Continue</string>
++    <string name="alize_play">Play</string>
++    <string name="alize_pick">Pick a game below</string>
++</resources>
+diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
+index a36cf86..5efee6b 100644
+--- a/src/android/app/src/main/res/values/ic_launcher_background.xml
++++ b/src/android/app/src/main/res/values/ic_launcher_background.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <color name="ic_launcher_background">#363370</color>
+-</resources>
+\ No newline at end of file
++    <color name="ic_launcher_background">#17505B</color>
++</resources>
+diff --git a/src/android/app/src/main/res/values/stars_styles.xml b/src/android/app/src/main/res/values/stars_styles.xml
+index fb865c8..7424655 100644
+--- a/src/android/app/src/main/res/values/stars_styles.xml
++++ b/src/android/app/src/main/res/values/stars_styles.xml
+@@ -12,28 +12,28 @@
+ 
+     <!-- The app's own pages (settings, cheats...): the pause menu's navy and gold. -->
+     <style name="ThemeOverlay.Stars" parent="">
+-        <item name="colorPrimary">#FFFFC93C</item>
+-        <item name="colorOnPrimary">#FF0E1B2E</item>
+-        <item name="colorPrimaryContainer">#FF2A3B5C</item>
++        <item name="colorPrimary">#FFFFC857</item>
++        <item name="colorOnPrimary">#FF0A1F2B</item>
++        <item name="colorPrimaryContainer">#FF1D4A55</item>
+         <item name="colorOnPrimaryContainer">#FFFFFFFF</item>
+-        <item name="colorSecondary">#FFFFC93C</item>
+-        <item name="colorOnSecondary">#FF0E1B2E</item>
+-        <item name="colorSecondaryContainer">#FF2A3B5C</item>
++        <item name="colorSecondary">#FFFFC857</item>
++        <item name="colorOnSecondary">#FF0A1F2B</item>
++        <item name="colorSecondaryContainer">#FF1D4A55</item>
+         <item name="colorOnSecondaryContainer">#FFFFFFFF</item>
+         <item name="colorTertiary">#FF3FC1C9</item>
+-        <item name="android:colorBackground">#FF0E1B2E</item>
++        <item name="android:colorBackground">#FF0A1F2B</item>
+         <item name="colorOnBackground">#FFFFFFFF</item>
+-        <item name="colorSurface">#FF0E1B2E</item>
++        <item name="colorSurface">#FF0A1F2B</item>
+         <item name="colorOnSurface">#FFFFFFFF</item>
+-        <item name="colorSurfaceVariant">#FF1B2B45</item>
++        <item name="colorSurfaceVariant">#FF14363F</item>
+         <item name="colorOnSurfaceVariant">#FFC8D2E0</item>
+-        <item name="colorSurfaceContainerLowest">#FF0A1524</item>
+-        <item name="colorSurfaceContainerLow">#FF122238</item>
+-        <item name="colorSurfaceContainer">#FF16263F</item>
+-        <item name="colorSurfaceContainerHigh">#FF1B2B45</item>
+-        <item name="colorSurfaceContainerHighest">#FF22334F</item>
+-        <item name="colorOutline">#FF3A4D6B</item>
+-        <item name="colorOutlineVariant">#FF2A3B5C</item>
++        <item name="colorSurfaceContainerLowest">#FF07161F</item>
++        <item name="colorSurfaceContainerLow">#FF0D2833</item>
++        <item name="colorSurfaceContainer">#FF10303B</item>
++        <item name="colorSurfaceContainerHigh">#FF14363F</item>
++        <item name="colorSurfaceContainerHighest">#FF1A424D</item>
++        <item name="colorOutline">#FF3B6770</item>
++        <item name="colorOutlineVariant">#FF1D4A55</item>
+         <!-- No gold surface tint: Material blends colorPrimary into raised surfaces, which
+              turned the navy dialogs grey-brown. -->
+         <item name="elevationOverlayEnabled">false</item>
+@@ -41,18 +41,18 @@
+              (a raw value resolved to resource 0 and crashed the home screen's navigation rail). -->
+         <item name="android:textColorPrimary">@color/stars_text_primary</item>
+         <item name="android:textColorSecondary">@color/stars_text_secondary</item>
+-        <item name="android:statusBarColor">#FF0E1B2E</item>
+-        <item name="android:navigationBarColor">#FF0E1B2E</item>
++        <item name="android:statusBarColor">#FF0A1F2B</item>
++        <item name="android:navigationBarColor">#FF0A1F2B</item>
+     </style>
+ 
+     <!-- In-game dialogs (Close Game, Save States...): navy and gold like the pause menu. -->
+     <style name="StarsDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+-        <item name="colorSurface">#FF0E1B2E</item>
+-        <item name="colorSurfaceContainerHigh">#FF0E1B2E</item>
++        <item name="colorSurface">#FF0A1F2B</item>
++        <item name="colorSurfaceContainerHigh">#FF0A1F2B</item>
+         <item name="elevationOverlayEnabled">false</item>
+         <item name="colorOnSurface">#FFFFFFFF</item>
+         <item name="colorOnSurfaceVariant">#FFC8D2E0</item>
+-        <item name="colorPrimary">#FFFFC93C</item>
++        <item name="colorPrimary">#FFFFC857</item>
+         <item name="android:textColorPrimary">#FFFFFFFF</item>
+         <item name="materialAlertDialogTitleTextStyle">@style/StarsDialogTitle</item>
+         <item name="materialAlertDialogBodyTextStyle">@style/StarsDialogBody</item>
+@@ -71,7 +71,7 @@
+     </style>
+     <style name="StarsDialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+         <item name="android:fontFamily">@font/nunito</item>
+-        <item name="android:textColor">#FFFFC93C</item>
++        <item name="android:textColor">#FFFFC857</item>
+     </style>
+     <style name="StarsDialogShape">
+         <item name="cornerFamily">rounded</item>
+diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
+index 1ab69aa..62b7c1c 100644
+--- a/src/android/app/src/main/res/values/strings.xml
++++ b/src/android/app/src/main/res/values/strings.xml
+@@ -2,24 +2,24 @@
+ <resources>
+ 
+     <!-- General application strings -->
+-    <string name="app_name" translatable="false">Stars Deluxe</string>
++    <string name="app_name" translatable="false">Alizé</string>
+     <string name="app_disclaimer">This software will run applications for the Nintendo 3DS handheld game console. No game titles are included.\n\nBefore you can begin with emulating, please select a folder to store Azahar\'s user data in.\n\nWhat\'s this:\n<a href='https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage'>Wiki - Citra Android user data and storage</a></string>
+-    <string name="app_notification_channel_name" translatable="false">Stars Deluxe</string>
++    <string name="app_notification_channel_name" translatable="false">Alizé</string>
+     <string name="app_notification_channel_id" translatable="false">Azahar</string>
+-    <string name="app_notification_channel_description">Stars Deluxe notifications</string>
+-    <string name="app_notification_running">Stars Deluxe is running</string>
+-    <string name="app_game_install_description">Next, you will need to select an Applications Folder. Stars Deluxe will display all of the 3DS ROMs inside of the selected folder in the app.\n\nCIA ROMs, updates and DLC will need to be installed separately by clicking on the folder icon and selecting Install CIA.</string>
++    <string name="app_notification_channel_description">Alizé notifications</string>
++    <string name="app_notification_running">Alizé is running</string>
++    <string name="app_game_install_description">Next, you will need to select an Applications Folder. Alizé will display all of the 3DS ROMs inside of the selected folder in the app.\n\nCIA ROMs, updates and DLC will need to be installed separately by clicking on the folder icon and selecting Install CIA.</string>
+ 
+     <!-- Home Strings -->
+     <string name="grid_menu_core_settings">Settings</string>
+     <string name="home_options">Options</string>
+     <string name="home_search">Search</string>
+-    <string name="home_games">Applications</string>
++    <string name="home_games">Games</string>
+     <string name="settings_description">Configure emulator settings</string>
+     <string name="install_game_content">Install CIA file</string>
+     <string name="install_game_content_description">Install applications, updates or DLC</string>
+     <string name="share_log">Share Log</string>
+-    <string name="share_log_description">Share Stars Deluxe\'s log file to debug issues</string>
++    <string name="share_log_description">Share Alizé\'s log file to debug issues</string>
+     <string name="gpu_driver_manager">GPU Driver Manager</string>
+     <string name="install_gpu_driver">Install GPU driver</string>
+     <string name="install_gpu_driver_description">Install alternative drivers for potentially better performance or accuracy</string>
+@@ -28,16 +28,16 @@
+     <string name="custom_driver_not_supported_description">Custom driver loading isn\'t currently supported for this device.\nCheck this option again in the future to see if support was added!</string>
+     <string name="share_log_not_found">No log file found</string>
+     <string name="select_games_folder">Select Applications Folder</string>
+-    <string name="select_games_folder_description">Allows Stars Deluxe to populate the application list</string>
++    <string name="select_games_folder_description">Allows Alizé to populate the application list</string>
+     <string name="about">About</string>
+     <string name="citra_description">An open-source 3DS emulator</string>
+     <string name="stars_export_logs">Export logs</string>
+     <string name="stars_export_logs_done">Logs saved to reports/%1$s</string>
+     <string name="stars_export_logs_failed">Couldn\'t save the logs: %1$s</string>
+-    <string name="stars_about">Built on Azahar, an open-source 3DS emulator.\n\nStars Deluxe is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. or the Azahar project. Pokémon and Pokémon Ultra Sun are trademarks of their owners. No game code, data or assets are included; you must use your own legally obtained copy.\n\nReport problems on Stars Deluxe\'s GitHub Issues page, not to Azahar: its developers don\'t support this modified build.</string>
++    <string name="stars_about">Built on Stars Deluxe (github.com/bigslayerrr/stars-deluxe), USUM One Screen and Azahar, all open source (GPL).\n\nAlizé is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. or the Azahar project. Pokémon and Pokémon Ultra Sun are trademarks of their owners. No game code, data or assets are included; you must use your own legally obtained copy.\n\nThis is a modified personal build: don\'t report its problems to Azahar or Stars Deluxe.</string>
+     <string name="about_description">Build version, credits, and more</string>
+     <string name="games_dir_selected">Application directory selected</string>
+-    <string name="select_citra_user_folder_home_description">Changes the files that Stars Deluxe uses to load applications</string>
++    <string name="select_citra_user_folder_home_description">Changes the files that Alizé uses to load applications</string>
+     <string name="theme_and_color_description">Modify the look of the app</string>
+     <string name="install_cia_title">Install CIA</string>
+ 
+@@ -75,7 +75,7 @@
+ 
+     <!-- Setup strings -->
+     <string name="welcome">Welcome!</string>
+-    <string name="welcome_description">A few quick steps (file access, your folders, the v1.2 update) and &lt;b>Stars Deluxe&lt;/b> starts Pokémon Ultra Sun by itself from then on.&lt;br>&lt;br>An unofficial fan project, not affiliated with Nintendo or The Pokémon Company. You need your own copy of the game.</string>
++    <string name="welcome_description">A few quick steps: file access, your folders, then your game\'s v1.2 update. After that your games are waiting on the home page.&lt;br>&lt;br>An unofficial fan project, not affiliated with Nintendo or The Pokémon Company. You need your own copy of the game.</string>
+     <string name="get_started">Get started</string>
+     <string name="step_complete">Complete!</string>
+     <string name="games">Applications</string>
+@@ -87,15 +87,15 @@
+     <string name="notifications_description">Grant the notification permission with the button below.</string>
+     <string name="give_permission">Grant permission</string>
+     <string name="notification_warning">Skip granting the notification permission?</string>
+-    <string name="notification_warning_description">Stars Deluxe won\'t be able to notify you of important information.</string>
++    <string name="notification_warning_description">Alizé won\'t be able to notify you of important information.</string>
+     <string name="filesystem_permission_warning">Missing Permissions</string>
+-    <string name="filesystem_permission_warning_description">Stars Deluxe requires permission to manage files on this device in order to store and manage its data.\n\nPlease grant the \"Filesystem\" permission before continuing.</string>
++    <string name="filesystem_permission_warning_description">Alizé requires permission to manage files on this device in order to store and manage its data.\n\nPlease grant the \"Filesystem\" permission before continuing.</string>
+     <string name="camera_permission">Camera</string>
+     <string name="camera_permission_description">Grant the camera permission below to emulate the 3DS camera.</string>
+     <string name="microphone_permission">Microphone</string>
+     <string name="microphone_permission_description">Grant the microphone permission below to emulate the 3DS microphone.</string>
+     <string name="filesystem_permission">Filesystem</string>
+-    <string name="filesystem_permission_description">Grant the filesystem permission below to allow Stars Deluxe to store files.</string>
++    <string name="filesystem_permission_description">Grant the filesystem permission below to allow Alizé to store files.</string>
+     <string name="permission_denied">Permission denied</string>
+     <string name="add_games_warning">Skip selecting applications folder?</string>
+     <string name="add_games_warning_description">Software won\'t be displayed in the Applications list if a folder isn\'t selected.</string>
+@@ -114,14 +114,14 @@
+     <string name="use_prior_lime3ds_directory">Use Prior Lime3DS Directory</string>
+     <string name="select">Select</string>
+     <string name="cannot_skip">You can\'t skip setting up the user folder</string>
+-    <string name="cannot_skip_directory_description">This step is required to allow Stars Deluxe to work. Please select a directory and then you can continue.</string>
++    <string name="cannot_skip_directory_description">This step is required to allow Alizé to work. Please select a directory and then you can continue.</string>
+     <string name="selecting_user_directory_without_write_permissions">You have lost write permissions on your <a href="https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage">user data</a> directory, where saves and other information are stored. This can happen after some app or Android updates. Please re-select the directory to regain permissions so you can continue.</string>
+     <string name="invalid_selection">Invalid Selection</string>
+     <string name="invalid_user_directory">The user directory selection was invalid.\nPlease re-select the user directory, ensuring that you navigate to it from the root of your device\'s storage.</string>
+-    <string name="filesystem_permission_lost">Stars Deluxe has lost permission to manage files on this device. This can happen after some app or Android updates. Please re-grant this permission on the next screen to continue using the app.</string>
++    <string name="filesystem_permission_lost">Alizé has lost permission to manage files on this device. This can happen after some app or Android updates. Please re-grant this permission on the next screen to continue using the app.</string>
+     <string name="cannot_skip_directory_help" translatable="false">https://github.com/azahar-emu/azahar/wiki/Android-User-Data-and-Storage</string>
+     <string name="set_up_theme_settings">Theme Settings</string>
+-    <string name="setup_theme_settings_description">Configure your theme preferences for Stars Deluxe.</string>
++    <string name="setup_theme_settings_description">Configure your theme preferences for Alizé.</string>
+     <string name="setup_set_theme">Set Theme</string>
+ 
+     <!-- Search Strings -->
+@@ -382,7 +382,7 @@
+     <string name="renderer_debug">Debug Renderer</string>
+     <string name="renderer_debug_description">Log additional graphics related debug information. When enabled, game performance will be significantly reduced.</string>
+     <string name="instant_debug_log">Flush Log Output on Every Message</string>
+-    <string name="instant_debug_log_description">Immediately commits the debug log to file. Use this if Stars Deluxe crashes and the log output is being cut.</string>
++    <string name="instant_debug_log_description">Immediately commits the debug log to file. Use this if Alizé crashes and the log output is being cut.</string>
+     <string name="delay_start_lle_modules">Delay Start With LLE Modules</string>
+     <string name="delay_start_lle_modules_description">Delays the start of the app when LLE modules are enabled.</string>
+     <string name="deterministic_async_operations">Deterministic Async Operations</string>
+@@ -600,7 +600,7 @@
+     <string name="write_permission_needed">You need to allow write access to external storage for the emulator to work</string>
+     <string name="load_settings">Loading Settings…</string>
+ 
+-    <string name="external_storage_not_mounted">The external storage needs to be available in order to use Stars Deluxe</string>
++    <string name="external_storage_not_mounted">The external storage needs to be available in order to use Alizé</string>
+ 
+     <string name="select_dir">Select This Directory</string>
+     <string name="empty_gamelist">No files were found or no game directory has been selected yet.</string>
+@@ -649,7 +649,7 @@
+     <string name="unsupported_encrypted">Unsupported encrypted application</string>
+     <string name="invalid_system_mode">Invalid system mode</string>
+     <string name="invalid_system_mode_message">New 3DS exclusive applications cannot be loaded without enabling the New 3DS mode.</string>
+-    <string name="savestate_build_mismatch_message"><![CDATA[This save state was made by a different Stars Deluxe build (<b>%1$s</b>), so it can\'t be loaded here.<br/><br/>Save states are tied to the build that made them. Your in-game save is not affected; to keep progress that only exists in this save state, load it in that build and save in the game.]]></string>
++    <string name="savestate_build_mismatch_message"><![CDATA[This save state was made by a different Alizé build (<b>%1$s</b>), so it can\'t be loaded here.<br/><br/>Save states are tied to the build that made them. Your in-game save is not affected; to keep progress that only exists in this save state, load it in that build and save in the game.]]></string>
+ 
+     <!-- Disk Shader Cache -->
+     <string name="preparing_shaders">Preparing Shaders</string>
+@@ -1127,17 +1127,17 @@
+     <string name="update_check_channel_prerelease">Prerelease</string>
+ 
+     <!-- Stars Deluxe: dialogs and toasts, translated in values-es/pt-rBR/de/it stars_strings.xml (Job 30) -->
+-    <string name="stars_crash_switched_gles">Stars Deluxe closed while starting last time, so it switched to OpenGL ES (Settings &gt; Graphics &gt; Graphics API). Starting again...</string>
+-    <string name="stars_crash_no_autostart">Stars Deluxe closed while starting last time, so it didn\'t start by itself. Check Settings &gt; Graphics (try OpenGL ES), then start Ultra Sun from the list.</string>
++    <string name="stars_crash_switched_gles">Alizé closed while starting last time, so it switched to OpenGL ES (Settings &gt; Graphics &gt; Graphics API). Starting again...</string>
++    <string name="stars_crash_no_autostart">Alizé closed while starting last time, so it didn\'t start by itself. Check Settings &gt; Graphics (try OpenGL ES), then start Ultra Sun from the list.</string>
+     <string name="stars_light_defaults">Lighter settings for this phone: CPU %1$d%%, %2$dx resolution, 30 fps overworld (Settings &gt; Graphics and System to change them).</string>
+     <string name="stars_update_unreadable_title">The v1.2 update can\'t be read</string>
+-    <string name="stars_update_unreadable_encrypted">The Ultra Sun v1.2 update is installed, but its contents are still encrypted, so the game would run as v1.0 and Stars Deluxe can\'t start.\n\nInstall a working copy of the update with Install CIA file (it replaces this one). The best one is dumped from your own 3DS.</string>
+-    <string name="stars_update_unreadable_format">The Ultra Sun v1.2 update is installed, but its contents aren\'t in a form the emulator can open, so the game would run as v1.0 and Stars Deluxe can\'t start.\n\nInstall a working copy of the update with Install CIA file (it replaces this one). The best one is dumped from your own 3DS.</string>
++    <string name="stars_update_unreadable_encrypted">The Ultra Sun v1.2 update is installed, but its contents are still encrypted, so the game would run as v1.0 and Alizé can\'t start.\n\nInstall a working copy of the update with Install CIA file (it replaces this one). The best one is dumped from your own 3DS.</string>
++    <string name="stars_update_unreadable_format">The Ultra Sun v1.2 update is installed, but its contents aren\'t in a form the emulator can open, so the game would run as v1.0 and Alizé can\'t start.\n\nInstall a working copy of the update with Install CIA file (it replaces this one). The best one is dumped from your own 3DS.</string>
+     <string name="stars_update_installed_start_from_list">Ultra Sun v1.2 update installed. Start Pokémon Ultra Sun from the list.</string>
+-    <string name="stars_update_installed_starting">Ultra Sun v1.2 update installed: starting Stars Deluxe...</string>
++    <string name="stars_update_installed_starting">Ultra Sun v1.2 update installed: starting Alizé...</string>
+     <string name="stars_storage_internal">Internal storage</string>
+     <string name="stars_storage_sd_card">SD card</string>
+     <string name="stars_update_unconfirmed_title">Couldn\'t confirm the v1.2 update</string>
+-    <string name="stars_update_unconfirmed_message">Stars Deluxe couldn\'t find the Ultra Sun v1.2 update where the emulator installs it, so Ultra Sun may run as v1.0 (a black screen at start).\n\nThe update is its own CIA file of about 67 MB, for Ultra Sun (not Ultra Moon). Install it with Install CIA file. A file of several GB is the game itself: put that one in your games folder instead, it doesn\'t need installing.\n\nIf you\'re sure the update is installed, you can start anyway.</string>
++    <string name="stars_update_unconfirmed_message">Alizé couldn\'t find the Ultra Sun v1.2 update where the emulator installs it, so Ultra Sun may run as v1.0 (a black screen at start).\n\nThe update is its own CIA file of about 67 MB, for Ultra Sun (not Ultra Moon). Install it with Install CIA file. A file of several GB is the game itself: put that one in your games folder instead, it doesn\'t need installing.\n\nIf you\'re sure the update is installed, you can start anyway.</string>
+     <string name="stars_start_anyway">Start anyway</string>
+ </resources>
+diff --git a/src/android/app/src/main/res/values/themes.xml b/src/android/app/src/main/res/values/themes.xml
+index 697a0af..d4ed7ed 100644
+--- a/src/android/app/src/main/res/values/themes.xml
++++ b/src/android/app/src/main/res/values/themes.xml
+@@ -4,7 +4,7 @@
+     <style name="Theme.Citra.Splash.Main" parent="Theme.SplashScreen">
+         <!-- Stars Deluxe: the star logo picture on its own night-sky colour, not Azahar's logo. -->
+         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_stars_deluxe_art</item>
++        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_alize</item>
+         <item name="postSplashScreenTheme">@style/Theme.Citra.Blue</item>
+     </style>
+ 
