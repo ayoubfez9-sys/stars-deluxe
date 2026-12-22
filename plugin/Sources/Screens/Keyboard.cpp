@@ -529,6 +529,12 @@ namespace OneScreen
     {
         s_frames++;
 
+        // The game's text language (Lang.cpp's byte): the keys' characters follow it (French
+        // AZERTY, German QWERTZ, Spanish and Italian accents; KeyboardGrid.cpp).
+        u8 language = 0xFF;
+        if (Process::Read8(0x671A10, language) && language <= 9)
+            KeyboardSetLanguage(language);
+
         // Find or follow the game's keyboard.
         KeyboardGame game;
         bool found = ReadGame(sceneManager, s_path, game);

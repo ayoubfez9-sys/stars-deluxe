@@ -417,6 +417,7 @@ namespace Screens
         m_stable = 0;
         m_pending = false;
         m_pendingFrames = 0;
+        m_refusing = m_refused = 0;
         m_queued = nullptr;
         m_note.clear();
         m_popup = false;
@@ -1006,9 +1007,33 @@ namespace Screens
             m_pending = false;
             m_note.clear();
         }
+        // A move the game refuses (Torment, Disable, Taunt, Choice items, Assault Vest): it stays on
+        // its move list and types the reason in its message window, which this menu covers. The
+        // taps used to go on for 5 s and then said only "The game refused that move" (satoshimarius,
+        // Totem Togedemaru's Skarmory knows Torment, beta.33). Stop at once and show its words.
+        if (m_refused > 0 && (--m_refused == 0 || pressed != 0))
+            m_refused = 0;
+        if (m_pending && m_page == BattlePage::Moves && m_turnSent)
+        {
+            m_refusing = !snap.promptText.empty() && (m_refusing > 0 || snap.promptText != m_sentText) ? m_refusing + 1 : 0;
+            if (m_refusing > RefusedSettleFrames)
+            {
+                m_pending = false;
+                m_refusing = 0;
+                m_turnSent = false;
+                m_refused = RefusedShowFrames;
+                if (!UI::Record::HostActive())
+                    m_note = snap.promptText;   // no HD message box there: the menu's own line
+                if (snap.actionRunning)
+                    out.action = "cancel";
+                return out;
+            }
+        }
         // A Run the game refused (trapped) is known once its single tap has had its 90 frames.
         const bool runRefused = m_pendingRun && !snap.actionRunning && m_pendingFrames > 100;
-        if (m_pending && (++m_pendingFrames > PendingFrames || runRefused))
+        // A move's taps that ran out: the choice is the player's again at once.
+        const bool gaveUp = m_page == BattlePage::Moves && m_turnSent && !snap.actionRunning && m_pendingFrames > 120;
+        if (m_pending && (++m_pendingFrames > PendingFrames || runRefused || gaveUp))
         {
             // The action gave up (it logs why); let the player choose again.
             m_pending = false;
@@ -1278,6 +1303,9 @@ namespace Screens
             m_queued = nullptr;
             m_pending = true;
             m_pendingFrames = 0;
+            m_sentText = snap.promptText;
+            m_refusing = 0;
+            m_refused = 0;
         }
         return out;
     }

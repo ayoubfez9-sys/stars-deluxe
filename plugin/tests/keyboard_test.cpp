@@ -162,6 +162,31 @@ static void TestText(void)
     CHECK(KeyboardKeyText(K("space"), false) == " ");
     CHECK(KeyboardKeyText(K("delete"), false).empty());
     CHECK(KeyboardKeyText(-1, false).empty());
+
+    // The game's other languages put their own characters on the same keys (didier_92579,
+    // French: m typed ".", "." typed "é", é typed "â").
+    KeyboardSetLanguage(3);   // French, AZERTY
+    CHECK(KeyboardKeyText(K("q"), false) == "a");
+    CHECK(KeyboardKeyText(K("a"), false) == "q");
+    CHECK(KeyboardKeyText(K("m"), false) == ".");
+    CHECK(KeyboardKeyText(K("period"), false) == "\u00E9");
+    CHECK(KeyboardKeyText(K("e_acute"), false) == "\u00E2");
+    CHECK(KeyboardKeyText(K("e_acute"), true) == "\u00C2");
+    CHECK(KeyboardKeyText(K("excl"), false) == "1");
+    CHECK(KeyboardKeyText(K("excl"), true) == "\u2642");
+    CHECK(KeyboardKeyText(K("0"), true) == "\u2019");
+    KeyboardSetLanguage(5);   // German, QWERTZ
+    CHECK(KeyboardKeyText(K("y"), false) == "z");
+    CHECK(KeyboardKeyText(K("z"), true) == "Y");
+    CHECK(KeyboardKeyText(K("0"), false) == "\u00DF");
+    KeyboardSetLanguage(4);   // Italian
+    CHECK(KeyboardKeyText(K("quote_close"), true) == "\u00D9");
+    KeyboardSetLanguage(6);   // Spanish
+    CHECK(KeyboardKeyText(K("apostrophe"), false) == "\u00F1");
+    KeyboardSetLanguage(1);   // Japanese: the English page
+    CHECK(KeyboardKeyText(K("m"), false) == "m");
+    KeyboardSetLanguage(2);
+    CHECK(KeyboardKeyText(K("excl"), false) == "!");
 }
 
 static void TestPress(void)

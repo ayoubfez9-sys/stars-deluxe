@@ -45116,7 +45116,7 @@ index e1a3bc11a..18611a83e 100644
  
          isCancelable = false
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 63430daba..97bf2f9d0 100644
+index 63430daba..273a6eba2 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -217,6 +217,16 @@ class EmulationFragment :
@@ -45291,7 +45291,24 @@ index 63430daba..97bf2f9d0 100644
      }
  
      private val applyCutoutInsets: (View, WindowInsetsCompat) -> WindowInsetsCompat = {
-@@ -1665,6 +1700,11 @@ class EmulationFragment :
+@@ -1653,10 +1688,14 @@ class EmulationFragment :
+         ->
+         val cutout = windowInsets.displayCutout
+         val mlp = v.layoutParams as ViewGroup.MarginLayoutParams?
++        // Stars Deluxe: the same margin on both sides, so the picture stays centred. With the
++        // cutout's own insets, a punch-hole at one side left a black bar there only and pushed the
++        // picture and buttons toward the other edge (Galaxy S24 Ultra, test.11.4).
++        val side = maxOf(cutout?.safeInsetLeft ?: 0, cutout?.safeInsetRight ?: 0)
+         mlp?.setMargins(
+-            cutout?.safeInsetLeft ?: 0,
++            side,
+             cutout?.safeInsetTop ?: 0,
+-            cutout?.safeInsetRight ?: 0,
++            side,
+             cutout?.safeInsetBottom ?: 0
+         )
+         windowInsets
+@@ -1665,6 +1704,11 @@ class EmulationFragment :
      private fun setInsets() {
          if (!BooleanSetting.EXPAND_TO_CUTOUT_AREA.boolean) {
              ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceEmulation, applyCutoutInsets)
@@ -45897,10 +45914,29 @@ index 000000000..03042ef78
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-index 06c5ff286..184b99097 100644
+index 06c5ff286..6c4c063cd 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-@@ -78,11 +78,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -56,8 +56,16 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+     private var touchscreenPointerId = -1
+ 
+     init {
+-        if (!preferences.getBoolean("OverlayInit", false)) {
+-            defaultOverlay()
++        // Stars Deluxe: the default layout is placed once the view has its size, which leaves out the
++        // display cutout; placed here, it spread over the whole width and A went half off the
++        // screen (Galaxy S24 Ultra, test.11.4). It then follows the view (followViewSize).
++        addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
++            if (r - l > 0 && b - t > 0 && (r - l != orr - ol || b - t != ob - ot)) {
++                if (!preferences.getBoolean("OverlayInit", false)) defaultOverlay()
++                followViewSize()
++                refreshControls()
++                invalidate()
++            }
+         }
+ 
+         // Reset 3ds touchscreen pointer ID
+@@ -78,11 +86,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
  
      override fun draw(canvas: Canvas) {
          super.draw(canvas)
@@ -45923,7 +45959,7 @@ index 06c5ff286..184b99097 100644
      private fun swapScreen() {
          val isEnabled = !EmulationMenuSettings.swapScreens
          EmulationMenuSettings.swapScreens = isEnabled
-@@ -301,7 +312,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -301,7 +320,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                      }
                  }
  
@@ -45932,6 +45968,63 @@ index 06c5ff286..184b99097 100644
                      NativeLibrary.onTouchEvent(xPosition.toFloat(), yPosition.toFloat(), true)
                  }
              }
+@@ -677,6 +696,31 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+             .apply()
+     }
+ 
++    // Stars Deluxe: a default layout nobody moved belongs to the view's size, whichever size it was
++    // placed for: the whole screen, the screen less a cutout on one side (test.11.5 kept that one
++    // and A stayed half cut off, S24 Ultra), or another display. It is one when every control sits
++    // at the default's spot for a single width and height; then it is placed again. A layout the
++    // player changed, even one button of it, is left alone.
++    private fun followViewSize() {
++        val landscape = width > height
++        val isKey = { key: String ->
++            (key.endsWith("-X") || key.endsWith("-Y")) && key.contains("-Portrait") != landscape
++        }
++        val old = preferences.all.filterKeys(isKey).filterValues { it is Float }.mapValues { it.value as Float }
++        if (landscape) defaultOverlayLandscape() else defaultOverlayPortrait()
++        val now = preferences.all.filterKeys(isKey).filterValues { it is Float }.mapValues { it.value as Float }
++        val a = NativeLibrary.ButtonType.BUTTON_A.toString() + if (landscape) "" else "-Portrait"
++        val scale = listOf("-X", "-Y").associateWith { (old[a + it] ?: return) / (now[a + it] ?: return) }
++        val untouched = old.all { (key, value) ->
++            val placed = now[key] ?: return@all true
++            kotlin.math.abs(value - placed * scale.getValue(key.takeLast(2))) < 1.5f
++        }
++        if (untouched) return
++        val editor = preferences.edit()
++        old.forEach { (key, value) -> editor.putFloat(key, value) }
++        editor.apply()
++    }
++
+     fun resetButtonPlacement() {
+         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+         if (isLandscape) {
+@@ -697,6 +741,12 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+         val marginsY = (cutout?.safeInsetTop?.plus(cutout.safeInsetBottom)) ?: 0
+         var maxX = outMetrics.widthPixels.toFloat() - marginsX
+         var maxY = outMetrics.heightPixels.toFloat() - marginsY
++        // Stars Deluxe: laid out in this orientation, the view itself is the area (its margins are
++        // the cutout's, made equal on both sides).
++        if (width > height && height > 0) {
++            maxX = width.toFloat()
++            maxY = height.toFloat()
++        }
+         // Height and width changes depending on orientation. Use the larger value for height.
+         if (maxY > maxX) {
+             val tmp = maxX
+@@ -856,6 +906,11 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+         val marginsY = (cutout?.safeInsetTop?.plus(cutout.safeInsetBottom)) ?: 0
+         var maxX = outMetrics.widthPixels.toFloat() - marginsX
+         var maxY = outMetrics.heightPixels.toFloat() - marginsY
++        // Stars Deluxe: as in defaultOverlayLandscape.
++        if (height > width && width > 0) {
++            maxX = width.toFloat()
++            maxY = height.toFloat()
++        }
+         // Height and width changes depending on orientation. Use the larger value for height.
+         if (maxY < maxX) {
+             val tmp = maxX
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsLogs.kt
 new file mode 100644
 index 000000000..2c8f6fbc0
@@ -62025,10 +62118,10 @@ index 7aeb4bf19..afdc18f2f 100644
      <enum>QAction::AboutRole</enum>
 diff --git a/src/citra_qt/stars_overlay.cpp b/src/citra_qt/stars_overlay.cpp
 new file mode 100644
-index 000000000..beeef4a22
+index 000000000..2a1b9fd06
 --- /dev/null
 +++ b/src/citra_qt/stars_overlay.cpp
-@@ -0,0 +1,2004 @@
+@@ -0,0 +1,2006 @@
 +// Copyright Citra Emulator Project / Azahar Emulator Project
 +// Licensed under GPLv2 or any later version
 +// Refer to the license.txt file included.
@@ -62367,8 +62460,6 @@ index 000000000..beeef4a22
 +        const u64 key = (static_cast<u64>(index) << 32) | static_cast<u32>(std::lround(px * 64.0f));
 +        if (auto it = bitmaps.find(key); it != bitmaps.end())
 +            return it->second.isNull() ? nullptr : &it->second;
-+        if (bitmaps.size() > 3000)
-+            bitmaps.clear();
 +        const auto* c = Cell(index);
 +        const int ink_w = std::min(cell_w, std::max(0, GlyphW(index)));
 +        if (!c || ink_w == 0) {
@@ -62445,6 +62536,10 @@ index 000000000..beeef4a22
 +                           float display, bool round) {
 +        if (runs.size() > 400)
 +            runs.clear();
++        // Emptied between lines only: `placed` below points into it, and emptying it at the 3001st
++        // letter drew freed memory (a crash, most easily while resizing the window).
++        if (bitmaps.size() > 3000)
++            bitmaps.clear();
 +        const float px = s * display;
 +        std::vector<std::pair<const QImage*, float>> placed;
 +        float pen = 0.0f, min_x = 1e9f, max_x = -1e9f;
@@ -65697,6 +65792,35 @@ index 164fc3ed4..ec8bed11a 100644
      }
      return ResultSuccess;
  }
+diff --git a/src/core/hle/service/am/am.cpp b/src/core/hle/service/am/am.cpp
+index 602582161..5b9a7ffa5 100644
+--- a/src/core/hle/service/am/am.cpp
++++ b/src/core/hle/service/am/am.cpp
+@@ -1245,6 +1245,7 @@ InstallStatus InstallCIA(const std::string& path,
+         installFile.Close();
+ 
+         InstallStatus install_res = InstallStatus::Success;
++        const bool is_twl = ((container.GetTitleMetadata().GetTitleID() >> 32) & 0x8000) != 0;
+         for (auto result : installFile.GetInstallResults()) {
+             if (result.type != CIAFile::InstallResult::Type::APP || result.result.IsError()) {
+                 continue;
+@@ -1261,6 +1262,16 @@ InstallStatus InstallCIA(const std::string& path,
+                 LOG_ERROR(Service_AM, "CIA contains encrypted content: {}", path,
+                           result.install_full_path);
+                 install_res = InstallStatus::ErrorEncrypted;
++            } else if (res != Loader::ResultStatus::Success && !is_twl &&
++                       install_res == InstallStatus::Success) {
++                // Stars Deluxe: a damaged or badly converted dump was copied in and reported as
++                // installed; the game list then left it out without a word (tester, Windows
++                // beta.33). DSi titles (not NCCH) can't be checked this way.
++                LOG_ERROR(Service_AM,
++                          "{} was copied, but the installed title can't be read as a 3DS program "
++                          "({}). The file is damaged or was converted wrongly.",
++                          path, result.install_full_path);
++                install_res = InstallStatus::ErrorInvalid;
+             }
+         }
+         if (install_res == InstallStatus::Success) {
 diff --git a/src/core/hle/service/hid/hid.cpp b/src/core/hle/service/hid/hid.cpp
 index 9eb6e6c9d..0dd3be113 100644
 --- a/src/core/hle/service/hid/hid.cpp
@@ -66286,6 +66410,31 @@ index e5bab2260..7bea657fb 100644
      const Material* material = nullptr;
      SurfaceRegions invalid_regions;
      u32 fill_size = 0;
+diff --git a/src/video_core/renderer_opengl/gl_driver.cpp b/src/video_core/renderer_opengl/gl_driver.cpp
+index 1a6a10029..73b018964 100644
+--- a/src/video_core/renderer_opengl/gl_driver.cpp
++++ b/src/video_core/renderer_opengl/gl_driver.cpp
+@@ -8,6 +8,7 @@
+ #include "video_core/custom_textures/custom_format.h"
+ #include "video_core/renderer_opengl/gl_driver.h"
+ #include "video_core/renderer_opengl/gl_vars.h"
++#include "video_core/shader/generator/glsl_shader_decompiler.h"
+ 
+ namespace OpenGL {
+ 
+@@ -200,6 +201,12 @@ void Driver::FindBugs() {
+         bugs |= DriverBug::BrokenClearTexture;
+     }
+ 
++#ifdef __ANDROID__
++    // Stars Deluxe: precise vertex shaders for Mali on OpenGL ES only (glsl_shader_decompiler.h).
++    Pica::Shader::Generator::GLSL::g_precise_vs =
++        is_gles && vendor == Vendor::ARM && gpu_model.find("Mali") != gpu_model.npos;
++#endif
++
+     if (vendor == Vendor::ARM && gpu_model.find("Mali") != gpu_model.npos) {
+         constexpr GLint MIN_TEXTURE_BUFFER_SIZE = static_cast<GLint>((1 << 16));
+         GLint max_texel_buffer_size;
 diff --git a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp b/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
 index fbcf5cecf..504553247 100644
 --- a/src/video_core/renderer_opengl/gl_shader_disk_cache.cpp
@@ -66377,8 +66526,50 @@ index de747c2f0..648be456e 100644
      if (auto* texture = material->textures[u32(MapType::Normal)]) {
          upload(Type::Custom, texture);
      }
+diff --git a/src/video_core/shader/generator/glsl_shader_decompiler.cpp b/src/video_core/shader/generator/glsl_shader_decompiler.cpp
+index 76ffe9bc5..d2f4ac2d4 100644
+--- a/src/video_core/shader/generator/glsl_shader_decompiler.cpp
++++ b/src/video_core/shader/generator/glsl_shader_decompiler.cpp
+@@ -15,6 +15,8 @@
+ 
+ namespace Pica::Shader::Generator::GLSL {
+ 
++bool g_precise_vs = false;
++
+ using nihstro::DestRegister;
+ using nihstro::Instruction;
+ using nihstro::OpCode;
+@@ -846,7 +848,12 @@ private:
+         shader.AddLine("bvec2 conditional_code = bvec2(false);");
+         shader.AddLine("ivec3 address_registers = ivec3(0);");
+         for (int i = 0; i < 16; ++i) {
+-            shader.AddLine("vec4 reg_tmp{} = vec4(0.0, 0.0, 0.0, 1.0);", i);
++            // Stars Deluxe: `precise` (no fused multiply-add) so a Mali driver computes positions the
++            // same way in every program: OpenGL ES on a Mali-G615 still drew dark speckles on lit
++            // models with invariant gl_Position alone; Accurate Multiplication fixed them, slowly.
++            // Mali on OpenGL ES only (g_precise_vs): Adreno drivers crashed on it.
++            shader.AddLine("{}vec4 reg_tmp{} = vec4(0.0, 0.0, 0.0, 1.0);",
++                           g_precise_vs ? "precise " : "", i);
+         }
+         shader.AddNewLine();
+ 
+diff --git a/src/video_core/shader/generator/glsl_shader_decompiler.h b/src/video_core/shader/generator/glsl_shader_decompiler.h
+index 2eb84c7cf..13e99ba88 100644
+--- a/src/video_core/shader/generator/glsl_shader_decompiler.h
++++ b/src/video_core/shader/generator/glsl_shader_decompiler.h
+@@ -17,4 +17,10 @@ std::string DecompileProgram(const Pica::ProgramCode& program_code,
+                              const RegGetter& inputreg_getter, const RegGetter& outputreg_getter,
+                              bool sanitize_mul);
+ 
++// Stars Deluxe: declare the vertex shader's temporaries and outputs `precise` (no fused
++// multiply-add). Only the OpenGL ES renderer on a Mali GPU turns it on (OpenGL::Driver): a
++// Mali-G615 drew dark speckles without it. Adreno drivers closed the app compiling such shaders
++// (test.11.4: Adreno 650 and 710, Vulkan and OpenGL ES, stock and Turnip), so it is never on there.
++extern bool g_precise_vs;
++
+ } // namespace Pica::Shader::Generator::GLSL
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
-index 6de5f96b9..fc1c30a99 100644
+index 6de5f96b9..68b39023a 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp
 +++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
 @@ -75,7 +75,9 @@ static std::string GetVertexInterfaceDeclaration(bool is_output, bool use_clip_p
@@ -66406,3 +66597,13 @@ index 6de5f96b9..fc1c30a99 100644
  
      return out;
  }
+@@ -213,7 +222,8 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
+ 
+         // output attributes declaration
+         for (u32 i = 0; i < config.state.num_outputs; ++i) {
+-            out += fmt::format("vec4 vs_out_attr{};\n", i);
++            // Stars Deluxe: see g_precise_vs (Mali on OpenGL ES only)
++            out += fmt::format("{}vec4 vs_out_attr{};\n", g_precise_vs ? "precise " : "", i);
+         }
+ 
+         const auto semantic_maps = config.state.gs_state.GetSemanticMaps();

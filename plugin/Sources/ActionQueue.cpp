@@ -277,10 +277,13 @@ namespace OneScreen
         list.push_back(pick("battle-move4", "battle: use move 4", "battle_moves.move4", true));
         static const char *const zNames[] = {"battle-z-move1", "battle-z-move2", "battle-z-move3", "battle-z-move4"};
         static const char *const zButtons[] = {"battle_moves.move1", "battle_moves.move2", "battle_moves.move3", "battle_moves.move4"};
+        // The Z list reads as up while it still slides in, and the game drops a tap then: with one tap
+        // the Z-Move often didn't go ("The game refused that move", 4 of 5 on the Thor, 21 Dec). So
+        // the same row is tapped again, as the plain moves are, while the list with it is still up.
         for (unsigned slot = 0; slot < 4; ++slot)
-            list.push_back({zNames[slot], "battle: use confirmed Z row once", moves.With(WorldBattleZSlot(slot)), {
+            list.push_back({zNames[slot], "battle: use the confirmed Z row", moves.With(WorldBattleZSlot(slot)), {
                 StepTap(zButtons[slot]).Guard(moves.With(WorldBattleZSlot(slot))),
-                StepWaitFor(AnyScene().Without(WorldBattleMoves), 90),
+                StepWaitFor(AnyScene().Without(WorldBattleMoves), 24).Retry(0, 6),
             }});
         list.push_back({"battle-z-back", "battle: Z list back to normal moves once", moves, {
             StepTap("battle_moves.back").Guard(moves),

@@ -2256,11 +2256,14 @@ namespace CTRPluginFramework
         // covers its menus): its page counts as FinderStudioCapture (the corner window).
         const std::string panelScene = scene.compare(0, 5, "main:") == 0 && OneScreen::PhotoStudioCamera()
                                        ? std::string("FinderStudioCapture") : scene;
-        if (OneScreen::AutoPanelUpdate(panelScene, OneScreen::ButtonsGameHeld(), fieldState))
+        // The Roto Loto runs in field state 4, the X menu's: read as the X menu, it hid Rotom's box
+        // and only the corner window showed (satoshimarius: "I have to hit L+R").
+        const int menuState = fieldState == OneScreen::FieldStateMenu && OneScreen::RotomLotoUp() ? 0 : fieldState;
+        if (OneScreen::AutoPanelUpdate(panelScene, OneScreen::ButtonsGameHeld(), menuState))
             WriteLog(OneScreen::AutoPanelStatus() + " -> " + OneScreen::PanelStatus(), false);
 
         std::vector<std::string> xmenuLog;
-        OneScreen::XMenuUpdate(s_game->offsets.sceneManager, scene, fieldState, xmenuLog);
+        OneScreen::XMenuUpdate(s_game->offsets.sceneManager, scene, menuState, xmenuLog);
         ProfMark("XMenuUpdate");
         for (const std::string &line : xmenuLog)
             WriteLog(line, false);
@@ -2290,13 +2293,13 @@ namespace CTRPluginFramework
             WriteLog(line, false);
 
         std::vector<std::string> mapLog;
-        OneScreen::MapUpdate(s_game->offsets.sceneManager, scene, fieldState, mapLog);
+        OneScreen::MapUpdate(s_game->offsets.sceneManager, scene, menuState, mapLog);
         ProfMark("MapUpdate");
         for (const std::string &line : mapLog)
             WriteLog(line, false);
 
         std::vector<std::string> rotomLog;
-        OneScreen::RotomPromptUpdate(s_game->offsets.sceneManager, scene, fieldState, rotomLog);
+        OneScreen::RotomPromptUpdate(s_game->offsets.sceneManager, scene, menuState, rotomLog);
         ProfMark("RotomPromptUpdate");
         for (const std::string &line : rotomLog)
             WriteLog(line, false);

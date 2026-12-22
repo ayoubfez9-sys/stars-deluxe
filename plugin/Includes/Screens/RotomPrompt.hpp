@@ -34,4 +34,8 @@ namespace OneScreen
     // True while a Rotom box takes clicks and taps itself (its answers, Roto Loto): the host
     // passes them on instead of keeping them, and the game doesn't see them (main.cpp).
     bool RotomPromptTakesTaps(void);
+
+    // The Roto Loto is running. The field is in state 4 then, as with the X menu open; it isn't
+    // the X menu (main.cpp).
+    bool RotomLotoUp(void);
 }

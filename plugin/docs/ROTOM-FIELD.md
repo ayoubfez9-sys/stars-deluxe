@@ -165,6 +165,22 @@ battle!", as the screen said. Any touch goes on while `+0x100` is not 0
 (`0x7F72C0`); the plugin taps the text box, or the reel while it spins. The
 power lands in the Bag's Rotom Powers pocket (not saved by the tests).
 
+**A Roto Loto waiting** (21 Dec): the save's Rotom block (vtable `0x64F510`), reached as
+`*(*(applet + 0xE8) + 4)`, has the flag: byte `+0x2E`, bit 0 or 1. With it set, an eye tap starts the
+Roto Loto (`0x7F7D1C`, test `0x7F6578`); Rotom's eyes glow green on the bottom screen. A tap with
+Rotom ready does one of three things (`0x7F7E70`): every fifth one (count 4 in bits 2-7 of `+0x2E`,
+`0x45D22C`) starts a chat; the others add 20 points (`0x45D29C`: total `+0x1E`, towards the next
+Loto `+0x2F`) and Rotom only makes a face (`+0xEC`), no text. The Loto flag is set at 50, 40, 30 or
+20 points by friendship stage (table `0x5D622A`), so at the first stage two talks in three show
+nothing: the plugin then shows `notice.rotom_loto_soon`. A Loto can also start waiting by itself.
+
+**Field state 4**: the field reads as "X menu open" (`FieldStateMenu`) for the whole Roto Loto.
+`main.cpp` passes 0 instead while `RotomLotoUp()`; without that the box, AutoPanel and the X menu
+all took it for the menu (satoshimarius's logs: states 2 to 10, never a box).
+
+**Up and Poke Rides**: a Ride registered on Up opens on the badge's key. `ButtonsSetTalkKey` hides Up
+from the game while the badge shows.
+
 ### Not handled / not reachable
 
 - **The nickname offer, story chats, the save reminder, the photo offer**:

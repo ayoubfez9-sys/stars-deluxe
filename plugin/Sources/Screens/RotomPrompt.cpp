@@ -44,6 +44,10 @@ namespace OneScreen
     static const u32 AppletEntry = 0xF8;            // chat table entry, 0 none
     static const u32 AppletLoto = 0x100;            // u8 Roto Loto state
     static const u32 AppletPower = 0x104;           // Roto Loto power table entry
+    // Its Roto Loto part: +4 the save's Rotom block. Byte +0x2E bit 0 or 1 there: a Roto Loto is
+    // waiting (what the game itself asks at a tap on an eye, FieldMenu 0x7F7D1C -> 0x45D434 / 0x45D4C8).
+    static const u32 AppletLotoPart = 0xE8, LotoPartSave = 4;
+    static const u32 VtRotomSave = 0x64F510, RotomSaveFlags = 0x2E;
     static const u32 ReadyAnimation = 0x5C;
     static const u32 VtMyStatus = 0x64F460;
     static const u32 MyStatusName = 0x40;           // 13 UTF-16 units
@@ -92,6 +96,9 @@ namespace OneScreen
     static u32  s_replyUntil = 0;
     static std::string s_replyText;
     static bool s_talkPending = false;      // the talk tap ran; waiting for what Rotom does
+    static u32  s_talkAt = 0;               // frame a talk used up Rotom's ready flag (0: settled)
+    static const u32 TalkSettleFrames = 60;
+    static u32  s_readySince = 0;           // frame the badge first came up (0: not up)
     static u32 s_fieldFrames = 0;           // frames the field has been up (walking freely)
     static const u32 BadgeSettleFrames = 60;
     static bool s_forcedOff = false;
@@ -293,6 +300,10 @@ namespace OneScreen
         r.answers = Read32(s_applet + AppletAnswers);
         r.ready = Read32(s_applet + AppletAnimation) == ReadyAnimation;
         r.loto = Read8(s_applet + AppletLoto);
+        const u32 part = Read32(s_applet + AppletLotoPart);
+        const u32 save = Readable(part, LotoPartSave + 4) ? Read32(part + LotoPartSave) : 0;
+        r.lotoWaiting = Readable(save, RotomSaveFlags + 1) && Read32(save) == VtRotomSave
+                        && (Read8(save + RotomSaveFlags) & 3) != 0;
         const u32 power = Read32(s_applet + AppletPower);
         const u32 powers = s_module + PowerTable;
         if (power >= powers && (power - powers) % PowerEntryBytes == 0 && (power - powers) / PowerEntryBytes < PowerEntries)
@@ -392,7 +403,10 @@ namespace OneScreen
     {
         log.push_back(std::string("rotom: talk (") + how + ")");
         if (Tap(TapTalk, sceneManager, log))
+        {
             s_talkPending = true;
+            s_readySince = 0;       // Rotom may answer with a waiting Roto Loto: its badge comes up full
+        }
     }
 
     // --- Plugin thread: the view ---
@@ -429,14 +443,21 @@ namespace OneScreen
 
     // The full "Rotom wants to talk" badge shows this long (frames), then a small pill.
     static const u32 BadgeFullFrames = 300;
-    static u32 s_readySince = 0;            // frame the badge first came up (0: not up)
 
     // Rotom is there, the field is free (no box, badge, menu, map, HD screen, action or other
     // speaker's message) and Rotom simply isn't ready: the case where Up or a click did nothing.
+    // Rotom has something for the player: a chat, or a Roto Loto. The talk tap (an eye) starts
+    // either. A chat's tap often only wakes the Roto Loto (its eyes glow green) and a second one
+    // starts it; the badge went away after the first, so nothing seemed to happen (satoshimarius).
+    static bool WantsToTalk(const RotomReading &r)
+    {
+        return r.loto == 0 && r.entry < 0 && (r.ready || r.lotoWaiting);
+    }
+
     static bool NotReadyNow(void)
     {
         const RotomReading &r = s_reading;
-        if (!s_enabled || !s_inFieldNow || s_menuNow || !r.applet || r.ready || r.entry >= 0 || r.loto != 0)
+        if (!s_enabled || !s_inFieldNow || s_menuNow || !r.applet || WantsToTalk(r) || r.entry >= 0 || r.loto != 0)
             return false;
         if (s_frames < s_replyUntil || MapIsOpen() || ActionRunning() || SubScreenUp() || s_fieldFrames < BadgeSettleFrames)
             return false;
@@ -530,7 +551,7 @@ namespace OneScreen
 
         // The "Rotom wants to talk" badge: not over the black of a transition, so only once
         // the field has been up a moment (it floated alone on the fade after a battle).
-        if (r.ready && !MapIsOpen() && !ActionRunning() && s_fieldFrames >= BadgeSettleFrames && !NoticeShowing()
+        if (WantsToTalk(r) && !MapIsOpen() && !ActionRunning() && s_fieldFrames >= BadgeSettleFrames && !NoticeShowing()
             && !SubScreenUp())
         {
             view.mode = RotomMode::Ready;
@@ -538,7 +559,7 @@ namespace OneScreen
                 s_readySince = s_frames;
             view.small = s_frames - s_readySince > BadgeFullFrames;
         }
-        else if (!r.ready)
+        else if (!WantsToTalk(r))
             s_readySince = 0;
         return view;
     }
@@ -552,6 +573,7 @@ namespace OneScreen
     // few frames.
     static bool s_takesTaps = false;
     bool RotomPromptTakesTaps(void) { return s_takesTaps; }
+    bool RotomLotoUp(void) { return s_enabled && s_reading.applet && s_reading.loto != 0; }
     // Job 21 (bug A): while the badge shows, the host blocks touches (main.cpp SetTouchBlock) and only
     // the PC/Mac host turns a blocked click into "rotom talk"; Android drops the touch, so tapping
     // Rotom's badge on a phone did nothing. With this on, the badge takes taps itself (the game still
@@ -658,7 +680,25 @@ namespace OneScreen
         {
             s_talkPending = false;
             if (!r.ready || r.entry >= 0 || r.loto != 0)
-                log.push_back("rotom: talk started");
+                log.push_back(r.loto == 0 && r.entry < 0 && r.lotoWaiting ? "rotom: talk started, a roto loto is waiting"
+                                                                         : "rotom: talk started");
+            s_talkAt = r.ready ? 0 : s_frames;
+        }
+
+        // The talk may only count towards the next Roto Loto (20 of the 20 to 50 it takes, by
+        // friendship): Rotom's face on the bottom screen smiles and says nothing. Say so here.
+        if (s_talkAt != 0)
+        {
+            if (!inField || r.entry >= 0 || r.answers != 0 || r.loto != 0 || r.lotoWaiting || r.ready)
+                s_talkAt = 0;
+            else if (s_frames - s_talkAt >= TalkSettleFrames)
+            {
+                s_talkAt = 0;
+                log.push_back("rotom: the talk only counted towards the roto loto, notice shown");
+                ShowNotice(TR("notice.rotom_loto_soon", "Rotom is happy! Roto Loto soon",
+                              "Notice after talking to Rotom when it says nothing: the talk counts towards the next Roto Loto. Max 40"),
+                           NoticeKind::Done, 150);
+            }
         }
 
         RotomView view = MakeView(inField, menu);
@@ -745,6 +785,10 @@ namespace OneScreen
                 NotReadyHint(TalkKeyName, log);
         }
 
+        // Up is the badge's key: the game opened a Poke Ride registered on it (Charizard Glide's map)
+        // on the same press, and Rotom never got the tap.
+        ButtonsSetTalkKey(view.mode == RotomMode::Ready ? TalkKey : 0);
+
         RotomTaps(view, mask, sceneManager, log);
 
         // Input capture: only while a box takes keys. The action layer
@@ -826,8 +870,8 @@ namespace OneScreen
             const RotomReading r = Read(sceneManager, scan);
             for (const std::string &l : scan)
                 log.push_back(l);
-            log.push_back(Utils::Format("rotom: applet %08lX found %d entry %d answers %lu ready %d loto %lu power %d",
-                                        s_applet, r.applet, r.entry, r.answers, r.ready, r.loto, r.lotoPower));
+            log.push_back(Utils::Format("rotom: applet %08lX found %d entry %d answers %lu ready %d loto %lu power %d waiting %d",
+                                        s_applet, r.applet, r.entry, r.answers, r.ready, r.loto, r.lotoPower, r.lotoWaiting));
         }
         else if (std::sscanf(args.c_str(), "select %u", &n) == 1 && (n == 1 || n == 2))
         {

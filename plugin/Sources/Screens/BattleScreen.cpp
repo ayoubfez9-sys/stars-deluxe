@@ -1228,7 +1228,8 @@ namespace OneScreen
         // with it the hiding of the game's own plates) does not flicker.
         // The message: not while the native menu is up (its caption says the same thing).
         std::string lines[2];
-        if (!on || s_menu.Visible() || !BattleMessageLines(lines[0], lines[1]))
+        // Except the game's reason for refusing a move.
+        if (!on || (s_menu.Visible() && !s_menu.Refused()) || !BattleMessageLines(lines[0], lines[1]))
             lines[0].clear(), lines[1].clear();
         // The HUD enters with the first message (or the command menu), not during the
         // encounter flash, when there is no battlefield to put it over yet.
@@ -1439,7 +1440,7 @@ namespace OneScreen
                 std::string all = lines[0];
                 if (!lines[1].empty())
                     all += (all.empty() ? "" : " ") + lines[1];
-                if (!on || s_menu.Visible())
+                if (!on || (s_menu.Visible() && !s_menu.Refused()))
                     s_toastCount = 0;                     // a new turn: start over
                 else if (HasInk(all))
                 {
@@ -2154,7 +2155,10 @@ namespace OneScreen
         }
         if (out.action != nullptr)
         {
-            log.push_back(std::string("battle-ui: chose ") + out.action);
+            if (s_menu.Refused())
+                log.push_back("battle-ui: the game refused the move: " + s_snap.promptText);
+            else
+                log.push_back(std::string("battle-ui: chose ") + out.action);
             if (!ActionCommand(out.action, sceneManager, log))
                 log.push_back(std::string("battle-ui: no action ") + out.action);
         }

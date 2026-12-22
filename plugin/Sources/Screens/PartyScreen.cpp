@@ -1,4 +1,5 @@
 #include "Screens/PartyScreen.hpp"
+#include "Screens/BattleScreen.hpp"
 #include "Cursor.hpp"
 #include "UI/IconService.hpp"
 #include "UI/Record.hpp"
@@ -739,7 +740,15 @@ namespace OneScreen
         if (!SameMoves(after, b))
             line += ", moves " + MovesText(b) + " -> " + MovesText(after);
         log.push_back(line + fail);
-        s_note = changed ? (j.learned.empty() ? j.item.name + " used on " + b.name : j.learned)
+        std::string learned = j.learned;
+        if (learned.empty() && j.teachMove != 0 && ok)      // the HD page asked: what became of it
+        {
+            learned = b.name + " did not learn " + MoveNameOf(j.teachMove);
+            for (int i = 0; i < 4; i++)
+                if (after.moves[i] == j.teachMove && b.moves[i] != j.teachMove)
+                    learned = b.name + " learned " + MoveNameOf(j.teachMove);    // short: the dock is 180 px
+        }
+        s_note = !learned.empty() ? learned : changed ? j.item.name + " used on " + b.name
                          : ok ? "It won't have any effect" : "Something went wrong (see the log)";
     }
 
@@ -1018,7 +1027,14 @@ namespace OneScreen
             return;
         }
 
-        const PartyFollowDo next = PartyFollow(game, j.stable);
+        const bool learnPage = BattleScreenEnabled();
+        if (learnPage && (game == PartyGame::Teach || game == PartyGame::TeachPage))
+        {
+            j.sinceProgress = 0;        // the player may take as long as they like there
+            if (teach.valid && teach.newMove != 0)
+                j.teachMove = teach.newMove;
+        }
+        const PartyFollowDo next = PartyFollow(game, j.stable, learnPage);
         switch (next)
         {
         case PartyFollowDo::Done:

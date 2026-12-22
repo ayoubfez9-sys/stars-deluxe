@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 
+#include "Lang.hpp"
 #include "UI/Layout.hpp"
 #include "UI/Text.hpp"
 #include "UI/Theme.hpp"
@@ -10,7 +11,7 @@ namespace OneScreen
 {
     using UI::Rgb;
 
-    const std::vector<KeyboardKey> &KeyboardKeys(void)
+    static const std::vector<KeyboardKey> &EnglishKeys(void)
     {
         // The game's QWERTY page, row by row, left to right. Characters as
         // read back from the game's text object after tapping each key with
@@ -72,6 +73,62 @@ namespace OneScreen
             { "shift", KeyKind::Shift, 0, 0, 4 },
         };
         return keys;
+    }
+
+    // The same page in the game's other European languages: the keys are in the same places
+    // (the same layout buttons), only their characters change. The 45 character keys in table
+    // order (rows 0-3: 11, 10, 12, 12), shift off then on, as read back from each language's
+    // game (Mac, 21 Dec: a didier_92579 report, French typed "." for m, "é" for ".", "â" for é,
+    // because these tables were English only). The first row holds 1-0 and one more key where
+    // English has ! and 1-0.
+    struct KeyChars { const char16_t *lower, *upper; };
+    static std::vector<KeyboardKey> MakeKeys(const KeyChars &c)
+    {
+        std::vector<KeyboardKey> keys = EnglishKeys();
+        size_t n = 0;
+        for (KeyboardKey &k : keys)
+        {
+            if (k.kind != KeyKind::Char)
+                continue;
+            k.lower = (u16)c.lower[n];
+            // ♂ and ♀ (shift on the first two keys) are the game's own codes.
+            k.upper = n == 0 ? GameMale : n == 1 ? GameFemale : (u16)c.upper[n];
+            n++;
+        }
+        return keys;
+    }
+
+    static u8 s_language = 2;   // the game's text language byte; 2 English
+
+    void KeyboardSetLanguage(u8 gameLanguage)
+    {
+        s_language = gameLanguage;
+    }
+
+    const std::vector<KeyboardKey> &KeyboardKeys(void)
+    {
+        // Lower and upper strings: 45 characters each (the first two upper ones are ♂ ♀, set
+        // in MakeKeys; the strings hold a placeholder there).
+        static const std::vector<KeyboardKey> french = MakeKeys({
+            u"1234567890\u2019" u"azertyuiop" u"qsdfghjklm\u00E7\u00E2" u"wxcvbn.\u00EA\u00E9\u00E8\u00EB\u00EF",
+            u"__+-*/=%()\u2019" u"AZERTYUIOP" u"QSDFGHJKLM\u00C7\u00C2" u"WXCVBN.\u00CA\u00C9\u00C8\u00CB\u00CF" });
+        static const std::vector<KeyboardKey> italian = MakeKeys({
+            u"1234567890\u2019" u"qwertyuiop" u"asdfghjkl\u00E0\u00E8\u00E9" u"zxcvbnm,.\u00EC\u00F2\u00F9",
+            u"__+-*/=%()\u2019" u"QWERTYUIOP" u"ASDFGHJKL\u00C0\u00C8\u00C9" u"ZXCVBNM,.\u00CC\u00D2\u00D9" });
+        static const std::vector<KeyboardKey> german = MakeKeys({
+            u"1234567890\u00DF" u"qwertzuiop" u"asdfghjkl\u00F6\u00E4\u00FC" u"yxcvbnm\u00E9,.\u201E\u201D",
+            u"__+-*/=%()\u2019" u"QWERTZUIOP" u"ASDFGHJKL\u00D6\u00C4\u00DC" u"YXCVBNM\u00C9,.\u201E\u201D" });
+        static const std::vector<KeyboardKey> spanish = MakeKeys({
+            u"1234567890~" u"qwertyuiop" u"asdfghjkl\u00F1\u00E7\u00FC" u"zxcvbnm\u00E1\u00E9\u00ED\u00F3\u00FA",
+            u"__+-*/=%()~" u"QWERTYUIOP" u"ASDFGHJKL\u00D1\u00C7\u00DC" u"ZXCVBNM\u00C1\u00C9\u00CD\u00D3\u00DA" });
+        switch (s_language)
+        {
+            case 3: return french;
+            case 4: return italian;
+            case 5: return german;
+            case 6: return spanish;
+            default: return EnglishKeys();
+        }
     }
 
     int KeyboardFind(const std::string &name)
@@ -452,7 +509,10 @@ namespace OneScreen
             case KeyKind::Delete:
             case KeyKind::Space:
                 style.color = modern ? Rgb(0x9F, 0xE6, 0xE2) : KeyInkOn;
-                UI::Theme::DrawText(canvas, k.kind == KeyKind::Delete ? "Delete" : "Space", face, style);
+                UI::Theme::DrawText(canvas, k.kind == KeyKind::Delete
+                    ? TR("keyboard.key.delete", "Delete", "HD name keyboard: the Delete key's label (the game's own word: Effacer, Entf., Borrar, Canc). Max 8")
+                    : TR("keyboard.key.space", "Space", "HD name keyboard: the wide Space key's label (the game's own word: Espace, Leerzeichen, Espacio, Spazio). Max 14"),
+                    face, style);
                 break;
             case KeyKind::Ok:
                 DrawReturnArrow(canvas, r);
@@ -547,8 +607,13 @@ namespace OneScreen
         }
         using UI::Theme::Button;
         struct Prompt { Button button; const char *label; };
-        static const Prompt prompts[] = { { Button::A, "Type" }, { Button::B, "Delete" }, { Button::Y, "Shift" },
-                                          { Button::X, "Space" }, { Button::Start, "OK" } };
+        // Built each time: TR follows the language, which can change while the plugin runs.
+        const Prompt prompts[] = {
+            { Button::A, TR("keyboard.prompt.type", "Type", "HD name keyboard footer: A types the key under the cursor. Max 8") },
+            { Button::B, TR("keyboard.prompt.delete", "Delete", "HD name keyboard footer: B deletes the last character. Max 8") },
+            { Button::Y, TR("keyboard.prompt.shift", "Shift", "HD name keyboard footer: Y switches capitals. Max 8") },
+            { Button::X, TR("keyboard.prompt.space", "Space", "HD name keyboard footer: X types a space. Max 8") },
+            { Button::Start, TR("keyboard.prompt.ok", "OK", "HD name keyboard footer: START finishes the name. Max 6") } };
         const int count = sizeof(prompts) / sizeof(prompts[0]);
         const int MinGap = 2, MaxGap = 8;
         // With the wider system font (game font not loaded) they may not

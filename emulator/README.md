@@ -44,6 +44,18 @@ the game draws those models again in a later pass that keeps only pixels of equa
 positions came out slightly different between shaders. Vulkan gets it in the `gl_PerVertex` block;
 OpenGL ES (non-separable programs, no such block) gets a plain `invariant gl_Position;`.
 
+On Android with OpenGL ES on a Mali GPU, the vertex shader's temporaries and outputs
+(`reg_tmp*`, `vs_out_attr*`) are also declared `precise` (`GLSL::g_precise_vs`, set by the OpenGL
+driver check). Tester build test.11.4 had it on every Android GPU, and Adreno drivers closed the
+app compiling the first shaders, so it is Mali-only. Invariance alone wasn't enough on a Mali-G615 (Poco X6 Pro, OpenGL ES, Dec 2026):
+the driver still fused multiply-adds differently between programs and left dark speckles. Accurate
+Multiplication hid them but stutters. `precise` only stops that contraction (core in `320 es` and
+Vulkan GLSL 450); it doesn't do Accurate Multiplication's extra checks.
+
+`InstallCIA` returns `ErrorInvalid` when the title it just copied can't be read as an NCCH (DSi titles
+aside). Upstream only checks for encryption there and reports success, and the desktop game list then
+hides the title and its "Installed Titles" row (brayzlb, Windows, beta.33).
+
 Notes: without `git-lfs`, check out `externals/teakra` with the LFS filter disabled
 (`git -c filter.lfs.smudge= -c filter.lfs.process= -c filter.lfs.required=false reset --hard`).
 

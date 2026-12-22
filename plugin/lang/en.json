@@ -55,6 +55,34 @@
     "text": "Status Restore",
     "note": "Battle Bag pocket name. Max 16"
   },
+  "keyboard.key.delete": {
+    "text": "Delete",
+    "note": "HD name keyboard: the Delete key's label (the game's own word: Effacer, Entf., Borrar, Canc). Max 8"
+  },
+  "keyboard.key.space": {
+    "text": "Space",
+    "note": "HD name keyboard: the wide Space key's label (the game's own word: Espace, Leerzeichen, Espacio, Spazio). Max 14"
+  },
+  "keyboard.prompt.delete": {
+    "text": "Delete",
+    "note": "HD name keyboard footer: B deletes the last character. Max 8"
+  },
+  "keyboard.prompt.ok": {
+    "text": "OK",
+    "note": "HD name keyboard footer: START finishes the name. Max 6"
+  },
+  "keyboard.prompt.shift": {
+    "text": "Shift",
+    "note": "HD name keyboard footer: Y switches capitals. Max 8"
+  },
+  "keyboard.prompt.space": {
+    "text": "Space",
+    "note": "HD name keyboard footer: X types a space. Max 8"
+  },
+  "keyboard.prompt.type": {
+    "text": "Type",
+    "note": "HD name keyboard footer: A types the key under the cursor. Max 8"
+  },
   "linkcable.clamperl": {
     "text": "What will Clamperl become?",
     "note": "Clamperl choice card title. Max 32"
@@ -94,6 +122,10 @@
   "notice.photo_unavailable": {
     "text": "Photo mode: refused - frame/input unavailable or state changed",
     "note": "Notice when photo mode can't start. Max 64"
+  },
+  "notice.rotom_loto_soon": {
+    "text": "Rotom is happy! Roto Loto soon",
+    "note": "Notice after talking to Rotom when it says nothing: the talk counts towards the next Roto Loto. Max 40"
   },
   "notice.rotom_not_ready": {
     "text": "Rotom isn't ready to chat yet",

@@ -365,6 +365,41 @@ static void TestMoves(void)
     Idle(refused, snap, BattleMenu::PendingFrames + 1);
     CHECK(!refused.Pending() && refused.Note() == "The game refused that move, pick another");
 
+    // Torment: the game types its reason and stays on the list. The taps stop at once and the
+    // reason shows (satoshimarius: 5 s, then no reason).
+    {
+        BattleSnapshot t = MovesSnap();
+        t.promptText = "What will Mudsdale do?";
+        BattleMenu menu2;
+        menu2.Update(t, 0);
+        Idle(menu2, t, BattleMenu::MovesSettleFrames);
+        CHECK(menu2.Update(t, BattleKeys::A).action != nullptr);
+        t.actionRunning = true;
+        Idle(menu2, t, 30);
+        CHECK(menu2.Pending() && !menu2.Refused());      // the old message is no reason
+        t.promptText = "Mudsdale can't use";
+        Idle(menu2, t, 4);
+        CHECK(menu2.Pending());
+        t.promptText = "Mudsdale can't use the same move twice in a row due to the torment!";
+        const char *stop = nullptr;
+        for (u32 i = 0; i < BattleMenu::RefusedSettleFrames && stop == nullptr; i++)
+            stop = menu2.Update(t, 0).action;
+        CHECK(stop != nullptr && std::strcmp(stop, "cancel") == 0);
+        CHECK(!menu2.Pending() && menu2.Refused() && menu2.Note() == t.promptText);
+        t.actionRunning = false;
+        menu2.Update(t, 0);
+        CHECK(menu2.Refused());
+        // Another move goes at once, and its own reason (the same words) is seen again.
+        menu2.Update(t, BattleKeys::DDown);
+        CHECK(!menu2.Refused());
+        CHECK(menu2.Update(t, BattleKeys::A).action != nullptr);
+        t.promptText = "Mudsdale can't use";
+        Idle(menu2, t, BattleMenu::RefusedSettleFrames + 1);
+        CHECK(menu2.Refused());
+        Idle(menu2, t, BattleMenu::RefusedShowFrames + 1);
+        CHECK(!menu2.Refused());
+    }
+
     // B goes back to the commands.
     BattleMenu back;
     back.Update(snap, 0);
@@ -1833,6 +1868,21 @@ static void TestZRowsAndBack(void)
             CHECK(runner.Start(*def,world,log));
             world.flags = WorldBattleMoves; // bar disappears before input
             CHECK(!runner.Update(world,log).touching && !runner.Running());
+            // The list still sliding in drops the first tap: tapped again while the row is up, then done.
+            world.flags = WorldBattleMoves | WorldBattleZList | WorldBattleZSlot(slot);
+            CHECK(runner.Start(*def,world,log));
+            int taps = 0;
+            bool was = false;
+            for (int f = 0; f < 110 && runner.Running(); f++)
+            {
+                const bool now = runner.Update(world,log).touching;
+                taps += now && !was;
+                was = now;
+            }
+            CHECK(taps >= 2 && runner.Running());
+            world.flags = 0;
+            for (int f = 0; f < 20 && runner.Running(); f++) runner.Update(world,log);
+            CHECK(!runner.Running());
         }
     }
     {

@@ -658,5 +658,37 @@
   "stars.outlines.note": {
     "text": "Les traits noirs du jeu autour des Pokémon et des personnages : oui (comme dans le jeu) ou non. Les modèles déjà affichés changent au prochain chargement.",
     "note": "Stars menu description. Max 200"
+  },
+  "keyboard.key.delete": {
+    "text": "Effacer",
+    "note": "HD name keyboard: the Delete key's label (the game's own word: Effacer, Entf., Borrar, Canc). Max 8"
+  },
+  "keyboard.key.space": {
+    "text": "Espace",
+    "note": "HD name keyboard: the wide Space key's label (the game's own word: Espace, Leerzeichen, Espacio, Spazio). Max 14"
+  },
+  "keyboard.prompt.type": {
+    "text": "Écrire",
+    "note": "HD name keyboard footer: A types the key under the cursor. Max 8"
+  },
+  "keyboard.prompt.delete": {
+    "text": "Effacer",
+    "note": "HD name keyboard footer: B deletes the last character. Max 8"
+  },
+  "keyboard.prompt.shift": {
+    "text": "Maj",
+    "note": "HD name keyboard footer: Y switches capitals. Max 8"
+  },
+  "keyboard.prompt.space": {
+    "text": "Espace",
+    "note": "HD name keyboard footer: X types a space. Max 8"
+  },
+  "keyboard.prompt.ok": {
+    "text": "OK",
+    "note": "HD name keyboard footer: START finishes the name. Max 6"
+  },
+  "notice.rotom_loto_soon": {
+    "text": "Motisma est ravi ! Motismagogo bientôt",
+    "note": "Notice after talking to Rotom when it says nothing: the talk counts towards the next Roto Loto. Max 40"
   }
 }

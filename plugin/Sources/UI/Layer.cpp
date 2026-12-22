@@ -206,6 +206,16 @@ namespace UI
             m_begun = true;
             return recorder;
         }
+        if (!m_hiRes && m_buffer == nullptr)
+        {
+            // The host's slots are all taken (8) and this layer has no pixels of its own (set up with
+            // nullptr: plates, messages, notices, Stars menu, online screens): draw nowhere and try
+            // again next time. Clearing its buffer here wrote to address 0 and crashed (Pro's #173 L1).
+            m_recordDropped = true;
+            Surface none = m_surface;
+            none.width = none.height = 0;
+            return Canvas(none, m_area.x, m_area.y, 1.f);
+        }
         Canvas canvas(m_surface, m_area.x, m_area.y, m_hiRes ? HiResScale : 1.f);
         if (m_hiRes)
         {
@@ -237,6 +247,7 @@ namespace UI
             Record::Present(m_record, m_level);
             return false;   // nothing written to the framebuffer
         }
+        if (!m_hiRes && m_buffer == nullptr) return false;   // no slot, no pixels (Begin)
         // Matches asks callers to retry hi-res allocation on the next frame.
         // A failed allocation still has a valid legacy surface for THIS frame.
         const bool legacyFallback = m_preferHiRes && !m_hiRes && m_ready

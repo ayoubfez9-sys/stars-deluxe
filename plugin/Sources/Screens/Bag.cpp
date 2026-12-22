@@ -554,6 +554,8 @@ namespace OneScreen
         return r;
     }
 
+    static u32 s_settleUntil = 0;       // after another screen: no result before this frame
+
     // The flow got back to the list (or to the party pick, after "It won't
     // have any effect"): say what changed.
     static void FinishFlow(u32 sceneManager, std::vector<std::string> &log)
@@ -1070,7 +1072,12 @@ namespace OneScreen
         // Messages: A through them (the result is read from the game after).
         if (!s_driver.Busy() && g.mode == BagMode::Message)
             s_driver.Advance();
-        if (!s_driver.Busy() && g.mode == BagMode::List && s_flow.active)
+        // Back from the move-learning screen the list shows for a moment before "... forgot ... and
+        // learned ...", and the move is only written with that: the result said "did not learn the
+        // move" for a learned one (Thor, 21 Dec). So the list has to stay there.
+        if (g.mode == BagMode::Message)
+            s_settleUntil = 0;
+        if (!s_driver.Busy() && g.mode == BagMode::List && s_flow.active && s_frames >= s_settleUntil)
             FinishFlow(sceneManager, log);
         // Stars Deluxe: keep the game's list scrolled to the HD cursor while the player browses,
         // so A opens the item menu at once (it took 7+ presses, ~1.5-3 s, from far down a pocket).
@@ -1360,7 +1367,10 @@ namespace OneScreen
             if (!s_flow.active)
                 s_statusUntil = 0;
             else if (!s_handedTo.empty())
+            {
+                s_settleUntil = s_frames + 45;
                 log.push_back("bag: back from " + s_handedTo);
+            }
             s_handedTo.clear();
             s_repeatKey = 0;
             ReadPartyNow(sceneManager);

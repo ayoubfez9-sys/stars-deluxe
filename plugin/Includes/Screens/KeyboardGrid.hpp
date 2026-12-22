@@ -28,7 +28,13 @@ namespace OneScreen
         int row;                // 0-3 character rows, 4 Space and Shift
     };
 
+    // The keys of the game's QWERTY page in its current language: the same keys (names, rows,
+    // places) in every language, with that language's characters on them (French AZERTY,
+    // German QWERTZ, Spanish and Italian accents). English for Japanese, Korean and Chinese.
     const std::vector<KeyboardKey> &KeyboardKeys(void);
+    // The game's text language byte (0-9, as Lang.cpp reads it; 3 fr, 4 it, 5 de, 6 es):
+    // picks the table KeyboardKeys returns. Any other value is English.
+    void KeyboardSetLanguage(u8 gameLanguage);
     // Index of the key named `name`, -1 if none.
     int KeyboardFind(const std::string &name);
 

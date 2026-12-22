@@ -559,8 +559,10 @@ namespace OneScreen
         return plan;
     }
 
-    PartyFollowDo PartyFollow(PartyGame game, u32 stable)
+    PartyFollowDo PartyFollow(PartyGame game, u32 stable, bool learnPage)
     {
+        if (learnPage && game == PartyGame::Teach)
+            return PartyFollowDo::Wait;
         // Frames each kind of screen must hold before acting: messages and
         // lists can flicker between two messages.
         switch (game)
@@ -1181,7 +1183,7 @@ namespace OneScreen
                 const UI::Rect row = { x, y, w, Theme::RowHeight };
                 Theme::DrawRow(canvas, row, Theme::RowKind::List, view.items[i].name, i == view.itemCursor);
                 Theme::DrawText(canvas, Format("x%d", view.items[i].count), UI::Rect{ row.x, row.y, row.w - 14, row.h },
-                                Style(Theme::TextSize::Small, Theme::ListText, UI::Align::Right));
+                                Style(Theme::TextSize::Small, NameText(canvas), UI::Align::Right));
             }
             if (first > 0)
                 Theme::DrawText(canvas, "^", UI::Rect{ x - 14, question.Bottom() + 4, 12, 19 },

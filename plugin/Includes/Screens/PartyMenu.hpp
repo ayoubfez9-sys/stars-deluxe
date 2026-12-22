@@ -261,7 +261,10 @@ namespace OneScreen
     // `stable`: frames the game has looked like `game`. Nothing is done
     // until it has settled; A and B are only ever pressed in the Bag or on the
     // Party screen (outside them a B could stop an evolution).
-    PartyFollowDo PartyFollow(PartyGame game, u32 stable);
+    // `learnPage`: the HD move-learning page has the teaching screen (it asks, confirms and taps the
+    // game itself), so the Party only waits there. Both asking at once read the same buttons: with
+    // "Don't learn" chosen on the page, the Party's hidden question forgot move 1 (Thor, 21 Dec).
+    PartyFollowDo PartyFollow(PartyGame game, u32 stable, bool learnPage = false);
 
     // --- Drawing ---
 

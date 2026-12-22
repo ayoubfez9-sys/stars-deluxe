@@ -72,6 +72,8 @@ namespace OneScreen
     u32 ButtonsPhotoComboReads(void);
     void ButtonsSetSaveCombo(u32 keys);
     u32 ButtonsSaveComboHits(void);
+    // Keys the plugin acts on itself for now (Rotom's badge: Up), hidden from the game like a combo's.
+    void ButtonsSetTalkKey(u32 keys);
     void ButtonsSetCombo(u32 keys);
     u32 ButtonsComboHits(void);
 

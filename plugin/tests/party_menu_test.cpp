@@ -327,6 +327,14 @@ static void TestFollow(void)
     CHECK(FollowRun({ { PartyGame::BagMessage, 20 }, { PartyGame::BagYesNo, 20 } }) == "BA");
     // TM (seen): the teaching screen asks.
     CHECK(FollowRun({ { PartyGame::Gap, 30 }, { PartyGame::Teach, 40 } }) == "T");
+    // ... unless the HD move-learning page has that screen: one question, one reader of the buttons.
+    for (u32 n : { 1u, 20u, 21u, 5000u })
+    {
+        CHECK(PartyFollow(PartyGame::Teach, n, true) == PartyFollowDo::Wait);
+        CHECK(PartyFollow(PartyGame::TeachPage, n, true) == PartyFollowDo::Wait);
+    }
+    CHECK(PartyFollow(PartyGame::BagMessage, 12, true) == PartyFollowDo::Advance);
+    CHECK(PartyFollow(PartyGame::BagList, 20, true) == PartyFollowDo::LeaveBag);
     // ... after the answer: its page, messages in the Bag, the list.
     CHECK(FollowRun({ { PartyGame::TeachPage, 30 }, { PartyGame::Gap, 30 }, { PartyGame::BagMessage, 20 },
                       { PartyGame::BagBusy, 10 }, { PartyGame::BagMessage, 20 }, { PartyGame::BagList, 25 },

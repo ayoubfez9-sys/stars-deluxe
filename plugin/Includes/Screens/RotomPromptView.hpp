@@ -54,6 +54,7 @@ namespace OneScreen
         u32 answers = 0;        // +0xC8: 2 the answers are on screen, 1 one was picked, 0 none
         bool ready = false;     // Rotom wants to talk: applet animation +0xF0 == 0x5C
         u32 loto = 0;           // +0x100, Roto Loto state
+        bool lotoWaiting = false;   // Rotom's eyes glow: a tap on them starts the Roto Loto
         int lotoPower = -1;     // +0x104: Roto Loto power table entry, -1 none
     };
 

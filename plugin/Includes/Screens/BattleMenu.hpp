@@ -286,6 +286,7 @@ namespace Screens
         // long a choice may stay unanswered before the menu takes input again.
         static const u32 CommandSettleFrames = 30;
         static const u32 MovesSettleFrames = 10;
+        static const u32 RefusedSettleFrames = 10, RefusedShowFrames = 240;
         static const u32 PendingFrames = 310;   // just past the action's 3 taps (~297 frames)
         // After a move or an item the game's command menu shows for a few
         // frames before the turn starts; the command bar waits this long
@@ -329,6 +330,9 @@ namespace Screens
         bool Peeking(void) const { return m_peek != BattlePage::Hidden && m_page == BattlePage::Command; }
         u32 Stable(void) const { return m_stable; }   // frames on this page
         const std::string &Note(void) const { return m_note; }
+        // The game turned the chosen move down and its own reason ("...can't use the same move
+        // twice in a row due to the torment!") is to be shown from its message window.
+        bool Refused(void) const { return m_refused > 0; }
         // Party page: the Switch / Cancel popup is open (its cursor).
         bool PopupOpen(void) const { return m_popup; }
         u8 PopupCursor(void) const { return m_popupCursor; }
@@ -426,6 +430,9 @@ namespace Screens
         bool m_pending = false;     // a choice was sent, the game hasn't moved yet
         bool m_pendingRun = false;  // ... and it was Run (refused at once when trapped)
         u32 m_pendingFrames = 0;
+        std::string m_sentText;     // the game's message when a move was sent; a new one while its
+        u32 m_refusing = 0;         // move list stays up is the reason it was refused (frames seen)
+        u32 m_refused = 0;          // frames left to show that reason
         // After a sent choice the game's menu went away: for this many more frames its command
         // and move lists, which it still reports for a moment before the attack plays, stay
         // hidden (testers, 4 Dec: mashing A showed the HD menu again just before the animation).

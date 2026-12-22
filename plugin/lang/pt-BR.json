@@ -763,8 +763,40 @@
     "text": "Rotom ainda não quer conversar",
     "note": "Notice when the player presses Up or clicks to talk to Rotom before Rotom wants to talk. Max 40"
   },
+  "notice.rotom_loto_soon": {
+    "text": "Rotom está feliz! Roto Loto em breve",
+    "note": "Notice after talking to Rotom when it says nothing: the talk counts towards the next Roto Loto. Max 40"
+  },
   "rotom.loto_waiting": {
     "text": "Roto Loto: aperte A para continuar.",
     "note": "Rotom's box when the Roto Loto waits for a tap the plugin doesn't know. Max 60"
+  },
+  "keyboard.key.delete": {
+    "text": "Apagar",
+    "note": "HD name keyboard: the Delete key's label (the game's own word: Effacer, Entf., Borrar, Canc). Max 8"
+  },
+  "keyboard.key.space": {
+    "text": "Espaço",
+    "note": "HD name keyboard: the wide Space key's label (the game's own word: Espace, Leerzeichen, Espacio, Spazio). Max 14"
+  },
+  "keyboard.prompt.type": {
+    "text": "Digitar",
+    "note": "HD name keyboard footer: A types the key under the cursor. Max 8"
+  },
+  "keyboard.prompt.delete": {
+    "text": "Apagar",
+    "note": "HD name keyboard footer: B deletes the last character. Max 8"
+  },
+  "keyboard.prompt.shift": {
+    "text": "Maiúsc.",
+    "note": "HD name keyboard footer: Y switches capitals. Max 8"
+  },
+  "keyboard.prompt.space": {
+    "text": "Espaço",
+    "note": "HD name keyboard footer: X types a space. Max 8"
+  },
+  "keyboard.prompt.ok": {
+    "text": "OK",
+    "note": "HD name keyboard footer: START finishes the name. Max 6"
   }
 }

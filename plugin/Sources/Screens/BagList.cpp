@@ -296,7 +296,7 @@ namespace OneScreen
         if (r.hpAfter != r.hpBefore && !levelled)
             add(r.mon + " recovered " + std::to_string(r.hpAfter > r.hpBefore ? r.hpAfter - r.hpBefore : 0) + " HP ("
                 + std::to_string(r.hpAfter) + "/" + std::to_string(r.maxHp) + ")");
-        if (r.ppAfter > r.ppBefore)
+        if (r.ppAfter > r.ppBefore && r.learned.empty())    // a learned move brings its own PP
             add(text.empty() ? r.mon + "'s PP was restored" : "PP restored");
         if (!text.empty())
             return text + "!";
@@ -1144,11 +1144,15 @@ namespace OneScreen
         }
     }
 
-    // The move a TM row teaches (0: not a TM, or the table is not known).
-    static u16 TmMoveOf(const std::string &label)
+    // The move a TM item teaches (0: not a TM, or the table is not known). By item id: the name
+    // is "MT01" in Spanish and Italian, "CT01" in French, and so on (kilik_cr, Spanish: TM rows
+    // showed no move).
+    static u16 TmMoveOf(u16 item)
     {
-        const int tm = label.size() >= 4 && label[0] == 'T' && label[1] == 'M' && label[2] >= '0' && label[2] <= '9'
-                       ? std::atoi(label.c_str() + 2) : 0;
+        const int tm = item >= 328 && item <= 419 ? item - 327         // TM01-92
+                     : item >= 618 && item <= 620 ? item - 618 + 93    // TM93-95
+                     : item >= 690 && item <= 694 ? item - 690 + 96    // TM96-100
+                     : 0;
         return UI::TmMove(tm);
     }
 
@@ -1202,7 +1206,7 @@ namespace OneScreen
         }
         // Stars Deluxe: a TM's heading names its move, with the move's category, power and
         // accuracy at the right, as the game's move info shows them.
-        const u16 tmMove = showCount && T::Modern(canvas) ? TmMoveOf(heading) : 0;
+        const u16 tmMove = showCount && T::Modern(canvas) ? TmMoveOf(view.items[view.cursor].id) : 0;
         const UI::GameAssets *assets = tmMove != 0 ? UI::GetGameAssets() : nullptr;
         const UI::MoveInfo info = assets != nullptr ? assets->Move(tmMove) : UI::MoveInfo();
         if (info.valid && !assets->MoveName(tmMove).empty())
@@ -1301,7 +1305,7 @@ namespace OneScreen
             // Stars Deluxe: a TM shows the move it teaches: its number small, the move's type
             // plate and name (the game's TM table, read at run time).
             const std::string label = ItemLabel(view, i);
-            const u16 tmMove = modern ? TmMoveOf(label) : 0;
+            const u16 tmMove = modern ? TmMoveOf(view.items[i].id) : 0;
             const UI::GameAssets *assets = tmMove != 0 ? UI::GetGameAssets() : nullptr;
             const UI::MoveInfo info = assets != nullptr ? assets->Move(tmMove) : UI::MoveInfo();
             const std::string moveName = info.valid ? assets->MoveName(tmMove) : std::string();
@@ -1312,7 +1316,16 @@ namespace OneScreen
                 num.color = UI::Rgb(0xB8, 0xC4, 0xD6);
                 s32 x = text.x;
                 canvas.Tag((u16)(rowTag + 3), 90);
-                x += T::DrawText(canvas, label, UI::Rect{ x, text.y + 2, 40, text.h - 2 }, num) + 4;
+                // The game's own "TM01" / "MT01" / "CT01"; a longer one (Japanese, Korean, Chinese)
+                // keeps only its number.
+                std::string tmText = label;
+                if (T::MeasureText(tmText, T::TextSize::Small) > 40)
+                {
+                    size_t d = tmText.size();
+                    while (d > 0 && tmText[d - 1] >= '0' && tmText[d - 1] <= '9') d--;
+                    if (d < tmText.size()) tmText = tmText.substr(d);
+                }
+                x += T::DrawText(canvas, tmText, UI::Rect{ x, text.y + 2, 40, text.h - 2 }, num) + 4;
                 canvas.Tag((u16)(rowTag + 4), 90);
                 T::DrawTypePlate(canvas, UI::Rect{ x, r.y + (r.h - 2 - T::TypePlateH) / 2, T::TypePlateW, T::TypePlateH }, info.type,
                                  T::Upper(assets->TypeName(info.type)));

@@ -4,6 +4,54 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.34]
+
+A fixes-only release for all platforms. The first fix can save a move: please update.
+
+### Fixed
+
+- Teaching a TM from the Party could delete a move you chose to keep: with four moves known, "Don't
+  learn" and then A forgot the first move, without asking. (In older versions, teach TMs from the
+  Bag instead. If it happened, close the game without saving.)
+- Teaching a TM from the Bag no longer says "did not learn the move" when it did.
+- Mac and Windows: drawing text could crash the app, most easily while resizing the window.
+- Z-Moves: if the game misses the choice while its Z-Move list is still sliding in, the menu sends it
+  again, instead of waiting and then saying "The game refused that move".
+- Item counts in the Party's "Use item" list are readable.
+- Android, Mali GPUs on OpenGL ES (seen on a Mali-G615): no more dark speckles on lit characters
+  and Pokémon in battles and cutscenes, without turning on **Accurate Multiplication** (which
+  fixed them too, but could stutter).
+- Android, phones with a punch-hole camera at the side in landscape (seen on a Galaxy S24 Ultra):
+  the picture and the on-screen buttons no longer sit off-centre, with a black bar on the
+  camera's side only and A half off the other edge. The picture is centred between equal margins,
+  clear of the camera. Buttons nobody moved are put back in place by themselves; a layout you
+  arranged is kept. (Back › Overlay Options › Reset Overlay also fixes it.)
+- HD Bag, TMs pocket: with the game in Spanish, Italian, French, Japanese, Korean or Chinese,
+  TMs showed only their number ("MT01") without the move they teach. They now show the move's
+  type and name in every language.
+- HD name keyboard with the game in French, German, Spanish or Italian: keys typed a different
+  character than their label (French: m typed ".", "." typed "é", é typed "â"; letters were
+  swapped too). The keyboard now shows each language's own keys (French AZERTY, German QWERTZ,
+  Spanish and Italian accents), and every key types what it shows.
+- A crash when more HD layers were needed at once than the app can show.
+- Installing a damaged or badly converted .cia said "installed successfully", but the game then never
+  appeared in the list ("Installed Titles" is only there when something in it can be read), with no
+  reason given. The app now says the file isn't valid, and its log says why. Reported by brayzlb.
+- Rotom's Roto Loto never came up on the HD screen: you had to press L + R and use the small corner
+  window. While it ran, the plugin took it for the open X menu and hid its own box. It now shows
+  there from start to finish, with A to go on. Reported by satoshimarius.
+- Rotom's notice: pressing Up often did nothing you could see. Rotom had a Roto Loto waiting (its
+  eyes glow on the bottom screen) and wanted a second press, but the notice was gone. It now stays
+  until the Roto Loto starts, and also shows when Rotom gets one ready without a chat first.
+  A talk that only counts towards the next Roto Loto (Rotom just smiles there) now says so.
+- Rotom's notice with a Poké Ride registered on Up: the same press opened the Ride (Charizard's map)
+  instead of Rotom. While the notice shows, Up is Rotom's; otherwise the Ride works as before.
+- Battle: when the game won't allow a move (Torment, Disable, Taunt, a Choice item, Assault Vest),
+  the menu waited about 5 seconds and then said only "The game refused that move". It now shows the
+  game's own reason within about half a second, in your game's language ("Mudsdale can't use the
+  same move twice in a row due to the torment!"), and you can pick another move at once. Reported
+  by satoshimarius (Totem Togedemaru's Skarmory knows Torment).
+
 ## [0.1.0-beta.33]
 
 A fixes-only release for all platforms (the plugin only; the apps are unchanged).
