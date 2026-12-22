@@ -4,6 +4,22 @@ All notable changes to Stars Deluxe, one section per release
 ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style; versions are
 [SemVer](https://semver.org/) with pre-release tags).
 
+## [0.1.0-beta.35]
+
+A fixes-only release for all platforms.
+
+### Fixed
+
+- A rare crash right after loading a save: the screen stayed black instead of showing the field. The
+  part that loads fonts and icons at the start used more memory than it was given.
+- Selling: after answering No to the price, picking an item again showed a broken menu ("Yes, No,
+  Use, Use ...").
+- Pokédex entry: R (Hide) also changed the entry's language, for Pokémon you have registered in
+  several languages. L still changes it.
+- PC: while you carry a Pokémon, its name no longer disappears after changing the box.
+- "Switch / Cancel" beside the Pokémon list in battle and "Confirm / Cancel" in the PC's marking menu
+  stayed in English in the other languages.
+
 ## [0.1.0-beta.34]
 
 A fixes-only release for all platforms. The first fix can save a move: please update.

@@ -208,6 +208,18 @@ namespace OneScreen
         return nullptr;
     }
 
+    bool BagMenuReal(const std::vector<u8> &commands)
+    {
+        if (commands.empty()) return false;
+        for (size_t i = 0; i < commands.size(); i++)
+        {
+            if ((commands[i] == BagCommand::Yes || commands[i] == BagCommand::No) && commands.size() != 2) return false;
+            for (size_t k = i + 1; k < commands.size(); k++)
+                if (commands[i] == commands[k]) return false;
+        }
+        return true;
+    }
+
     bool BagEntryEnabled(const std::vector<u8> &commands, int entry)
     {
         if (entry < 0 || entry >= (int)commands.size())

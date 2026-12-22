@@ -50,6 +50,8 @@ namespace OneScreen
     static PcComboState s_saveComboState;
     static volatile u32 s_talkKey = 0;
     static PcComboState s_talkKeyState;
+    static volatile u32 s_pageKey = 0;
+    static PcComboState s_pageKeyState;
     static PcComboState s_comboState;   // only the hook touches it
 
     // Debug: a ring of recent reads ("padlog"), and a press placed the way the HID module places a
@@ -196,11 +198,12 @@ namespace OneScreen
             const bool save = PcComboRead(s_saveComboState, s_saveCombo, held);
             const bool pc = PcComboRead(s_comboState, s_combo, held);
             PcComboRead(s_talkKeyState, s_talkKey, held);
+            PcComboRead(s_pageKeyState, s_pageKey, held);
             if (photo) s_photoComboHits = s_photoComboHits + 1;
             else if (save) s_saveComboHits = s_saveComboHits + 1;
             else if (pc) s_comboHits = s_comboHits + 1;
             const u32 hide = s_comboState.suppressed | s_saveComboState.suppressed | s_photoComboState.suppressed
-                             | s_talkKeyState.suppressed;
+                             | s_talkKeyState.suppressed | s_pageKeyState.suppressed;
             for (s32 i = 0; i < n; i++)
             {
                 out[i].held &= ~hide;
@@ -332,6 +335,7 @@ namespace OneScreen
     void ButtonsSetSaveCombo(u32 keys) { s_saveCombo = keys; }
     u32 ButtonsSaveComboHits(void) { return s_saveComboHits; }
     void ButtonsSetTalkKey(u32 keys) { s_talkKey = keys; }
+    void ButtonsSetPageKey(u32 keys) { s_pageKey = keys; }
 
     void ButtonsSetCombo(u32 keys)
     {

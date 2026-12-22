@@ -1084,8 +1084,9 @@ namespace OneScreen
         s_shown = shown;
 
         // Held: set when our pick starts; gone once nothing is held (dropped,
-        // put back with B, or the pick didn't take).
-        if (s_game.mode != BoxMode::Carrying && !s_ourAction && s_view.heldIndex >= 0)
+        // put back with B, or the pick didn't take). Not while the game turns the box: it answers
+        // nothing we know for some frames then, and still holds the Pokémon.
+        if ((s_game.mode == BoxMode::Idle || !shown) && !s_ourAction && s_view.heldIndex >= 0)
         {
             s_view.held.clear();
             s_view.heldBall = 0;

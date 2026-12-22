@@ -1,3 +1,4 @@
+#include "TaskStack.hpp"
 #include "Screens/Bag.hpp"
 #include "Screens/PartyMenu.hpp"
 #include "Cursor.hpp"
@@ -178,6 +179,7 @@ namespace OneScreen
             Process::Read16(menu + MenuCount, n);
             for (u32 i = 0; i < n && i < MaxCommands; i++)
                 g.commands.push_back(Read8(param + ParamCommands + i));
+            if (!BagMenuReal(g.commands)) g.commands.clear();
         }
         return g;
     }
@@ -275,7 +277,7 @@ namespace OneScreen
     static Handle s_romfs = 0;                  // the RomFS, open for descriptions
     static std::map<u16, std::string> s_descriptions;
 
-    static s32 LoadAssetsTask(void *)
+    static void LoadAssetsWork(void)
     {
         const u64 start = svcGetSystemTick();
         u8 lang = 0xFF;
@@ -307,6 +309,18 @@ namespace OneScreen
         s_assets = assets;
         __sync_synchronize();   // complete before the plugin thread sees it
         s_assetsState.store(2, std::memory_order_release);
+        return;
+    }
+
+    static volatile u32 s_assetsStack = 0;
+    static s32 LoadAssetsTask(void *)
+    {
+        s_assetsStack = RunOnOwnStack(LoadAssetsWork, 0x6000);
+        if (s_assetsStack == 0)
+        {
+            s_assetsLog.push_back("bag assets: no memory for the loader's stack, drawn icons");
+            s_assetsState.store(2, std::memory_order_release);
+        }
         return 0;
     }
 
@@ -346,7 +360,7 @@ namespace OneScreen
             for (const std::string &line : s_assetsLog)
                 log.push_back(line);
             s_assetsLog = std::vector<std::string>();
-            log.push_back(Utils::Format("bag assets: loaded in %lu ms", s_assetsMs));
+            log.push_back(Utils::Format("bag assets: loaded in %lu ms, %lu bytes of stack", s_assetsMs, s_assetsStack));
             s_assetsState.store(3);
         }
     }

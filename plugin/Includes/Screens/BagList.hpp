@@ -114,6 +114,10 @@ namespace OneScreen
     // entry at a position the action layer may tap (1-4 from the bottom; a
     // fifth was never seen). The others are shown greyed.
     bool BagEntryEnabled(const std::vector<u8> &commands, int entry);
+    // Whether the game's menu really holds these commands. At a shop's counter for the amount its menu object
+    // has entries too: none at first, after a question the old "Yes, No" and zeros. An item's menu never
+    // names a command twice, and Yes or No only stand alone together.
+    bool BagMenuReal(const std::vector<u8> &commands);
 
     // --- Items with a follow-up ---
 

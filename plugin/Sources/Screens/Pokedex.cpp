@@ -523,11 +523,14 @@ namespace OneScreen
         std::string key;
         const bool show = f.contents != 0 && s_data.valid && BuildView(f, view, key, why);
         // Entry page: R hides / shows the info cards (big models: Lunala, Guzzlord). The game
-        // gives R no job there; it isn't taken from it, only watched. Back on when the page goes.
+        // changes the entry's language with R (a Pokemon registered in more than one), so while our
+        // page is up it doesn't get it. Back on when the page goes.
         {
             static bool s_rWas = false;
-            const bool r = (ButtonsGameHeld() & (u32)Key::R) != 0;
-            if (show && view.screen == DexScreen::Entry)
+            const bool entry = show && view.screen == DexScreen::Entry;
+            ButtonsSetPageKey(entry ? (u32)Key::R : 0);
+            const bool r = ((CaptureRealHeld() | ButtonsGameHeld()) & (u32)Key::R) != 0;
+            if (entry)
             {
                 if (r && !s_rWas)
                 {
@@ -539,7 +542,7 @@ namespace OneScreen
                 s_infoHidden = false;
             s_rWas = r;
             view.infoHidden = s_infoHidden;
-            if (show && view.screen == DexScreen::Entry && s_infoHidden)
+            if (entry && s_infoHidden)
                 key += "|hidden";
         }
 

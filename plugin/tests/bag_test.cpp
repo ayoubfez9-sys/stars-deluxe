@@ -148,6 +148,9 @@ static void TestTables(void)
     CHECK(BagTabFind("free_space") == 6);
     CHECK(BagTabFind("z_crystals") == BagTabZCrystals && BagTabZCrystals == BagTabCount - 1);
     CHECK(BagTabFind("nope") == -1);
+    // The game's menu at a shop's counter, after a question answered with No: the old answers and zeros.
+    CHECK(!BagMenuReal({}) && !BagMenuReal({ 0x12, 0x13, 0, 0, 0, 0, 0, 0 }) && !BagMenuReal({ 0x12 }) && !BagMenuReal({ 0, 0 }));
+    CHECK(BagMenuReal({ 0x12, 0x13 }) && BagMenuReal({ 0x00, 0x03, 0x04, 0x11 }) && BagMenuReal({ 0x02, 0x04, 0x11 }));
     for (int i = 0; i < BagTabCount; i++)
     {
         const LayoutButton *b = FindLayoutButton(BagTabAt(i).button);

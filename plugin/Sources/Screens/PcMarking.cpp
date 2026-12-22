@@ -1,3 +1,4 @@
+#include "Lang.hpp"
 #include "Screens/Dialogue.hpp"
 
 #include <string>
@@ -127,7 +128,8 @@ namespace OneScreen
         // Confirm and Cancel, as the game's two buttons under the marks: stacked, as the game
         // has them (Down from Confirm goes to Cancel).
         const s32 by = y0 + 3 * (cellH + 4) + 2;
-        static const char *const labels[2] = { "Confirm", "Cancel" };
+        const std::string labels[2] = { TR("prompt.confirm", "Confirm", "Button hint beside A: confirm. Max 10"),
+                                        TR("prompt.cancel", "Cancel", "Button hint beside B: cancel. Max 10") };
         for (int i = 0; i < 2; i++)
         {
             const UI::Rect r = { x0, by + i * 24, 2 * cellW + gap, 20 };

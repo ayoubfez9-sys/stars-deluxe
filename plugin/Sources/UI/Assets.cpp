@@ -1,3 +1,4 @@
+#include "TaskStack.hpp"
 #include "UI/Assets.hpp"
 #include "UI/Record.hpp"
 
@@ -105,7 +106,11 @@ namespace UI
     static std::string s_residentLog;
     static u32 s_residentTries = 0, s_residentChecks = 0;
 
-    static s32 ResidentTask(void *)
+    // Bytes of stack the loaders get (TaskStack.hpp), and what they used.
+    static const u32 LoadStack = 0x6000;
+    static volatile u32 s_loadStack = 0, s_residentStack = 0;
+
+    static void ResidentWork(void)
     {
         const GameAssets *assets = s_assets;
         const u64 t0 = svcGetSystemTick();
@@ -129,6 +134,13 @@ namespace UI
             s_residentLog = Utils::Format("assets: font: the game's own not found%s (%lu ms); Latin and kana only",
                                           finf != 0 ? (" (" + error + ")").c_str() : "", scanMs);
         s_residentState = 2;
+        return;
+    }
+
+    static s32 ResidentTask(void *)
+    {
+        s_residentStack = RunOnOwnStack(ResidentWork, LoadStack);
+        if (s_residentStack == 0) s_residentState = 3;     // no memory: the rows from the RomFS stay
         return 0;
     }
 
@@ -150,6 +162,7 @@ namespace UI
         if (s_residentState == 2)
         {
             log.push_back(s_residentLog);
+            log.push_back(Utils::Format("assets: stack used: load %lu, font %lu of %lu bytes", s_loadStack, s_residentStack, LoadStack));
             s_residentLog.clear();
             s_residentState = 3;
         }
@@ -167,7 +180,7 @@ namespace UI
         }
     }
 
-    static s32 LoadTask(void *)
+    static void LoadWork(void)
     {
         const s32 heapBefore = mallinfo().uordblks;
         const u64 start = svcGetSystemTick();
@@ -182,7 +195,7 @@ namespace UI
         {
             s_taskLog.push_back(Utils::Format("assets: can't open the RomFS (0x%08lX), fallback look", (u32)res));
             s_state.store((int)AssetsState::Failed, std::memory_order_release);
-            return 0;
+            return;
         }
         GameAssets *assets = new (std::nothrow) GameAssets();
         if (assets == nullptr)
@@ -190,7 +203,7 @@ namespace UI
             FSFILE_Close(handle);
             s_taskLog.push_back("assets: no memory, fallback look");
             s_state.store((int)AssetsState::Failed, std::memory_order_release);
-            return 0;
+            return;
         }
         const RomfsRead read = [handle](uint64_t offset, void *dst, u32 size) {
             u32 got = 0;
@@ -210,6 +223,18 @@ namespace UI
         __sync_synchronize();   // the set is complete before any thread can see it
         PublishGameAssets(assets);
         s_state.store((int)AssetsState::Ready, std::memory_order_release);
+        return;
+    }
+
+    static s32 LoadTask(void *)
+    {
+        const u32 used = RunOnOwnStack(LoadWork, LoadStack);
+        if (used == 0)
+        {
+            s_taskLog.push_back("assets: no memory for the loader's stack, fallback look");
+            s_state.store((int)AssetsState::Failed, std::memory_order_release);
+        }
+        s_loadStack = used;
         return 0;
     }
 

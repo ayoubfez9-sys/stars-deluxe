@@ -6,6 +6,7 @@
 // and the battle's question as a window with two options. Selection is the
 // game's red cursor only.
 
+#include "Lang.hpp"
 #include "UI/Record.hpp"
 #include "Screens/BattleMenu.hpp"
 #include "UI/IconService.hpp"
@@ -826,6 +827,9 @@ namespace Screens
             CompactText(canvas, menu.Note(), foot, Theme::WindowText);
     }
 
+    // The Pokemon page's little menu beside the docked list: "Abbrechen" was cut off at 116.
+    static constexpr s32 PartyPopupW = 140;
+
     // --- Pok?mon list ---
 
     static void DrawPartyPage(Canvas &canvas, const BattleMenu &menu, const BattleSnapshot &snap)
@@ -875,12 +879,13 @@ namespace Screens
             if (PartyDocked() && Theme::Modern(canvas))
             {
                 const Rect row = PartyCardRect(menu.Cursor());
-                win = Rect{ PartyDock.x - 4 - 116, std::max<s32>(PartyDockLayer.y, std::min<s32>(row.y - 30, PartyDockLayer.Bottom() - 104)), 116, 104 };
+                win = Rect{ PartyDock.x - 4 - PartyPopupW, std::max<s32>(PartyDockLayer.y, std::min<s32>(row.y - 30, PartyDockLayer.Bottom() - 104)), PartyPopupW, 104 };
             }
             Theme::DrawWindow(canvas, win);
             Theme::DrawText(canvas, snap.party[menu.Cursor()].name,
                             Rect{ win.x + Theme::WindowPad, win.y + 4, win.w - 2 * Theme::WindowPad, 19 }, White());
-            static const char *const entries[] = { "Switch", "Cancel" };
+            const std::string entries[] = { TR("prompt.switch", "Switch", "Button hint beside A in battle: switch to this Pok\xC3\xA9mon. Max 10"),
+                                            TR("prompt.cancel", "Cancel", "Button hint beside B: cancel. Max 10") };
             for (u8 i = 0; i < 2; i++)
                 Theme::DrawRow(canvas, Rect{ win.x + 8, win.y + 30 + i * 34, win.w - 16, Theme::OptionHeight + 2 },
                                Theme::RowKind::Option, entries[i], i == menu.PopupCursor());
@@ -895,7 +900,7 @@ namespace Screens
         if (m_popup && m_cursor < snap.partyCount)
         {
             const Rect row = PartyCardRect(m_cursor);
-            const Rect win = { PartyDock.x - 4 - 116, std::max<s32>(PartyDockLayer.y, std::min<s32>(row.y - 30, PartyDockLayer.Bottom() - 104)), 116, 104 };
+            const Rect win = { PartyDock.x - 4 - PartyPopupW, std::max<s32>(PartyDockLayer.y, std::min<s32>(row.y - 30, PartyDockLayer.Bottom() - 104)), PartyPopupW, 104 };
             for (u8 i = 0; i < 2; i++)
                 if (in(Rect{ win.x + 8, win.y + 30 + i * 34, win.w - 16, 34 }))
                 {
@@ -1525,7 +1530,7 @@ namespace Screens
         // Docked in battle: the dock and the switch pop-out only, so the host doesn't dim the
         // battlefield as it does behind full-screen menus.
         case BattlePage::Party:    return UI::Record::HostActive() && m_layout == BattleLayout::Bar
-                                        ? Rect{ PartyDock.x - 124, PartyDock.y, PartyDock.Right() - (PartyDock.x - 124), PartyDock.h }
+                                        ? Rect{ PartyDock.x - PartyPopupW - 8, PartyDock.y, PartyDock.w + PartyPopupW + 8, PartyDock.h }
                                         : PartyArea;
         case BattlePage::Bag:      return UI::Record::HostActive() && m_layout == BattleLayout::Bar ? BagDock : BagArea;
         case BattlePage::Question: return QuestionArea;
