@@ -3746,10 +3746,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..8db8a40 100644
+index 8cb95dd..fde887e 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,33 @@ object NativeLibrary {
+@@ -241,6 +241,38 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3757,6 +3757,11 @@ index 8cb95dd..8db8a40 100644
 +    external fun watchSample(inBattle: Boolean, times: Int)
 +
 +    external fun watchReset()
++
++    /** Looks for the team and its moves in memory (sixth generation); the text adds up. */
++    external fun watchProbe()
++
++    external fun watchProbeText(): String
 +
 +    /** Samples still to take (0/1), values left, and the state: 0 unknown, 1 no battle, 2 battle. */
 +    external fun watchStatus(): LongArray
@@ -4076,7 +4081,7 @@ index c7fb0d3..16238ef 100644
          EmulationMenuSettings.swapScreens = isEnabled
          NativeLibrary.swapScreens(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..a577dd5 100644
+index 273a6eb..813a234 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -111,6 +111,12 @@ class EmulationFragment :
@@ -4101,18 +4106,19 @@ index 273a6eb..a577dd5 100644
          screenAdjustmentUtil =
              ScreenAdjustmentUtil(requireContext(), requireActivity().windowManager, settings)
          EmulationLifecycleUtil.addPauseResumeHook(onPause)
-@@ -227,6 +233,10 @@ class EmulationFragment :
+@@ -227,6 +233,11 @@ class EmulationFragment :
          )) {
              binding.inGameMenu.menu.findItem(id)?.isVisible = false
          }
 +        // Alizé: every other game has its bottom screen in a window
 +        binding.inGameMenu.menu.findItem(R.id.menu_alize_screens)?.isVisible = !usesPlugin
 +        binding.inGameMenu.menu.findItem(R.id.menu_alize_auto)?.isVisible = !usesPlugin
++        binding.inGameMenu.menu.findItem(R.id.menu_alize_study)?.isVisible = !usesPlugin
 +        if (!usesPlugin) binding.inGameMenu.menu.findItem(R.id.menu_amiibo)?.isVisible = true
          return binding.root
      }
  
-@@ -239,6 +249,24 @@ class EmulationFragment :
+@@ -239,6 +250,24 @@ class EmulationFragment :
          }
  
          binding.surfaceEmulation.holder.addCallback(this)
@@ -4137,10 +4143,16 @@ index 273a6eb..a577dd5 100644
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -348,6 +376,17 @@ class EmulationFragment :
+@@ -348,6 +377,23 @@ class EmulationFragment :
                      true
                  }
  
++                R.id.menu_alize_study -> {
++                    binding.drawerLayout.close()
++                    battleWatch?.showMenuDialog()
++                    true
++                }
++
 +                R.id.menu_alize_auto -> {
 +                    binding.drawerLayout.close()
 +                    battleWatch?.showDialog()
@@ -4155,7 +4167,7 @@ index 273a6eb..a577dd5 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -525,6 +564,8 @@ class EmulationFragment :
+@@ -525,6 +571,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
@@ -4164,7 +4176,7 @@ index 273a6eb..a577dd5 100644
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -589,6 +630,14 @@ class EmulationFragment :
+@@ -589,6 +637,14 @@ class EmulationFragment :
          super.onPause()
      }
  
@@ -4179,7 +4191,7 @@ index 273a6eb..a577dd5 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +678,24 @@ class EmulationFragment :
+@@ -629,6 +685,24 @@ class EmulationFragment :
          }
      }
  
@@ -4204,7 +4216,7 @@ index 273a6eb..a577dd5 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -1718,7 +1785,7 @@ class EmulationFragment :
+@@ -1718,7 +1792,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -4213,7 +4225,7 @@ index 273a6eb..a577dd5 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +1901,8 @@ class EmulationFragment :
+@@ -1834,6 +1908,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -4310,10 +4322,10 @@ index f028f7c..17c3fd5 100644
                      0,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..100fd45
+index 0000000..ea56eb3
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,334 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -4361,7 +4373,21 @@ index 0000000..100fd45
 +    private var sampling = false
 +    private var battle = false
 +
-+    private val steps = arrayOf(
++    /** What is being shown to the app: battles, or the pages of the battle menu. */
++    private var menuStudy = false
++    private val steps get() = if (menuStudy) menuSteps else battleSteps
++
++    // false: the menu with Fight, true: the list of moves
++    private val menuSteps = arrayOf(
++        false to R.string.alize_menu_1,
++        true to R.string.alize_menu_2,
++        false to R.string.alize_menu_3,
++        true to R.string.alize_menu_4,
++        false to R.string.alize_menu_5,
++        true to R.string.alize_menu_6
++    )
++
++    private val battleSteps = arrayOf(
 +        false to R.string.alize_learn_1,
 +        true to R.string.alize_learn_2,
 +        true to R.string.alize_learn_3,
@@ -4413,8 +4439,18 @@ index 0000000..100fd45
 +        dialog.show()
 +    }
 +
-+    private fun learn() {
++    fun showMenuDialog() {
++        MaterialAlertDialogBuilder(context, R.style.StarsDialog)
++            .setTitle(R.string.alize_menu_title)
++            .setMessage(R.string.alize_menu_intro)
++            .setPositiveButton(R.string.alize_auto_begin) { _, _ -> learn(menu = true) }
++            .setNegativeButton(android.R.string.cancel, null)
++            .show()
++    }
++
++    private fun learn(menu: Boolean = false) {
 +        closePanel()
++        menuStudy = menu
 +        if (screens.mode != AlizeScreens.MODE_WINDOW) screens.mode = AlizeScreens.MODE_WINDOW
 +        NativeLibrary.watchUse(LongArray(0))
 +        NativeLibrary.watchReset()
@@ -4432,7 +4468,7 @@ index 0000000..100fd45
 +                sampling = false
 +                step++
 +                if (step >= steps.size) {
-+                    finish()
++                    if (menuStudy) finishMenu() else finish()
 +                } else {
 +                    showStep()
 +                }
@@ -4445,6 +4481,45 @@ index 0000000..100fd45
 +            battle = now
 +            screens.battleChanged(now)
 +        }
++    }
++
++    private fun finishMenu() {
++        val list = NativeLibrary.watchBest().toList().chunked(4).take(2500)
++        val text = buildString {
++            append("Alize menu study ${String.format("%016X", titleId)}\n")
++            append(NativeLibrary.watchProbeText())
++            append("== move list open: ${list.size} values\n")
++            list.forEach {
++                append(if (it[0] == 1L) "pointer" else "exact")
++                append(String.format(" %08x %08x %08x\n", it[1], it[2], it[3]))
++            }
++        }
++        closePanel()
++        NativeLibrary.watchReset()
++        NativeLibrary.watchUse(load())
++        val name = "Alize-menu-${String.format("%016X", titleId)}.txt"
++        val saved = try {
++            val downloads = android.os.Environment.getExternalStoragePublicDirectory(
++                android.os.Environment.DIRECTORY_DOWNLOADS
++            )
++            downloads.mkdirs()
++            File(downloads, name).writeText(text)
++            true
++        } catch (e: Exception) {
++            Log.error("[AlizeBattleWatch] study not written: ${e.message}")
++            false
++        }
++        MaterialAlertDialogBuilder(context, R.style.StarsDialog)
++            .setTitle(R.string.alize_menu_title)
++            .setMessage(
++                if (saved) {
++                    context.getString(R.string.alize_menu_done, name)
++                } else {
++                    context.getString(R.string.alize_menu_failed)
++                }
++            )
++            .setPositiveButton(android.R.string.ok, null)
++            .show()
 +    }
 +
 +    private fun finish() {
@@ -4522,6 +4597,7 @@ index 0000000..100fd45
 +                isEnabled = false
 +                setText(R.string.alize_learn_wait)
 +                NativeLibrary.watchSample(steps[step].first, SAMPLES)
++                if (menuStudy && steps[step].first) NativeLibrary.watchProbe()
 +            }
 +        }
 +        val cancel = MaterialButton(
@@ -5847,15 +5923,262 @@ index 4235071..1110bbc 100644
                          filePaths.add(file?.uri.toString())
                      }
 diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
-index 251788e..d6cf4a2 100644
+index 251788e..c8ba308 100644
 --- a/src/android/app/src/main/jni/CMakeLists.txt
 +++ b/src/android/app/src/main/jni/CMakeLists.txt
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,6 @@
  add_library(citra-android SHARED
++    alize_probe.h
 +    alize_watch.h
      android_common/android_common.cpp
      android_common/android_common.h
      applets/mii_selector.cpp
+diff --git a/src/android/app/src/main/jni/alize_probe.h b/src/android/app/src/main/jni/alize_probe.h
+new file mode 100644
+index 0000000..a936fc7
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_probe.h
+@@ -0,0 +1,240 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <map>
++#include <string>
++#include <vector>
++
++/**
++ * Finds the player's team in a sixth-generation game's memory, then where the battle keeps a
++ * member's moves, and writes it down as text. Works on a copy; only ever reads.
++ *
++ * A stored member is 0xE8 bytes, normally scrambled with its first word as the seed; its checksum
++ * and plausible contents tell it from other data. 0x1C more bytes (level, HP) follow in the team.
++ */
++namespace AlizeProbe {
++
++using u8 = std::uint8_t;
++using u16 = std::uint16_t;
++using u32 = std::uint32_t;
++
++/// One contiguous piece of the game's memory
++struct Block {
++    u32 base;
++    std::vector<u8> data;
++};
++
++struct Member {
++    u32 address;
++    bool scrambled;
++    u32 key;
++    u16 species;
++    std::array<u16, 4> moves;
++    std::array<u8, 4> pp;
++    u8 level;
++    u16 hp, max_hp;
++};
++
++template <typename T>
++T Read(const u8* p) {
++    T v;
++    std::memcpy(&v, p, sizeof(T));
++    return v;
++}
++
++inline void Unscramble(u8* p, std::size_t size, u32 seed) {
++    for (std::size_t i = 0; i + 1 < size; i += 2) {
++        seed = seed * 0x41C64E6D + 0x6073;
++        const u16 v = static_cast<u16>(Read<u16>(p + i) ^ (seed >> 16));
++        std::memcpy(p + i, &v, 2);
++    }
++}
++
++/// Where block A, B, C, D of the data is found, for each of the 24 orders
++inline std::array<int, 4> BlockOrder(u32 key) {
++    std::array<int, 4> order{0, 1, 2, 3};
++    for (u32 n = ((key >> 13) & 31) % 24; n > 0; n--) {
++        std::next_permutation(order.begin(), order.end());
++    }
++    std::array<int, 4> where{};
++    for (int i = 0; i < 4; i++) {
++        where[order[i]] = i;
++    }
++    return where;
++}
++
++inline bool Parse(const u8* src, std::size_t left, bool scrambled, Member& m) {
++    constexpr std::size_t Stored = 0xE8, Party = 0x104;
++    const u32 key = Read<u32>(src);
++    const u16 checksum = Read<u16>(src + 6);
++    if (left < Stored || key == 0 || Read<u16>(src + 4) != 0) {
++        return false;
++    }
++    u16 sum = 0;
++    u32 seed = key;
++    for (std::size_t i = 8; i < Stored; i += 2) {
++        u16 v = Read<u16>(src + i);
++        if (scrambled) {
++            seed = seed * 0x41C64E6D + 0x6073;
++            v = static_cast<u16>(v ^ (seed >> 16));
++        }
++        sum = static_cast<u16>(sum + v);
++    }
++    if (sum != checksum || checksum == 0) {
++        return false;
++    }
++    std::array<u8, Party> raw{}, d{};
++    std::memcpy(raw.data(), src, std::min(left, Party));
++    d = raw;
++    if (scrambled) {
++        Unscramble(raw.data() + 8, Stored - 8, key);
++        const auto where = BlockOrder(key);
++        for (int b = 0; b < 4; b++) {
++            std::memcpy(&d[8 + b * 56], &raw[8 + where[b] * 56], 56);
++        }
++        Unscramble(d.data() + Stored, Party - Stored, key);
++    }
++    m.scrambled = scrambled;
++    m.key = key;
++    m.species = Read<u16>(&d[0x08]);
++    for (int i = 0; i < 4; i++) {
++        m.moves[i] = Read<u16>(&d[0x5A + i * 2]);
++        m.pp[i] = d[0x62 + i];
++        if (m.moves[i] > 621 || m.pp[i] > 64) {
++            return false;
++        }
++    }
++    m.level = d[0xEC];
++    m.hp = Read<u16>(&d[0xF0]);
++    m.max_hp = Read<u16>(&d[0xF2]);
++    return m.species >= 1 && m.species <= 721 && m.moves[0] != 0;
++}
++
++inline std::vector<Member> FindMembers(const std::vector<Block>& memory) {
++    std::vector<Member> found;
++    for (const auto& block : memory) {
++        for (std::size_t at = 0; at + 0xE8 <= block.data.size() && found.size() < 400; at += 4) {
++            const u8* p = &block.data[at];
++            if (Read<u16>(p + 4) != 0 || Read<u16>(p + 6) == 0 || Read<u32>(p) == 0) {
++                continue;
++            }
++            Member m;
++            for (const bool scrambled : {true, false}) {
++                if (Parse(p, block.data.size() - at, scrambled, m)) {
++                    m.address = block.base + static_cast<u32>(at);
++                    found.push_back(m);
++                    break;
++                }
++            }
++        }
++    }
++    return found;
++}
++
++struct MoveList {
++    u32 address;
++    u32 stride;
++    const Block* block;
++};
++
++/// Places where the member's moves follow each other at an even distance
++inline std::vector<MoveList> FindMoves(const std::vector<Block>& memory, const Member& m) {
++    std::vector<MoveList> found;
++    int count = 0;
++    while (count < 4 && m.moves[count]) {
++        count++;
++    }
++    if (count < 2) {
++        return found; // one number alone is everywhere
++    }
++    for (const auto& block : memory) {
++        const std::size_t size = block.data.size();
++        for (std::size_t at = 0; at + 2 <= size; at += 2) {
++            const u8* p = &block.data[at];
++            if (Read<u16>(p) != m.moves[0]) {
++                continue;
++            }
++            for (u32 stride = 2; stride <= 32; stride += 2) {
++                if (at + stride * 3 + 2 > size) {
++                    break;
++                }
++                bool all = true;
++                for (int i = 1; i < 4 && all; i++) {
++                    all = Read<u16>(p + stride * i) == m.moves[i];
++                }
++                if (all && found.size() < 60) {
++                    found.push_back({block.base + static_cast<u32>(at), stride, &block});
++                }
++            }
++        }
++    }
++    return found;
++}
++
++inline void Line(std::string& out, const char* format, auto... args) {
++    char text[256];
++    std::snprintf(text, sizeof(text), format, args...);
++    out += text;
++}
++
++inline void Dump(std::string& out, const Block& block, u32 from, u32 size) {
++    const u32 end = block.base + static_cast<u32>(block.data.size());
++    from = std::max(from, block.base) & ~15u;
++    for (u32 row = std::max(from, block.base); row < std::min(from + size, end); row += 16) {
++        Line(out, "  %08x ", row);
++        for (u32 i = 0; i < 16 && row + i < end; i++) {
++            Line(out, "%02x%s", block.data[row - block.base + i], i % 4 == 3 ? " " : "");
++        }
++        out += '\n';
++    }
++}
++
++inline std::string Report(const std::vector<Block>& memory, const std::string& title) {
++    std::string out = "== " + title + "\n";
++    std::size_t total = 0;
++    for (const auto& b : memory) {
++        Line(out, "memory %08x %x\n", b.base, static_cast<u32>(b.data.size()));
++        total += b.data.size();
++    }
++    const auto members = FindMembers(memory);
++    Line(out, "bytes %zu members %zu\n", total, members.size());
++    std::map<u32, const Member*> team; // one of each, a copy with HP first
++    for (const auto& m : members) {
++        Line(out,
++             "member %08x %s key=%08x species=%u level=%u hp=%u/%u moves=%u,%u,%u,%u "
++             "pp=%u,%u,%u,%u\n",
++             m.address, m.scrambled ? "scrambled" : "plain", m.key, m.species, m.level, m.hp,
++             m.max_hp, m.moves[0], m.moves[1], m.moves[2], m.moves[3], m.pp[0], m.pp[1], m.pp[2],
++             m.pp[3]);
++        auto& entry = team[m.key];
++        const bool with_hp = m.max_hp > 0 && m.max_hp < 1000 && m.hp <= m.max_hp && m.level <= 100;
++        if (!entry || with_hp) {
++            entry = &m;
++        }
++    }
++    int shown = 0;
++    for (const auto& [key, m] : team) {
++        if (++shown > 8) {
++            break;
++        }
++        const auto lists = FindMoves(memory, *m);
++        Line(out, "moves of species %u: %zu places\n", m->species, lists.size());
++        int dumped = 0;
++        for (const auto& l : lists) {
++            Line(out, " at %08x stride %u\n", l.address, l.stride);
++            if (l.stride > 2 && dumped++ < 5) {
++                Dump(out, *l.block, l.address - 0x240, 0x2C0);
++            }
++        }
++    }
++    return out;
++}
++
++} // namespace AlizeProbe
 diff --git a/src/android/app/src/main/jni/alize_watch.h b/src/android/app/src/main/jni/alize_watch.h
 new file mode 100644
 index 0000000..3d9a6df
@@ -6073,25 +6396,26 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..82a19c4 100644
+index 7b45154..49b9930 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
-@@ -56,6 +56,7 @@
+@@ -56,6 +56,8 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
++#include "jni/alize_probe.h"
 +#include "jni/alize_watch.h"
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -208,6 +209,108 @@ static bool CheckMicPermission() {
+@@ -208,6 +210,123 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
 +// Alizé: battle detection (alize_watch.h). The app asks from its own thread; the work is done on the
 +// emulation thread between two slices, so the game's memory map can't change under it.
 +namespace {
-+enum class WatchCommand { None, Reset, SampleOff, SampleOn };
++enum class WatchCommand { None, Reset, SampleOff, SampleOn, Probe };
 +
 +std::mutex watch_mutex; // guards the three below
 +std::vector<WatchCommand> watch_queue;
@@ -6101,6 +6425,7 @@ index 7b45154..82a19c4 100644
 +std::mutex watch_learner_mutex;
 +AlizeWatch::Learner watch_learner;
 +AlizeWatch::Detector watch_detector; // emulation thread only
++std::string watch_probe_text; // guarded by watch_learner_mutex
 +std::atomic<bool> watch_pending{false};
 +std::atomic<int> watch_state{0};
 +std::atomic<s64> watch_count{0};
@@ -6169,6 +6494,20 @@ index 7b45154..82a19c4 100644
 +        std::scoped_lock lock{watch_learner_mutex};
 +        if (command == WatchCommand::Reset) {
 +            watch_learner.Reset();
++        } else if (command == WatchCommand::Probe) {
++            std::vector<AlizeProbe::Block> memory;
++            for (std::size_t page = 0; page < map.size(); page++) {
++                if (!map[page]) {
++                    continue;
++                }
++                const u32 base = static_cast<u32>(page * AlizeWatch::PageSize);
++                if (memory.empty() || memory.back().base + memory.back().data.size() != base) {
++                    memory.push_back({base, {}});
++                }
++                auto& data = memory.back().data;
++                data.insert(data.end(), map[page], map[page] + AlizeWatch::PageSize);
++            }
++            watch_probe_text += AlizeProbe::Report(memory, "probe");
 +        } else {
 +            watch_learner.Sample(map, command == WatchCommand::SampleOn);
 +        }
@@ -6193,7 +6532,7 @@ index 7b45154..82a19c4 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +470,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +486,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -6201,7 +6540,7 @@ index 7b45154..82a19c4 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1028,88 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1044,102 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -6224,7 +6563,21 @@ index 7b45154..82a19c4 100644
 +    }
 +    std::scoped_lock lock{watch_learner_mutex};
 +    watch_learner.Reset();
++    watch_probe_text.clear();
 +    watch_count = 0;
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_watchProbe([[maybe_unused]] JNIEnv* env,
++                                                        [[maybe_unused]] jobject obj) {
++    std::scoped_lock lock{watch_mutex};
++    watch_pending = true;
++    watch_queue.push_back(WatchCommand::Probe);
++}
++
++jstring Java_org_citra_citra_1emu_NativeLibrary_watchProbeText(JNIEnv* env,
++                                                               [[maybe_unused]] jobject obj) {
++    std::scoped_lock lock{watch_learner_mutex};
++    return env->NewStringUTF(watch_probe_text.c_str());
 +}
 +
 +jlongArray Java_org_citra_citra_1emu_NativeLibrary_watchStatus(JNIEnv* env,
@@ -19541,10 +19894,10 @@ index 0000000..e843f2b
 +    </LinearLayout>
 +</com.google.android.material.card.MaterialCardView>
 diff --git a/src/android/app/src/main/res/menu/menu_in_game.xml b/src/android/app/src/main/res/menu/menu_in_game.xml
-index ed412a2..0f8a2b4 100644
+index ed412a2..f7825f2 100644
 --- a/src/android/app/src/main/res/menu/menu_in_game.xml
 +++ b/src/android/app/src/main/res/menu/menu_in_game.xml
-@@ -17,6 +17,16 @@
+@@ -17,6 +17,21 @@
          android:icon="@drawable/ic_controller"
          android:title="@string/emulation_overlay_options" />
  
@@ -19557,6 +19910,11 @@ index ed412a2..0f8a2b4 100644
 +        android:id="@+id/menu_alize_auto"
 +        android:icon="@drawable/ic_alize_star"
 +        android:title="@string/alize_auto_title" />
++
++    <item
++        android:id="@+id/menu_alize_study"
++        android:icon="@drawable/ic_code"
++        android:title="@string/alize_menu_title" />
 +
      <item
          android:id="@+id/menu_amiibo"
@@ -19673,10 +20031,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..bdbdcc6
+index 0000000..28ac3c3
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,61 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -19727,6 +20085,16 @@ index 0000000..bdbdcc6
 +    <string name="alize_learn_6">Finis le combat, fais quelques pas, puis appuie sur C\'est bon.</string>
 +    <string name="alize_learn_done">C\'est appris ! Lance un combat pour essayer.</string>
 +    <string name="alize_learn_failed">Aucune différence fiable trouvée. Réessaie en appuyant seulement aux moments demandés.</string>
++    <string name="alize_menu_title">Menu HD : analyse</string>
++    <string name="alize_menu_intro">Cette analyse retrouve ton équipe, tes attaques et tes PP en mémoire, pour construire le menu de combat HD. Il faut un combat, et elle crée un petit fichier texte.\n\nSauvegarde d\'abord, puis lance un combat avec un Pokémon qui connaît au moins deux attaques.</string>
++    <string name="alize_menu_1">En combat, sur le menu avec Attaque, Sac et Fuite : appuie sur C\'est bon.</string>
++    <string name="alize_menu_2">Ouvre la liste des attaques, puis appuie sur C\'est bon.</string>
++    <string name="alize_menu_3">Utilise une attaque. Quand le menu avec Attaque revient, appuie sur C\'est bon.</string>
++    <string name="alize_menu_4">Rouvre la liste des attaques, puis appuie sur C\'est bon.</string>
++    <string name="alize_menu_5">Reviens au menu avec Attaque, puis appuie sur C\'est bon.</string>
++    <string name="alize_menu_6">Ouvre une dernière fois la liste des attaques, puis appuie sur C\'est bon.</string>
++    <string name="alize_menu_done">Terminé ! Le fichier %1$s est dans ton dossier Téléchargements.</string>
++    <string name="alize_menu_failed">Le fichier n\'a pas pu être créé dans Téléchargements. Réessaie.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -19804,10 +20172,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..616680c
+index 0000000..38c4319
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,61 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -19858,6 +20226,16 @@ index 0000000..616680c
 +    <string name="alize_learn_6">End the battle, walk a few steps, then tap Ready.</string>
 +    <string name="alize_learn_done">Learned! Start a battle to try it.</string>
 +    <string name="alize_learn_failed">No reliable difference was found. Try again, and tap Ready only at the moments asked for.</string>
++    <string name="alize_menu_title">HD menu: study</string>
++    <string name="alize_menu_intro">This finds your team, moves and PP in memory, to build the HD battle menu. It takes one battle and writes a small text file.\n\nSave your game first, then start a battle with a Pokémon that knows at least two moves.</string>
++    <string name="alize_menu_1">In battle, on the menu with Fight, Bag and Run: tap Ready.</string>
++    <string name="alize_menu_2">Open the list of moves, then tap Ready.</string>
++    <string name="alize_menu_3">Use a move. When the menu with Fight is back, tap Ready.</string>
++    <string name="alize_menu_4">Open the list of moves again, then tap Ready.</string>
++    <string name="alize_menu_5">Go back to the menu with Fight, then tap Ready.</string>
++    <string name="alize_menu_6">Open the list of moves one last time, then tap Ready.</string>
++    <string name="alize_menu_done">Done! The file %1$s is in your Downloads folder.</string>
++    <string name="alize_menu_failed">The file could not be written to Downloads. Try again.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
