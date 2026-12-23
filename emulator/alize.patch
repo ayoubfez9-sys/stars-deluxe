@@ -4604,7 +4604,7 @@ index f028f7c..17c3fd5 100644
                      0,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..44b1441
+index 0000000..efec4b7
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 @@ -0,0 +1,201 @@
@@ -4673,7 +4673,7 @@ index 0000000..44b1441
 +        }
 +        var moving = t < 1f
 +        own?.let {
-+            box.set(16f, 200f, 158f, 238f)
++            box.set(16f, 201f, 158f, 239.6f)
 +            moving = card(canvas, it, true) || moving
 +        }
 +        foe?.let {
@@ -6111,7 +6111,7 @@ index 0000000..ac97069
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
 new file mode 100644
-index 0000000..2a4db78
+index 0000000..43b2a39
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
 @@ -0,0 +1,212 @@
@@ -6206,7 +6206,7 @@ index 0000000..2a4db78
 +                setStroke((1.5f * d).toInt(), 0xFFFF5A4A.toInt())
 +            }
 +            setOnClickListener { stop() }
-+            parent.addView(
++            this@AlizeRecorder.parent.addView(
 +                this,
 +                ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 +            )
