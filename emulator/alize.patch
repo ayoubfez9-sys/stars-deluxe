@@ -3969,7 +3969,7 @@ index d1f7376..cfe208f 100644
                  NativeLibrary.ButtonType.DPAD_DOWN,
                  NativeLibrary.ButtonState.PRESSED
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
-index 6303b0c..5069aa0 100644
+index 6303b0c..de18115 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 @@ -40,7 +40,6 @@ import androidx.recyclerview.widget.RecyclerView
@@ -4057,7 +4057,7 @@ index 6303b0c..5069aa0 100644
  
              binding.textGameTitle.postDelayed(
                  {
-@@ -634,6 +641,38 @@ class GameAdapter(
+@@ -634,6 +641,40 @@ class GameAdapter(
              bottomSheetDialog.dismiss()
          }
  
@@ -4088,15 +4088,17 @@ index 6303b0c..5069aa0 100644
 +            setText(if (hasUpdate) R.string.alize_update_again else R.string.alize_update_install)
 +            setOnClickListener {
 +                bottomSheetDialog.dismiss()
-+                (activity as? org.citra.citra_emu.ui.main.MainActivity)
-+                    ?.ciaFileInstaller?.launch(true)
++                (activity as? org.citra.citra_emu.ui.main.MainActivity)?.let {
++                    it.alizeUpdateFor = game
++                    it.ciaFileInstaller.launch(true)
++                }
 +            }
 +        }
 +
          val compressDecompressButton = bottomSheetView.findViewById<MaterialButton>(
              R.id.compress_decompress
          )
-@@ -740,6 +779,49 @@ class GameAdapter(
+@@ -740,6 +781,49 @@ class GameAdapter(
          bottomSheetDialog.show()
      }
  
@@ -7498,7 +7500,7 @@ index bd5455c..15322f2 100644
          }
          canvas.restoreToCount(count)
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index 8648a15..b17c69b 100644
+index 8648a15..c33a172 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -86,7 +86,10 @@ class MainActivity :
@@ -7533,7 +7535,15 @@ index 8648a15..b17c69b 100644
          super.onDestroy()
      }
  
-@@ -588,32 +595,50 @@ class MainActivity :
+@@ -577,6 +584,7 @@ class MainActivity :
+         OpenFileResultContract()
+     ) { result: Intent? ->
+         if (result == null) {
++            alizeUpdateFor = null
+             return@registerForActivityResult
+         }
+ 
+@@ -588,32 +596,50 @@ class MainActivity :
              return@registerForActivityResult
          }
  
@@ -7576,11 +7586,12 @@ index 8648a15..b17c69b 100644
              }
              watched = true
 -            if (infos.all { it.state == WorkInfo.State.SUCCEEDED }) {
+-                starsStartAfterUpdate()
 +            installDialog?.dismiss()
 +            installDialog = null
 +            val problems = info.outputData.getString(CiaInstallWorker.PROBLEMS).orEmpty()
 +            if (info.state == WorkInfo.State.SUCCEEDED && problems.isEmpty()) {
-                 starsStartAfterUpdate()
++                alizeAfterInstall(info.outputData.getLongArray(CiaInstallWorker.TITLES) ?: LongArray(0))
 +            } else {
 +                com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
 +                    .setTitle(R.string.cia_install_notification_error_title)
@@ -7596,6 +7607,75 @@ index 8648a15..b17c69b 100644
      // Stars Deluxe: was the last exit a crash (Java or native, a signal, an ANR)? A force stop,
      // a swipe away, a low-memory kill or the app closing itself is not. Android 10 has no exit
      // reasons: counted as a crash there, as before.
+@@ -797,16 +823,59 @@ class MainActivity :
+         if (!starsUpdateReadable(names)) {
+             return
+         }
+-        val game = starsGame()
+-        if (game == null) {
+-            Toast.makeText(this, R.string.stars_update_installed_start_from_list, Toast.LENGTH_LONG).show()
+-            return
++        alizeInstalled(starsGame()?.title ?: getString(R.string.alize_this_game), starsGame())
++    }
++
++    /** The game whose sheet asked for an update; null when the file was picked from the options. */
++    var alizeUpdateFor: org.citra.citra_emu.model.Game? = null
++
++    // Alizé: an update can be for any game. It says which one got it and starts nothing by itself.
++    private fun alizeAfterInstall(titles: LongArray) {
++        val wanted = alizeUpdateFor
++        alizeUpdateFor = null
++        val title = titles.singleOrNull() ?: 0L
++        val base = (title and 0xFFFFFFFFL) or (0x00040000L shl 32)
++        val game = gamesViewModel.games.value.firstOrNull { it.titleId == base }
++        val name = game?.title ?: getString(R.string.alize_other_game)
++        val isUpdate = title ushr 32 == org.citra.citra_emu.utils.AlizeCia.UPDATE
++        when {
++            title == 0L -> alizeMessage(R.string.alize_installed_title, getString(R.string.alize_installed_file))
++
++            !isUpdate -> alizeMessage(
++                R.string.alize_not_update_title,
++                getString(R.string.alize_not_update, name)
++            )
++
++            wanted != null && wanted.titleId != base -> alizeMessage(
++                R.string.alize_wrong_game_title,
++                getString(R.string.alize_wrong_game, name, wanted.title)
++            )
++
++            base == STARS_TITLE_ID -> starsStartAfterUpdate()
++
++            else -> alizeInstalled(name, game)
+         }
+-        Toast.makeText(this, R.string.stars_update_installed_starting, Toast.LENGTH_LONG).show()
+-        starsLaunched = true
+-        PreferenceManager.getDefaultSharedPreferences(applicationContext).edit()
+-            .putBoolean(STARS_AUTOSTART_PENDING, true).apply()
+-        startActivity(game.launchIntent.apply { putExtra("launchedFromShortcut", true) })
++    }
++
++    private fun alizeMessage(title: Int, message: String) {
++        com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++            .setTitle(title)
++            .setMessage(message)
++            .setPositiveButton(android.R.string.ok, null)
++            .show()
++    }
++
++    private fun alizeInstalled(name: String, game: org.citra.citra_emu.model.Game?) {
++        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++            .setTitle(R.string.alize_installed_title)
++            .setMessage(getString(R.string.alize_installed_update, name))
++            .setNegativeButton(android.R.string.ok, null)
++        if (game != null) {
++            dialog.setPositiveButton(R.string.play) { _, _ ->
++                startActivity(game.launchIntent.apply { putExtra("launchedFromShortcut", true) })
++            }
++        }
++        dialog.show()
+     }
+ 
+     val setupOpenCitraDirectory = registerForActivityResult(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeBackup.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeBackup.kt
 new file mode 100644
 index 0000000..25d8b96
@@ -7742,19 +7822,70 @@ index 0000000..25d8b96
 +        }
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeCia.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeCia.kt
+new file mode 100644
+index 0000000..31db952
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeCia.kt
+@@ -0,0 +1,44 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import java.io.InputStream
++
++/** Which title an installable file (CIA) is for, read from its own description of its contents. */
++object AlizeCia {
++    const val UPDATE = 0x0004000EL
++
++    fun titleId(input: InputStream): Long? {
++        val data = ByteArray(0x10000)
++        var size = 0
++        while (size < data.size) {
++            val n = input.read(data, size, data.size - size)
++            if (n < 0) break
++            size += n
++        }
++        return titleId(data, size)
++    }
++
++    fun titleId(data: ByteArray, size: Int): Long? {
++        fun byte(at: Int) = data[at].toLong() and 0xFF
++        fun little(at: Int) = byte(at) or (byte(at + 1) shl 8) or (byte(at + 2) shl 16) or
++            (byte(at + 3) shl 24)
++        fun aligned(value: Long) = (value + 63) / 64 * 64
++        if (size < 0x20 || little(0) != 0x2020L) return null
++        // The header, the certificates and the ticket come before the title's metadata
++        val at = aligned(little(0)) + aligned(little(8)) + aligned(little(12))
++        if (at < 0 || at + 0x194 > size) return null
++        val tmd = at.toInt()
++        val signature = when (byte(tmd + 3).toInt()) { // big endian 0x0001000x
++            0, 3 -> 0x240
++            1, 4 -> 0x140
++            2, 5 -> 0x80
++            else -> return null
++        }
++        if (tmd + signature + 0x54 > size) return null
++        var id = 0L
++        for (i in 0 until 8) id = (id shl 8) or byte(tmd + signature + 0x4C + i)
++        return id.takeIf { it ushr 48 == 4L }
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
-index 99a33da..85674b2 100644
+index 99a33da..8417180 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
-@@ -129,6 +129,7 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+@@ -129,6 +129,8 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
          // Issue the initial notification with zero progress
          installProgressBuilder.setOngoing(true)
          setProgressCallback(100, 0)
 +        val problems = mutableListOf<String>()
++        val titles = mutableListOf<Long>()
          selectedFiles.forEachIndexed { i, file ->
              val filename = getFilename(file.toUri())
              installProgressBuilder.setContentText(
-@@ -139,21 +140,58 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+@@ -139,21 +141,69 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
                      selectedFiles.size
                  )
              )
@@ -7799,6 +7930,16 @@ index 99a33da..85674b2 100644
              // installed the game itself and the logs couldn't say so, 12 Dec).
              Log.info("[Stars Deluxe] CIA install: $filename (${FileUtil.getFileSize(file)} bytes) -> $res")
              notifyInstallStatus(filename, res)
++            if (res == InstallStatus.Success) {
++                // Alizé: whose file it was, 0 when it can't be told
++                val title = try {
++                    context.contentResolver.openInputStream(file.toUri())?.use { AlizeCia.titleId(it) }
++                } catch (e: Exception) {
++                    null
++                }
++                Log.info("[CiaInstallWorker] title ${String.format("%016X", title ?: 0L)}")
++                titles.add(title ?: 0L)
++            }
 +            if (res != InstallStatus.Success) {
 +                val message = when (res) {
 +                    InstallStatus.ErrorAborted -> R.string.cia_install_error_aborted
@@ -7815,18 +7956,20 @@ index 99a33da..85674b2 100644
 +        return Result.success(
 +            androidx.work.Data.Builder()
 +                .putString(PROBLEMS, problems.joinToString("\n\n").take(2000))
++                .putLongArray(TITLES, titles.toLongArray())
 +                .build()
 +        )
      }
  
      fun setProgressCallback(max: Int, progress: Int) {
-@@ -174,4 +212,8 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+@@ -174,4 +224,9 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
          ForegroundInfo(progressNotificationId, installProgressBuilder.build())
  
      private external fun installCIA(path: String): InstallStatus
 +
 +    companion object {
 +        const val PROBLEMS = "PROBLEMS"
++        const val TITLES = "TITLES"
 +    }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/FileBrowserHelper.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/FileBrowserHelper.kt
@@ -22662,10 +22805,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..0452b87
+index 0000000..36d8339
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,84 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -22740,6 +22883,15 @@ index 0000000..0452b87
 +    <string name="alize_sixty_on">60 images/s activé</string>
 +    <string name="alize_sixty_off">60 images/s désactivé</string>
 +    <string name="alize_sixty_wrong">Pas possible sur cette version du jeu : il faut la mise à jour 1.4.</string>
++    <string name="alize_installed_title">Mise à jour installée</string>
++    <string name="alize_installed_update">La mise à jour de %1$s est installée.</string>
++    <string name="alize_installed_file">Le fichier est installé.</string>
++    <string name="alize_this_game">Pokémon Ultra-Soleil</string>
++    <string name="alize_other_game">un autre jeu</string>
++    <string name="alize_not_update_title">Ce n\'est pas une mise à jour</string>
++    <string name="alize_not_update">Ce fichier est installé, mais il contient un jeu ou un autre contenu (%1$s), pas une mise à jour. La version de ton jeu n\'a pas changé.</string>
++    <string name="alize_wrong_game_title">Mise à jour d\'un autre jeu</string>
++    <string name="alize_wrong_game">Ce fichier est la mise à jour de %1$s. Rien n\'a changé pour %2$s : choisis le fichier qui lui correspond.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -22817,10 +22969,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..e75570a
+index 0000000..7153a06
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,84 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -22895,6 +23047,15 @@ index 0000000..e75570a
 +    <string name="alize_sixty_on">60 fps on</string>
 +    <string name="alize_sixty_off">60 fps off</string>
 +    <string name="alize_sixty_wrong">Not possible on this version of the game: it needs update 1.4.</string>
++    <string name="alize_installed_title">Update installed</string>
++    <string name="alize_installed_update">The update for %1$s is installed.</string>
++    <string name="alize_installed_file">The file is installed.</string>
++    <string name="alize_this_game">Pokémon Ultra Sun</string>
++    <string name="alize_other_game">another game</string>
++    <string name="alize_not_update_title">Not an update</string>
++    <string name="alize_not_update">This file is installed, but it holds a game or other content (%1$s), not an update. Your game\'s version hasn\'t changed.</string>
++    <string name="alize_wrong_game_title">Another game\'s update</string>
++    <string name="alize_wrong_game">This file is the update for %1$s. Nothing changed for %2$s: pick the file that belongs to it.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
