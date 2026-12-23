@@ -24,13 +24,21 @@ index 3927a80..e1b701a 100644
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+diff --git a/src/android/app/src/main/assets/battle/mons6.json b/src/android/app/src/main/assets/battle/mons6.json
+new file mode 100644
+index 0000000..6b1cdab
+--- /dev/null
++++ b/src/android/app/src/main/assets/battle/mons6.json
+@@ -0,0 +1 @@
++{"types":[0,388,388,388,320,320,323,352,352,352,224,224,227,228,228,228,35,35,35,32,32,35,35,128,128,416,416,160,160,128,128,133,128,128,133,576,576,320,320,50,50,131,131,388,388,388,236,236,228,228,160,160,32,32,352,352,64,64,320,320,352,352,354,448,448,448,64,64,64,388,388,388,356,356,197,197,197,320,320,366,366,425,425,35,35,35,352,367,128,128,352,367,260,260,260,197,448,448,352,352,416,416,398,398,160,160,64,64,32,128,128,166,166,32,384,32,352,352,352,352,352,366,466,227,494,416,320,224,32,352,355,367,32,32,352,416,320,32,203,203,203,203,195,32,483,419,323,512,512,515,448,448,384,384,384,320,320,320,352,352,352,32,32,35,35,227,227,228,228,131,365,365,416,576,50,576,579,451,451,416,416,416,384,370,370,192,352,387,387,387,32,384,384,227,357,357,448,544,547,366,256,448,448,46,224,233,32,163,293,576,576,356,233,230,226,559,32,32,320,326,485,485,358,352,352,483,355,291,554,554,368,160,160,32,32,32,64,64,494,416,320,32,32,416,320,352,197,197,209,451,323,460,384,384,384,320,322,322,352,357,357,544,544,32,32,224,224,227,224,228,364,364,364,384,401,401,35,35,355,355,466,466,466,235,227,384,386,32,32,32,229,227,232,32,32,32,64,64,50,192,32,32,552,306,294,294,294,78,78,416,416,416,416,224,224,388,128,128,369,369,352,352,325,325,320,448,448,32,160,176,176,384,401,35,515,32,128,206,206,357,357,352,369,174,174,204,204,199,199,352,352,32,32,256,256,256,256,387,448,544,448,480,480,491,491,491,352,352,352,358,352,512,512,515,302,302,302,192,480,288,526,526,352,160,515,302,448,384,384,389,320,322,322,352,352,361,35,35,35,32,43,224,224,416,416,416,388,388,192,192,201,201,224,236,227,227,227,416,352,352,384,384,352,357,32,259,259,32,32,256,547,32,32,448,145,145,302,302,192,466,32,35,273,517,517,517,32,64,73,160,160,135,145,130,130,384,352,352,355,399,399,559,425,32,166,384,416,320,579,227,384,480,163,485,32,450,201,256,488,424,448,448,448,304,368,329,32,272,448,352,352,544,384,32,458,384,384,384,320,322,322,352,352,352,32,32,32,32,32,544,544,384,384,320,320,352,352,448,448,35,35,35,416,416,192,192,192,451,451,160,169,32,64,64,64,352,357,357,64,64,236,236,236,228,228,228,402,402,384,384,352,177,177,177,320,320,384,230,230,546,546,451,256,256,358,358,195,195,128,128,544,544,32,32,448,448,448,448,448,448,355,355,480,480,480,44,44,419,224,233,388,388,360,360,352,237,237,393,393,288,288,288,416,416,416,448,448,266,266,266,512,512,512,480,480,480,224,224,173,64,64,512,168,168,553,553,32,35,35,547,547,320,233,560,560,560,234,234,290,194,386,96,419,522,525,163,527,354,46,233,384,384,386,320,320,334,352,352,369,32,37,35,323,323,224,224,227,321,321,576,576,576,384,384,64,81,32,448,448,296,296,296,576,576,576,576,558,558,203,203,139,144,352,352,417,417,208,208,207,207,576,67,434,210,512,512,512,306,268,268,268,268,480,480,112,112,576,547,517,210,456,331],"growth":[0,4,4,4,4,4,4,4,4,4,2,2,2,2,2,2,4,4,4,2,2,2,2,2,2,2,2,2,2,4,4,4,4,4,4,3,3,2,2,3,3,2,2,4,4,4,2,2,2,2,2,2,2,2,2,2,2,2,1,1,4,4,4,4,4,4,4,4,4,4,4,4,1,1,4,4,4,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,4,4,4,2,2,2,2,2,2,2,1,1,2,2,2,2,2,2,2,1,1,3,2,2,2,2,2,2,1,1,2,2,2,2,2,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,4,4,4,4,4,4,4,4,4,4,2,2,2,2,3,3,3,3,2,1,1,2,3,3,3,3,2,2,4,4,4,4,3,3,2,4,4,4,4,3,4,4,2,2,2,2,2,4,2,3,2,2,2,2,2,2,4,2,3,3,2,2,4,1,4,2,2,2,2,1,1,3,2,2,3,1,1,1,1,2,2,2,2,1,3,2,2,2,2,2,1,3,1,1,1,1,1,1,1,1,4,4,4,4,4,4,4,4,4,4,2,2,2,2,2,2,2,2,2,4,4,4,4,4,4,4,4,2,2,1,1,1,2,2,6,6,1,1,1,5,5,5,4,4,4,6,6,3,2,3,3,4,3,1,1,1,2,2,1,1,2,2,5,6,4,6,6,1,1,6,6,2,2,2,3,3,3,4,4,4,4,4,5,5,5,6,3,3,2,2,6,6,2,2,5,5,5,5,5,5,2,4,3,3,3,3,1,3,4,2,2,2,4,4,4,5,5,5,1,3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,4,4,4,4,4,4,4,4,4,4,4,2,2,4,4,4,4,4,4,4,5,5,5,5,2,2,2,4,4,2,2,2,2,2,2,2,3,6,6,2,2,3,4,3,3,3,2,2,2,2,2,2,3,4,2,1,1,1,1,4,4,1,1,1,1,2,2,1,5,5,1,1,1,4,2,2,1,2,2,2,3,2,2,2,4,1,2,1,2,3,2,2,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1,4,4,4,4,4,4,4,4,4,2,2,4,4,4,2,2,2,2,2,2,2,2,3,3,4,4,4,2,2,4,4,4,2,2,2,2,3,4,4,4,4,4,4,2,2,4,4,4,4,4,4,2,2,2,2,2,4,4,4,4,4,2,2,2,2,2,2,2,2,2,2,2,2,2,2,4,4,3,3,4,4,4,4,4,4,2,2,1,1,1,2,2,2,2,2,2,2,2,2,3,2,2,2,2,4,4,4,1,1,1,2,2,4,4,4,1,1,1,2,2,2,2,2,2,4,4,2,2,2,2,2,2,1,1,1,1,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,4,4,4,4,4,4,4,4,2,2,4,4,4,2,2,2,4,4,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,2,2,2,2,2,2,2,2,2,1,1,1,1,3,2,2,2,2,2,2,2,2,1,1,1,1,1,1],"exp":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,10,33,80,156,270,428,640,911,1250,1663,2160,2746,3430,4218,5120,6141,7290,8573,10000,11576,13310,15208,17280,19531,21970,24603,27440,30486,33750,37238,40960,44921,49130,53593,58320,63316,68590,74148,80000,86151,92610,99383,106480,113906,121670,129778,138240,147061,156250,165813,175760,186096,196830,207968,219520,231491,243890,256723,270000,283726,297910,312558,327680,343281,359370,375953,393040,410636,428750,447388,466560,486271,506530,527343,548720,570666,593190,616298,640000,664301,689210,714733,740880,767656,795070,823128,851840,881211,911250,941963,973360,1005446,1038230,1071718,1105920,1140841,1176490,1212873,1250000],[0,0,8,27,64,125,216,343,512,729,1000,1331,1728,2197,2744,3375,4096,4913,5832,6859,8000,9261,10648,12167,13824,15625,17576,19683,21952,24389,27000,29791,32768,35937,39304,42875,46656,50653,54872,59319,64000,68921,74088,79507,85184,91125,97336,103823,110592,117649,125000,132651,140608,148877,157464,166375,175616,185193,195112,205379,216000,226981,238328,250047,262144,274625,287496,300763,314432,328509,343000,357911,373248,389017,405224,421875,438976,456533,474552,493039,512000,531441,551368,571787,592704,614125,636056,658503,681472,704969,729000,753571,778688,804357,830584,857375,884736,912673,941192,970299,1000000],[0,0,6,21,51,100,172,274,409,583,800,1064,1382,1757,2195,2700,3276,3930,4665,5487,6400,7408,8518,9733,11059,12500,14060,15746,17561,19511,21600,23832,26214,28749,31443,34300,37324,40522,43897,47455,51200,55136,59270,63605,68147,72900,77868,83058,88473,94119,100000,106120,112486,119101,125971,133100,140492,148154,156089,164303,172800,181584,190662,200037,209715,219700,229996,240610,251545,262807,274400,286328,298598,311213,324179,337500,351180,365226,379641,394431,409600,425152,441094,457429,474163,491300,508844,526802,545177,563975,583200,602856,622950,643485,664467,685900,707788,730138,752953,776239,800000],[0,0,9,57,96,135,179,236,314,419,560,742,973,1261,1612,2035,2535,3120,3798,4575,5460,6458,7577,8825,10208,11735,13411,15244,17242,19411,21760,24294,27021,29949,33084,36435,40007,43808,47846,52127,56660,61450,66505,71833,77440,83335,89523,96012,102810,109923,117360,125126,133229,141677,150476,159635,169159,179056,189334,199999,211060,222522,234393,246681,259392,272535,286115,300140,314618,329555,344960,360838,377197,394045,411388,429235,447591,466464,485862,505791,526260,547274,568841,590969,613664,636935,660787,685228,710266,735907,762160,789030,816525,844653,873420,902835,932903,963632,995030,1027103,1059860],[0,0,15,52,122,237,406,637,942,1326,1800,2369,3041,3822,4719,5737,6881,8155,9564,11111,12800,14632,16610,18737,21012,23437,26012,28737,31610,34632,37800,41111,44564,48155,51881,55737,59719,63822,68041,72369,76800,81326,85942,90637,95406,100237,105122,110052,115015,120001,125000,131324,137795,144410,151165,158056,165079,172229,179503,186894,194400,202013,209728,217540,225443,233431,241496,249633,257834,267406,276458,286328,296358,305767,316074,326531,336255,346965,357812,367807,378880,390077,400293,411686,423190,433572,445239,457001,467489,479378,491346,501878,513934,526049,536557,548720,560922,571333,583539,591882,600000],[0,0,4,13,32,65,112,178,276,393,540,745,967,1230,1591,1957,2457,3046,3732,4526,5440,6482,7666,9003,10506,12187,14060,16140,18439,20974,23760,26811,30146,33780,37731,42017,46656,50653,55969,60505,66560,71677,78533,84277,91998,98415,107069,114205,123863,131766,142500,151222,163105,172697,185807,196322,210739,222231,238036,250562,267840,281456,300293,315059,335544,351520,373744,390991,415050,433631,459620,479600,507617,529063,559209,582187,614566,639146,673863,700115,737280,765275,804997,834809,877201,908905,954084,987754,1035837,1071552,1122660,1160499,1214753,1254796,1312322,1354652,1415577,1460276,1524731,1571884,1640000]],"chart":"111115105111111111215512502111152125121115215112511111111555150112111112110212512215211111152151215211112111155511155512121125011111121111121151111112115551512112111115212552112511111122111255111511115522515525111511112101111125511511121211115111151101112121115552115211111111115111111210151111121111121155121511115511111221"}
+\ No newline at end of file
 diff --git a/src/android/app/src/main/assets/battle/moves6.json b/src/android/app/src/main/assets/battle/moves6.json
 new file mode 100644
-index 0000000..97531a9
+index 0000000..c8f0c35
 --- /dev/null
 +++ b/src/android/app/src/main/assets/battle/moves6.json
 @@ -0,0 +1 @@
-+{"types":[0,1,2,1,1,1,1,10,15,13,1,1,1,1,1,1,3,3,1,3,1,1,12,1,2,1,2,2,5,1,1,1,1,1,1,1,1,1,1,1,4,7,7,1,17,1,1,1,1,1,1,4,10,10,15,11,11,11,15,15,14,11,15,1,3,3,2,2,2,2,1,12,12,12,1,12,12,4,12,12,12,7,16,10,13,13,13,13,6,5,5,5,4,14,14,14,14,14,1,1,14,8,1,1,1,1,1,1,1,8,11,1,14,14,15,14,1,1,1,3,1,1,8,4,4,5,10,11,11,1,1,1,1,14,14,1,2,1,14,4,1,7,1,3,1,11,1,12,1,14,1,4,11,1,1,5,14,6,1,1,1,1,1,1,1,1,1,2,17,7,1,8,10,1,8,1,1,3,12,2,8,15,1,2,1,17,18,1,4,5,11,5,13,1,8,1,15,2,5,1,16,6,12,1,18,6,1,1,1,13,7,9,1,1,1,1,1,1,1,1,1,10,5,2,7,16,1,1,17,1,1,9,9,2,1,12,18,1,2,16,11,10,17,14,1,1,6,8,14,2,11,17,1,1,1,1,1,10,15,17,17,10,17,1,2,1,1,1,13,17,1,14,14,1,1,12,2,14,1,2,2,1,17,1,10,14,14,1,8,17,1,11,2,1,7,14,14,3,1,10,5,15,12,1,1,4,1,10,11,9,8,1,12,17,3,10,1,6,7,9,12,1,14,11,7,8,14,2,5,15,11,12,3,15,9,1,1,16,12,2,3,5,4,1,13,12,11,14,12,16,6,13,11,9,14,3,14,14,2,2,9,14,11,1,1,3,3,1,9,7,2,17,17,17,17,14,1,14,1,14,4,1,1,1,14,14,17,1,12,17,4,14,11,13,10,2,2,6,4,17,17,11,12,3,7,7,16,16,6,2,2,2,12,3,5,17,1,17,9,15,15,8,13,15,10,8,5,14,14,9,9,1,3,14,16,13,10,12,12,6,4,4,9,9,6,1,6,12,3,1,7,13,12,11,7,7,7,6,1,16,16,14,1,10,17,12,8,8,17,6,14,14,14,14,4,9,7,14,14,6,2,10,4,7,9,14,13,11,10,4,2,4,17,1,1,1,1,1,1,4,14,2,14,11,1,14,8,3,9,2,10,17,3,1,1,2,1,10,11,10,12,13,7,5,15,16,1,13,13,5,16,14,12,2,11,10,12,7,12,17,14,1,3,1,9,10,1,1,2,15,13,10,10,15,15,17,15,10,10,13,2,2,4,5,7,7,8,8,1,13,13,12,12,15,18,17,17,18,18,18,12,18,13,18,18,18,1,18,9,1,1,6,11,14,11,10,12,18,13,4,7,18,13,1,13,18,1,1,18,13,1,7,2,3,5,5,5,18,11,5,3,17],"fr":["","Écras’Face","Poing Karaté","Torgnoles","Poing Comète","Ultimapoing","Jackpot","Poing Feu","Poing Glace","Poing Éclair","Griffe","Force Poigne","Guillotine","Coupe-Vent","Danse Lames","Coupe","Tornade","Cru-Ailes","Cyclone","Vol","Étreinte","Souplesse","Fouet Lianes","Écrasement","Double Pied","Ultimawashi","Pied Sauté","Mawashi Geri","Jet de Sable","Coup d’Boule","Koud’Korne","Furie","Empal’Korne","Charge","Plaquage","Ligotage","Bélier","Mania","Damoclès","Mimi-Queue","Dard-Venin","Double Dard","Dard-Nuée","Groz’Yeux","Morsure","Rugissement","Hurlement","Berceuse","Ultrason","Sonic Boom","Entrave","Acide","Flammèche","Lance-Flammes","Brume","Pistolet à O","Hydrocanon","Surf","Laser Glace","Blizzard","Rafale Psy","Bulles d’O","Onde Boréale","Ultralaser","Picpic","Bec Vrille","Sacrifice","Balayage","Riposte","Frappe Atlas","Force","Vol-Vie","Méga-Sangsue","Vampigraine","Croissance","Tranch’Herbe","Lance-Soleil","Poudre Toxik","Para-Spore","Poudre Dodo","Danse Fleurs","Sécrétion","Draco-Rage","Danse Flammes","Éclair","Tonnerre","Cage Éclair","Fatal-Foudre","Jet-Pierres","Séisme","Abîme","Tunnel","Toxik","Choc Mental","Psyko","Hypnose","Yoga","Hâte","Vive-Attaque","Frénésie","Téléport","Ombre Nocturne","Copie","Grincement","Reflet","Soin","Armure","Lilliput","Brouillard","Onde Folie","Repli","Boul’Armure","Bouclier","Mur Lumière","Buée Noire","Protection","Puissance","Patience","Métronome","Mimique","Destruction","Bombe Œuf","Léchouille","Purédpois","Détritus","Massd’Os","Déflagration","Cascade","Claquoir","Météores","Coud’Krâne","Picanon","Constriction","Amnésie","Télékinésie","E-Coque","Pied Voltige","Regard Médusant","Dévorêve","Gaz Toxik","Pilonnage","Vampirisme","Grobisou","Piqué","Morphing","Écume","Uppercut","Spore","Flash","Vague Psy","Trempette","Acidarmure","Pince-Masse","Explosion","Combo-Griffe","Osmerang","Repos","Éboulement","Croc de Mort","Affûtage","Conversion","Triplattaque","Croc Fatal","Tranche","Clonage","Lutte","Gribouille","Triple Pied","Larcin","Toile","Lire-Esprit","Cauchemar","Roue de Feu","Ronflement","Malédiction","Gigotage","Conversion 2","Aéroblast","Spore Coton","Contre","Dépit","Poudreuse","Abri","Mach Punch","Grimace","Feinte","Doux Baiser","Cognobidon","Bombe Beurk","Coud’Boue","Octazooka","Picots","Élecanon","Clairvoyance","Lien du Destin","Requiem","Vent Glace","Détection","Charge Os","Verrouillage","Colère","Tempête de Sable","Giga-Sangsue","Ténacité","Charme","Roulade","Faux-Chage","Vantardise","Lait à Boire","Étincelle","Taillade","Ailes d’Acier","Regard Noir","Attraction","Blabla Dodo","Glas de Soin","Retour","Cadeau","Frustration","Rune Protect","Balance","Feu Sacré","Ampleur","Dynamo-Poing","Mégacorne","Draco-Souffle","Relais","Encore","Poursuite","Tour Rapide","Doux Parfum","Queue de Fer","Griffe Acier","Corps Perdu","Aurore","Synthèse","Rayon Lune","Puissance Cachée","Coup Croix","Ouragan","Danse Pluie","Zénith","Mâchouille","Voile Miroir","Boost","Vitesse Extrême","Pouvoir Antique","Ball’Ombre","Prescience","Éclate-Roc","Siphon","Baston","Bluff","Brouhaha","Stockage","Relâche","Avale","Canicule","Grêle","Tourmente","Flatterie","Feu Follet","Souvenir","Façade","Mitra-Poing","Stimulant","Par Ici","Force Nature","Chargeur","Provoc","Coup d’Main","Tour de Magie","Imitation","Vœu","Assistance","Racines","Surpuissance","Reflet Magik","Recyclage","Vendetta","Casse-Brique","Bâillement","Sabotage","Effort","Éruption","Échange","Possessif","Régénération","Rancune","Saisie","Force Cachée","Plongée","Cogne","Camouflage","Lumi-Queue","Lumi-Éclat","Ball’Brume","Danse Plumes","Danse Folle","Pied Brûleur","Lance-Boue","Ball’Glace","Poing Dard","Paresse","Mégaphone","Crochet Venin","Éclate Griffe","Rafale Feu","Hydroblast","Poing Météore","Étonnement","Ball’Météo","Aromathérapie","Croco Larme","Tranch’Air","Surchauffe","Flair","Tomberoche","Vent Argenté","Strido-Son","Siffl’Herbe","Chatouille","Force Cosmique","Giclédo","Rayon Signal","Poing Ombre","Extrasenseur","Stratopercut","Tourbi-Sable","Glaciation","Ocroupi","Balle Graine","Aéropique","Stalactite","Mur de Fer","Barrage","Grondement","Draco-Griffe","Végé-Attaque","Gonflette","Rebond","Tir de Boue","Queue-Poison","Implore","Électacle","Feuille Magik","Tourniquet","Plénitude","Lame Feuille","Danse Draco","Boule Roc","Onde de Choc","Vibraqua","Vœu Destructeur","Psycho-Boost","Atterrissage","Gravité","Œil Miracle","Réveil Forcé","Marto-Poing","Gyroballe","Vœu Soin","Saumure","Don Naturel","Ruse","Picore","Vent Arrière","Acupression","Fulmifer","Demi-Tour","Close Combat","Représailles","Assurance","Embargo","Dégommage","Échange Psy","Atout","Anti-Soin","Essorage","Astuce Force","Suc Digestif","Air Veinard","Moi d’Abord","Photocopie","Permuforce","Permugarde","Punition","Dernier Recours","Soucigraine","Coup Bas","Pics Toxik","Permucœur","Anneau Hydro","Vol Magnétik","Boutefeu","Forte-Paume","Aurasphère","Poliroche","Direct Toxik","Vibrobscur","Tranche-Nuit","Hydro-Queue","Canon Graine","Lame d’Air","Plaie Croix","Bourdon","Draco-Choc","Draco-Charge","Rayon Gemme","Vampi-Poing","Onde Vide","Exploforce","Éco-Sphère","Rapace","Telluriforce","Passe-Passe","Giga Impact","Machination","Pisto-Poing","Avalanche","Éclats Glace","Griffe Ombre","Crocs Éclair","Crocs Givre","Crocs Feu","Ombre Portée","Boue-Bombe","Coupe Psycho","Psykoud’Boul","Miroi-Tir","Luminocanon","Escalade","Anti-Brume","Distorsion","Draco-Météore","Coup d’Jus","Ébullilave","Tempête Verte","Mégafouet","Roc-Boulet","Poison Croix","Détricanon","Tête de Fer","Bombe Aimant","Lame de Roc","Séduction","Piège de Roc","Nœud Herbe","Babil","Jugement","Piqûre","Rayon Chargé","Martobois","Aqua-Jet","Appel Attaque","Appel Défense","Appel Soins","Fracass’Tête","Coup Double","Hurle-Temps","Spatio-Rift","Danse Lune","Presse","Vortex Magma","Trou Noir","Fulmigraine","Vent Mauvais","Revenant","Aiguisage","Garde Large","Partage Garde","Partage Force","Zone Étrange","Choc Psy","Choc Venin","Allègement","Poudre Fureur","Lévikinésie","Zone Magique","Anti-Air","Yama Arashi","Rebondifeu","Cradovague","Papillodanse","Tacle Lourd","Synchropeine","Boule Élek","Détrempage","Nitrocharge","Enroulement","Balayette","Bombe Acide","Tricherie","Rayon Simple","Ten-Danse","Après Vous","Chant Canon","Écho","Attrition","Bain de Smog","Force Ajoutée","Prévention","Interversion","Ébullition","Exuviation","Vibra Soin","Châtiment","Chute Libre","Chgt Vitesse","Projection","Calcination","À la Queue","Acrobatie","Copie-Type","Vengeance","Tout ou Rien","Passe-Cadeau","Feu d’Enfer","Aire d’Eau","Aire de Feu","Aire d’Herbe","Change Éclair","Survinsecte","Piétisol","Souffle Glacé","Draco-Queue","Rengorgement","Toile Élek","Éclair Fou","Tunnelier","Double Baffe","Crève-Cœur","Encornebois","Lame Sainte","Coqui-Lame","Tacle Feu","Phytomixeur","Bulldoboule","Cotogarde","Explonuit","Frappe Psy","Plumo-Queue","Vent Violent","Peignée","Lancécrou","Incendie","Techno-Buster","Chant Antique","Lame Ointe","Ère Glaciaire","Charge Foudre","Flamme Bleue","Danse du Feu","Éclair Gelé","Feu Glacé","Aboiement","Chute Glace","Coup Victoire","Flamme Croix","Éclair Croix","Flying Press","Tatamigaeshi","Éructation","Fertilisation","Toile Gluante","Dard Mortel","Hantise","Halloween","Râle Mâle","Déluge Plasmique","Parabocharge","Maléfice Sylvain","Tempête Florale","Lyophilisation","Voix Enjôleuse","Dernier Mot","Renversement","Vampibaiser","Vigilance","Garde Florale","Champ Herbu","Champ Brumeux","Électrisation","Câlinerie","Vent Féérique","Pouvoir Lunaire","Bang Sonique","Verrou Enchanté","Bouclier Royal","Camaraderie","Confidence","Orage Adamantin","Jet de Vapeur","TrouDimensionnel","Sheauriken","Feu Ensorcelé","Pico-Défense","Brume Capiteuse","Ondes Étranges","Piège de Venin","Nuée de Poudre","Géo-Contrôle","Magné-Contrôle","Étrennes","Champ Électrifié","Éclat Magique","Célébration","Mains Jointes","Regard Touchant","Frotte-Frimousse","Retenue","Harcèlement","Poing Boost","Mort’Ailes","Myria-Flèches","Myria-Vagues","Force Chtonienne","Lumière du Néant","Onde Originelle","Lame Pangéenne","Draco-Ascension","Furie Dimension"],"en":["","Pound","Karate Chop","Double Slap","Comet Punch","Mega Punch","Pay Day","Fire Punch","Ice Punch","Thunder Punch","Scratch","Vise Grip","Guillotine","Razor Wind","Swords Dance","Cut","Gust","Wing Attack","Whirlwind","Fly","Bind","Slam","Vine Whip","Stomp","Double Kick","Mega Kick","Jump Kick","Rolling Kick","Sand Attack","Headbutt","Horn Attack","Fury Attack","Horn Drill","Tackle","Body Slam","Wrap","Take Down","Thrash","Double-Edge","Tail Whip","Poison Sting","Twineedle","Pin Missile","Leer","Bite","Growl","Roar","Sing","Supersonic","Sonic Boom","Disable","Acid","Ember","Flamethrower","Mist","Water Gun","Hydro Pump","Surf","Ice Beam","Blizzard","Psybeam","Bubble Beam","Aurora Beam","Hyper Beam","Peck","Drill Peck","Submission","Low Kick","Counter","Seismic Toss","Strength","Absorb","Mega Drain","Leech Seed","Growth","Razor Leaf","Solar Beam","Poison Powder","Stun Spore","Sleep Powder","Petal Dance","String Shot","Dragon Rage","Fire Spin","Thunder Shock","Thunderbolt","Thunder Wave","Thunder","Rock Throw","Earthquake","Fissure","Dig","Toxic","Confusion","Psychic","Hypnosis","Meditate","Agility","Quick Attack","Rage","Teleport","Night Shade","Mimic","Screech","Double Team","Recover","Harden","Minimize","Smokescreen","Confuse Ray","Withdraw","Defense Curl","Barrier","Light Screen","Haze","Reflect","Focus Energy","Bide","Metronome","Mirror Move","Self-Destruct","Egg Bomb","Lick","Smog","Sludge","Bone Club","Fire Blast","Waterfall","Clamp","Swift","Skull Bash","Spike Cannon","Constrict","Amnesia","Kinesis","Soft-Boiled","High Jump Kick","Glare","Dream Eater","Poison Gas","Barrage","Leech Life","Lovely Kiss","Sky Attack","Transform","Bubble","Dizzy Punch","Spore","Flash","Psywave","Splash","Acid Armor","Crabhammer","Explosion","Fury Swipes","Bonemerang","Rest","Rock Slide","Hyper Fang","Sharpen","Conversion","Tri Attack","Super Fang","Slash","Substitute","Struggle","Sketch","Triple Kick","Thief","Spider Web","Mind Reader","Nightmare","Flame Wheel","Snore","Curse","Flail","Conversion 2","Aeroblast","Cotton Spore","Reversal","Spite","Powder Snow","Protect","Mach Punch","Scary Face","Feint Attack","Sweet Kiss","Belly Drum","Sludge Bomb","Mud-Slap","Octazooka","Spikes","Zap Cannon","Foresight","Destiny Bond","Perish Song","Icy Wind","Detect","Bone Rush","Lock-On","Outrage","Sandstorm","Giga Drain","Endure","Charm","Rollout","False Swipe","Swagger","Milk Drink","Spark","Fury Cutter","Steel Wing","Mean Look","Attract","Sleep Talk","Heal Bell","Return","Present","Frustration","Safeguard","Pain Split","Sacred Fire","Magnitude","Dynamic Punch","Megahorn","Dragon Breath","Baton Pass","Encore","Pursuit","Rapid Spin","Sweet Scent","Iron Tail","Metal Claw","Vital Throw","Morning Sun","Synthesis","Moonlight","Hidden Power","Cross Chop","Twister","Rain Dance","Sunny Day","Crunch","Mirror Coat","Psych Up","Extreme Speed","Ancient Power","Shadow Ball","Future Sight","Rock Smash","Whirlpool","Beat Up","Fake Out","Uproar","Stockpile","Spit Up","Swallow","Heat Wave","Hail","Torment","Flatter","Will-O-Wisp","Memento","Facade","Focus Punch","Smelling Salts","Follow Me","Nature Power","Charge","Taunt","Helping Hand","Trick","Role Play","Wish","Assist","Ingrain","Superpower","Magic Coat","Recycle","Revenge","Brick Break","Yawn","Knock Off","Endeavor","Eruption","Skill Swap","Imprison","Refresh","Grudge","Snatch","Secret Power","Dive","Arm Thrust","Camouflage","Tail Glow","Luster Purge","Mist Ball","Feather Dance","Teeter Dance","Blaze Kick","Mud Sport","Ice Ball","Needle Arm","Slack Off","Hyper Voice","Poison Fang","Crush Claw","Blast Burn","Hydro Cannon","Meteor Mash","Astonish","Weather Ball","Aromatherapy","Fake Tears","Air Cutter","Overheat","Odor Sleuth","Rock Tomb","Silver Wind","Metal Sound","Grass Whistle","Tickle","Cosmic Power","Water Spout","Signal Beam","Shadow Punch","Extrasensory","Sky Uppercut","Sand Tomb","Sheer Cold","Muddy Water","Bullet Seed","Aerial Ace","Icicle Spear","Iron Defense","Block","Howl","Dragon Claw","Frenzy Plant","Bulk Up","Bounce","Mud Shot","Poison Tail","Covet","Volt Tackle","Magical Leaf","Water Sport","Calm Mind","Leaf Blade","Dragon Dance","Rock Blast","Shock Wave","Water Pulse","Doom Desire","Psycho Boost","Roost","Gravity","Miracle Eye","Wake-Up Slap","Hammer Arm","Gyro Ball","Healing Wish","Brine","Natural Gift","Feint","Pluck","Tailwind","Acupressure","Metal Burst","U-turn","Close Combat","Payback","Assurance","Embargo","Fling","Psycho Shift","Trump Card","Heal Block","Wring Out","Power Trick","Gastro Acid","Lucky Chant","Me First","Copycat","Power Swap","Guard Swap","Punishment","Last Resort","Worry Seed","Sucker Punch","Toxic Spikes","Heart Swap","Aqua Ring","Magnet Rise","Flare Blitz","Force Palm","Aura Sphere","Rock Polish","Poison Jab","Dark Pulse","Night Slash","Aqua Tail","Seed Bomb","Air Slash","X-Scissor","Bug Buzz","Dragon Pulse","Dragon Rush","Power Gem","Drain Punch","Vacuum Wave","Focus Blast","Energy Ball","Brave Bird","Earth Power","Switcheroo","Giga Impact","Nasty Plot","Bullet Punch","Avalanche","Ice Shard","Shadow Claw","Thunder Fang","Ice Fang","Fire Fang","Shadow Sneak","Mud Bomb","Psycho Cut","Zen Headbutt","Mirror Shot","Flash Cannon","Rock Climb","Defog","Trick Room","Draco Meteor","Discharge","Lava Plume","Leaf Storm","Power Whip","Rock Wrecker","Cross Poison","Gunk Shot","Iron Head","Magnet Bomb","Stone Edge","Captivate","Stealth Rock","Grass Knot","Chatter","Judgment","Bug Bite","Charge Beam","Wood Hammer","Aqua Jet","Attack Order","Defend Order","Heal Order","Head Smash","Double Hit","Roar of Time","Spacial Rend","Lunar Dance","Crush Grip","Magma Storm","Dark Void","Seed Flare","Ominous Wind","Shadow Force","Hone Claws","Wide Guard","Guard Split","Power Split","Wonder Room","Psyshock","Venoshock","Autotomize","Rage Powder","Telekinesis","Magic Room","Smack Down","Storm Throw","Flame Burst","Sludge Wave","Quiver Dance","Heavy Slam","Synchronoise","Electro Ball","Soak","Flame Charge","Coil","Low Sweep","Acid Spray","Foul Play","Simple Beam","Entrainment","After You","Round","Echoed Voice","Chip Away","Clear Smog","Stored Power","Quick Guard","Ally Switch","Scald","Shell Smash","Heal Pulse","Hex","Sky Drop","Shift Gear","Circle Throw","Incinerate","Quash","Acrobatics","Reflect Type","Retaliate","Final Gambit","Bestow","Inferno","Water Pledge","Fire Pledge","Grass Pledge","Volt Switch","Struggle Bug","Bulldoze","Frost Breath","Dragon Tail","Work Up","Electroweb","Wild Charge","Drill Run","Dual Chop","Heart Stamp","Horn Leech","Sacred Sword","Razor Shell","Heat Crash","Leaf Tornado","Steamroller","Cotton Guard","Night Daze","Psystrike","Tail Slap","Hurricane","Head Charge","Gear Grind","Searing Shot","Techno Blast","Relic Song","Secret Sword","Glaciate","Bolt Strike","Blue Flare","Fiery Dance","Freeze Shock","Ice Burn","Snarl","Icicle Crash","V-create","Fusion Flare","Fusion Bolt","Flying Press","Mat Block","Belch","Rototiller","Sticky Web","Fell Stinger","Phantom Force","Trick-or-Treat","Noble Roar","Ion Deluge","Parabolic Charge","Forest’s Curse","Petal Blizzard","Freeze-Dry","Disarming Voice","Parting Shot","Topsy-Turvy","Draining Kiss","Crafty Shield","Flower Shield","Grassy Terrain","Misty Terrain","Electrify","Play Rough","Fairy Wind","Moonblast","Boomburst","Fairy Lock","King’s Shield","Play Nice","Confide","Diamond Storm","Steam Eruption","Hyperspace Hole","Water Shuriken","Mystical Fire","Spiky Shield","Aromatic Mist","Eerie Impulse","Venom Drench","Powder","Geomancy","Magnetic Flux","Happy Hour","Electric Terrain","Dazzling Gleam","Celebrate","Hold Hands","Baby-Doll Eyes","Nuzzle","Hold Back","Infestation","Power-Up Punch","Oblivion Wing","Thousand Arrows","Thousand Waves","Land’s Wrath","Light of Ruin","Origin Pulse","Precipice Blades","Dragon Ascent","Hyperspace Fury"]}
++{"types":[0,1,2,1,1,1,1,10,15,13,1,1,1,1,1,1,3,3,1,3,1,1,12,1,2,1,2,2,5,1,1,1,1,1,1,1,1,1,1,1,4,7,7,1,17,1,1,1,1,1,1,4,10,10,15,11,11,11,15,15,14,11,15,1,3,3,2,2,2,2,1,12,12,12,1,12,12,4,12,12,12,7,16,10,13,13,13,13,6,5,5,5,4,14,14,14,14,14,1,1,14,8,1,1,1,1,1,1,1,8,11,1,14,14,15,14,1,1,1,3,1,1,8,4,4,5,10,11,11,1,1,1,1,14,14,1,2,1,14,4,1,7,1,3,1,11,1,12,1,14,1,4,11,1,1,5,14,6,1,1,1,1,1,1,1,1,1,2,17,7,1,8,10,1,8,1,1,3,12,2,8,15,1,2,1,17,18,1,4,5,11,5,13,1,8,1,15,2,5,1,16,6,12,1,18,6,1,1,1,13,7,9,1,1,1,1,1,1,1,1,1,10,5,2,7,16,1,1,17,1,1,9,9,2,1,12,18,1,2,16,11,10,17,14,1,1,6,8,14,2,11,17,1,1,1,1,1,10,15,17,17,10,17,1,2,1,1,1,13,17,1,14,14,1,1,12,2,14,1,2,2,1,17,1,10,14,14,1,8,17,1,11,2,1,7,14,14,3,1,10,5,15,12,1,1,4,1,10,11,9,8,1,12,17,3,10,1,6,7,9,12,1,14,11,7,8,14,2,5,15,11,12,3,15,9,1,1,16,12,2,3,5,4,1,13,12,11,14,12,16,6,13,11,9,14,3,14,14,2,2,9,14,11,1,1,3,3,1,9,7,2,17,17,17,17,14,1,14,1,14,4,1,1,1,14,14,17,1,12,17,4,14,11,13,10,2,2,6,4,17,17,11,12,3,7,7,16,16,6,2,2,2,12,3,5,17,1,17,9,15,15,8,13,15,10,8,5,14,14,9,9,1,3,14,16,13,10,12,12,6,4,4,9,9,6,1,6,12,3,1,7,13,12,11,7,7,7,6,1,16,16,14,1,10,17,12,8,8,17,6,14,14,14,14,4,9,7,14,14,6,2,10,4,7,9,14,13,11,10,4,2,4,17,1,1,1,1,1,1,4,14,2,14,11,1,14,8,3,9,2,10,17,3,1,1,2,1,10,11,10,12,13,7,5,15,16,1,13,13,5,16,14,12,2,11,10,12,7,12,17,14,1,3,1,9,10,1,1,2,15,13,10,10,15,15,17,15,10,10,13,2,2,4,5,7,7,8,8,1,13,13,12,12,15,18,17,17,18,18,18,12,18,13,18,18,18,1,18,9,1,1,6,11,14,11,10,12,18,13,4,7,18,13,1,13,18,1,1,18,13,1,7,2,3,5,5,5,18,11,5,3,17],"fr":["","Écras’Face","Poing Karaté","Torgnoles","Poing Comète","Ultimapoing","Jackpot","Poing Feu","Poing Glace","Poing Éclair","Griffe","Force Poigne","Guillotine","Coupe-Vent","Danse Lames","Coupe","Tornade","Cru-Ailes","Cyclone","Vol","Étreinte","Souplesse","Fouet Lianes","Écrasement","Double Pied","Ultimawashi","Pied Sauté","Mawashi Geri","Jet de Sable","Coup d’Boule","Koud’Korne","Furie","Empal’Korne","Charge","Plaquage","Ligotage","Bélier","Mania","Damoclès","Mimi-Queue","Dard-Venin","Double Dard","Dard-Nuée","Groz’Yeux","Morsure","Rugissement","Hurlement","Berceuse","Ultrason","Sonic Boom","Entrave","Acide","Flammèche","Lance-Flammes","Brume","Pistolet à O","Hydrocanon","Surf","Laser Glace","Blizzard","Rafale Psy","Bulles d’O","Onde Boréale","Ultralaser","Picpic","Bec Vrille","Sacrifice","Balayage","Riposte","Frappe Atlas","Force","Vol-Vie","Méga-Sangsue","Vampigraine","Croissance","Tranch’Herbe","Lance-Soleil","Poudre Toxik","Para-Spore","Poudre Dodo","Danse Fleurs","Sécrétion","Draco-Rage","Danse Flammes","Éclair","Tonnerre","Cage Éclair","Fatal-Foudre","Jet-Pierres","Séisme","Abîme","Tunnel","Toxik","Choc Mental","Psyko","Hypnose","Yoga","Hâte","Vive-Attaque","Frénésie","Téléport","Ombre Nocturne","Copie","Grincement","Reflet","Soin","Armure","Lilliput","Brouillard","Onde Folie","Repli","Boul’Armure","Bouclier","Mur Lumière","Buée Noire","Protection","Puissance","Patience","Métronome","Mimique","Destruction","Bombe Œuf","Léchouille","Purédpois","Détritus","Massd’Os","Déflagration","Cascade","Claquoir","Météores","Coud’Krâne","Picanon","Constriction","Amnésie","Télékinésie","E-Coque","Pied Voltige","Regard Médusant","Dévorêve","Gaz Toxik","Pilonnage","Vampirisme","Grobisou","Piqué","Morphing","Écume","Uppercut","Spore","Flash","Vague Psy","Trempette","Acidarmure","Pince-Masse","Explosion","Combo-Griffe","Osmerang","Repos","Éboulement","Croc de Mort","Affûtage","Conversion","Triplattaque","Croc Fatal","Tranche","Clonage","Lutte","Gribouille","Triple Pied","Larcin","Toile","Lire-Esprit","Cauchemar","Roue de Feu","Ronflement","Malédiction","Gigotage","Conversion 2","Aéroblast","Spore Coton","Contre","Dépit","Poudreuse","Abri","Mach Punch","Grimace","Feinte","Doux Baiser","Cognobidon","Bombe Beurk","Coud’Boue","Octazooka","Picots","Élecanon","Clairvoyance","Lien du Destin","Requiem","Vent Glace","Détection","Charge Os","Verrouillage","Colère","Tempête de Sable","Giga-Sangsue","Ténacité","Charme","Roulade","Faux-Chage","Vantardise","Lait à Boire","Étincelle","Taillade","Ailes d’Acier","Regard Noir","Attraction","Blabla Dodo","Glas de Soin","Retour","Cadeau","Frustration","Rune Protect","Balance","Feu Sacré","Ampleur","Dynamo-Poing","Mégacorne","Draco-Souffle","Relais","Encore","Poursuite","Tour Rapide","Doux Parfum","Queue de Fer","Griffe Acier","Corps Perdu","Aurore","Synthèse","Rayon Lune","Puissance Cachée","Coup Croix","Ouragan","Danse Pluie","Zénith","Mâchouille","Voile Miroir","Boost","Vitesse Extrême","Pouvoir Antique","Ball’Ombre","Prescience","Éclate-Roc","Siphon","Baston","Bluff","Brouhaha","Stockage","Relâche","Avale","Canicule","Grêle","Tourmente","Flatterie","Feu Follet","Souvenir","Façade","Mitra-Poing","Stimulant","Par Ici","Force Nature","Chargeur","Provoc","Coup d’Main","Tour de Magie","Imitation","Vœu","Assistance","Racines","Surpuissance","Reflet Magik","Recyclage","Vendetta","Casse-Brique","Bâillement","Sabotage","Effort","Éruption","Échange","Possessif","Régénération","Rancune","Saisie","Force Cachée","Plongée","Cogne","Camouflage","Lumi-Queue","Lumi-Éclat","Ball’Brume","Danse Plumes","Danse Folle","Pied Brûleur","Lance-Boue","Ball’Glace","Poing Dard","Paresse","Mégaphone","Crochet Venin","Éclate Griffe","Rafale Feu","Hydroblast","Poing Météore","Étonnement","Ball’Météo","Aromathérapie","Croco Larme","Tranch’Air","Surchauffe","Flair","Tomberoche","Vent Argenté","Strido-Son","Siffl’Herbe","Chatouille","Force Cosmique","Giclédo","Rayon Signal","Poing Ombre","Extrasenseur","Stratopercut","Tourbi-Sable","Glaciation","Ocroupi","Balle Graine","Aéropique","Stalactite","Mur de Fer","Barrage","Grondement","Draco-Griffe","Végé-Attaque","Gonflette","Rebond","Tir de Boue","Queue-Poison","Implore","Électacle","Feuille Magik","Tourniquet","Plénitude","Lame Feuille","Danse Draco","Boule Roc","Onde de Choc","Vibraqua","Vœu Destructeur","Psycho-Boost","Atterrissage","Gravité","Œil Miracle","Réveil Forcé","Marto-Poing","Gyroballe","Vœu Soin","Saumure","Don Naturel","Ruse","Picore","Vent Arrière","Acupression","Fulmifer","Demi-Tour","Close Combat","Représailles","Assurance","Embargo","Dégommage","Échange Psy","Atout","Anti-Soin","Essorage","Astuce Force","Suc Digestif","Air Veinard","Moi d’Abord","Photocopie","Permuforce","Permugarde","Punition","Dernier Recours","Soucigraine","Coup Bas","Pics Toxik","Permucœur","Anneau Hydro","Vol Magnétik","Boutefeu","Forte-Paume","Aurasphère","Poliroche","Direct Toxik","Vibrobscur","Tranche-Nuit","Hydro-Queue","Canon Graine","Lame d’Air","Plaie Croix","Bourdon","Draco-Choc","Draco-Charge","Rayon Gemme","Vampi-Poing","Onde Vide","Exploforce","Éco-Sphère","Rapace","Telluriforce","Passe-Passe","Giga Impact","Machination","Pisto-Poing","Avalanche","Éclats Glace","Griffe Ombre","Crocs Éclair","Crocs Givre","Crocs Feu","Ombre Portée","Boue-Bombe","Coupe Psycho","Psykoud’Boul","Miroi-Tir","Luminocanon","Escalade","Anti-Brume","Distorsion","Draco-Météore","Coup d’Jus","Ébullilave","Tempête Verte","Mégafouet","Roc-Boulet","Poison Croix","Détricanon","Tête de Fer","Bombe Aimant","Lame de Roc","Séduction","Piège de Roc","Nœud Herbe","Babil","Jugement","Piqûre","Rayon Chargé","Martobois","Aqua-Jet","Appel Attaque","Appel Défense","Appel Soins","Fracass’Tête","Coup Double","Hurle-Temps","Spatio-Rift","Danse Lune","Presse","Vortex Magma","Trou Noir","Fulmigraine","Vent Mauvais","Revenant","Aiguisage","Garde Large","Partage Garde","Partage Force","Zone Étrange","Choc Psy","Choc Venin","Allègement","Poudre Fureur","Lévikinésie","Zone Magique","Anti-Air","Yama Arashi","Rebondifeu","Cradovague","Papillodanse","Tacle Lourd","Synchropeine","Boule Élek","Détrempage","Nitrocharge","Enroulement","Balayette","Bombe Acide","Tricherie","Rayon Simple","Ten-Danse","Après Vous","Chant Canon","Écho","Attrition","Bain de Smog","Force Ajoutée","Prévention","Interversion","Ébullition","Exuviation","Vibra Soin","Châtiment","Chute Libre","Chgt Vitesse","Projection","Calcination","À la Queue","Acrobatie","Copie-Type","Vengeance","Tout ou Rien","Passe-Cadeau","Feu d’Enfer","Aire d’Eau","Aire de Feu","Aire d’Herbe","Change Éclair","Survinsecte","Piétisol","Souffle Glacé","Draco-Queue","Rengorgement","Toile Élek","Éclair Fou","Tunnelier","Double Baffe","Crève-Cœur","Encornebois","Lame Sainte","Coqui-Lame","Tacle Feu","Phytomixeur","Bulldoboule","Cotogarde","Explonuit","Frappe Psy","Plumo-Queue","Vent Violent","Peignée","Lancécrou","Incendie","Techno-Buster","Chant Antique","Lame Ointe","Ère Glaciaire","Charge Foudre","Flamme Bleue","Danse du Feu","Éclair Gelé","Feu Glacé","Aboiement","Chute Glace","Coup Victoire","Flamme Croix","Éclair Croix","Flying Press","Tatamigaeshi","Éructation","Fertilisation","Toile Gluante","Dard Mortel","Hantise","Halloween","Râle Mâle","Déluge Plasmique","Parabocharge","Maléfice Sylvain","Tempête Florale","Lyophilisation","Voix Enjôleuse","Dernier Mot","Renversement","Vampibaiser","Vigilance","Garde Florale","Champ Herbu","Champ Brumeux","Électrisation","Câlinerie","Vent Féérique","Pouvoir Lunaire","Bang Sonique","Verrou Enchanté","Bouclier Royal","Camaraderie","Confidence","Orage Adamantin","Jet de Vapeur","TrouDimensionnel","Sheauriken","Feu Ensorcelé","Pico-Défense","Brume Capiteuse","Ondes Étranges","Piège de Venin","Nuée de Poudre","Géo-Contrôle","Magné-Contrôle","Étrennes","Champ Électrifié","Éclat Magique","Célébration","Mains Jointes","Regard Touchant","Frotte-Frimousse","Retenue","Harcèlement","Poing Boost","Mort’Ailes","Myria-Flèches","Myria-Vagues","Force Chtonienne","Lumière du Néant","Onde Originelle","Lame Pangéenne","Draco-Ascension","Furie Dimension"],"en":["","Pound","Karate Chop","Double Slap","Comet Punch","Mega Punch","Pay Day","Fire Punch","Ice Punch","Thunder Punch","Scratch","Vise Grip","Guillotine","Razor Wind","Swords Dance","Cut","Gust","Wing Attack","Whirlwind","Fly","Bind","Slam","Vine Whip","Stomp","Double Kick","Mega Kick","Jump Kick","Rolling Kick","Sand Attack","Headbutt","Horn Attack","Fury Attack","Horn Drill","Tackle","Body Slam","Wrap","Take Down","Thrash","Double-Edge","Tail Whip","Poison Sting","Twineedle","Pin Missile","Leer","Bite","Growl","Roar","Sing","Supersonic","Sonic Boom","Disable","Acid","Ember","Flamethrower","Mist","Water Gun","Hydro Pump","Surf","Ice Beam","Blizzard","Psybeam","Bubble Beam","Aurora Beam","Hyper Beam","Peck","Drill Peck","Submission","Low Kick","Counter","Seismic Toss","Strength","Absorb","Mega Drain","Leech Seed","Growth","Razor Leaf","Solar Beam","Poison Powder","Stun Spore","Sleep Powder","Petal Dance","String Shot","Dragon Rage","Fire Spin","Thunder Shock","Thunderbolt","Thunder Wave","Thunder","Rock Throw","Earthquake","Fissure","Dig","Toxic","Confusion","Psychic","Hypnosis","Meditate","Agility","Quick Attack","Rage","Teleport","Night Shade","Mimic","Screech","Double Team","Recover","Harden","Minimize","Smokescreen","Confuse Ray","Withdraw","Defense Curl","Barrier","Light Screen","Haze","Reflect","Focus Energy","Bide","Metronome","Mirror Move","Self-Destruct","Egg Bomb","Lick","Smog","Sludge","Bone Club","Fire Blast","Waterfall","Clamp","Swift","Skull Bash","Spike Cannon","Constrict","Amnesia","Kinesis","Soft-Boiled","High Jump Kick","Glare","Dream Eater","Poison Gas","Barrage","Leech Life","Lovely Kiss","Sky Attack","Transform","Bubble","Dizzy Punch","Spore","Flash","Psywave","Splash","Acid Armor","Crabhammer","Explosion","Fury Swipes","Bonemerang","Rest","Rock Slide","Hyper Fang","Sharpen","Conversion","Tri Attack","Super Fang","Slash","Substitute","Struggle","Sketch","Triple Kick","Thief","Spider Web","Mind Reader","Nightmare","Flame Wheel","Snore","Curse","Flail","Conversion 2","Aeroblast","Cotton Spore","Reversal","Spite","Powder Snow","Protect","Mach Punch","Scary Face","Feint Attack","Sweet Kiss","Belly Drum","Sludge Bomb","Mud-Slap","Octazooka","Spikes","Zap Cannon","Foresight","Destiny Bond","Perish Song","Icy Wind","Detect","Bone Rush","Lock-On","Outrage","Sandstorm","Giga Drain","Endure","Charm","Rollout","False Swipe","Swagger","Milk Drink","Spark","Fury Cutter","Steel Wing","Mean Look","Attract","Sleep Talk","Heal Bell","Return","Present","Frustration","Safeguard","Pain Split","Sacred Fire","Magnitude","Dynamic Punch","Megahorn","Dragon Breath","Baton Pass","Encore","Pursuit","Rapid Spin","Sweet Scent","Iron Tail","Metal Claw","Vital Throw","Morning Sun","Synthesis","Moonlight","Hidden Power","Cross Chop","Twister","Rain Dance","Sunny Day","Crunch","Mirror Coat","Psych Up","Extreme Speed","Ancient Power","Shadow Ball","Future Sight","Rock Smash","Whirlpool","Beat Up","Fake Out","Uproar","Stockpile","Spit Up","Swallow","Heat Wave","Hail","Torment","Flatter","Will-O-Wisp","Memento","Facade","Focus Punch","Smelling Salts","Follow Me","Nature Power","Charge","Taunt","Helping Hand","Trick","Role Play","Wish","Assist","Ingrain","Superpower","Magic Coat","Recycle","Revenge","Brick Break","Yawn","Knock Off","Endeavor","Eruption","Skill Swap","Imprison","Refresh","Grudge","Snatch","Secret Power","Dive","Arm Thrust","Camouflage","Tail Glow","Luster Purge","Mist Ball","Feather Dance","Teeter Dance","Blaze Kick","Mud Sport","Ice Ball","Needle Arm","Slack Off","Hyper Voice","Poison Fang","Crush Claw","Blast Burn","Hydro Cannon","Meteor Mash","Astonish","Weather Ball","Aromatherapy","Fake Tears","Air Cutter","Overheat","Odor Sleuth","Rock Tomb","Silver Wind","Metal Sound","Grass Whistle","Tickle","Cosmic Power","Water Spout","Signal Beam","Shadow Punch","Extrasensory","Sky Uppercut","Sand Tomb","Sheer Cold","Muddy Water","Bullet Seed","Aerial Ace","Icicle Spear","Iron Defense","Block","Howl","Dragon Claw","Frenzy Plant","Bulk Up","Bounce","Mud Shot","Poison Tail","Covet","Volt Tackle","Magical Leaf","Water Sport","Calm Mind","Leaf Blade","Dragon Dance","Rock Blast","Shock Wave","Water Pulse","Doom Desire","Psycho Boost","Roost","Gravity","Miracle Eye","Wake-Up Slap","Hammer Arm","Gyro Ball","Healing Wish","Brine","Natural Gift","Feint","Pluck","Tailwind","Acupressure","Metal Burst","U-turn","Close Combat","Payback","Assurance","Embargo","Fling","Psycho Shift","Trump Card","Heal Block","Wring Out","Power Trick","Gastro Acid","Lucky Chant","Me First","Copycat","Power Swap","Guard Swap","Punishment","Last Resort","Worry Seed","Sucker Punch","Toxic Spikes","Heart Swap","Aqua Ring","Magnet Rise","Flare Blitz","Force Palm","Aura Sphere","Rock Polish","Poison Jab","Dark Pulse","Night Slash","Aqua Tail","Seed Bomb","Air Slash","X-Scissor","Bug Buzz","Dragon Pulse","Dragon Rush","Power Gem","Drain Punch","Vacuum Wave","Focus Blast","Energy Ball","Brave Bird","Earth Power","Switcheroo","Giga Impact","Nasty Plot","Bullet Punch","Avalanche","Ice Shard","Shadow Claw","Thunder Fang","Ice Fang","Fire Fang","Shadow Sneak","Mud Bomb","Psycho Cut","Zen Headbutt","Mirror Shot","Flash Cannon","Rock Climb","Defog","Trick Room","Draco Meteor","Discharge","Lava Plume","Leaf Storm","Power Whip","Rock Wrecker","Cross Poison","Gunk Shot","Iron Head","Magnet Bomb","Stone Edge","Captivate","Stealth Rock","Grass Knot","Chatter","Judgment","Bug Bite","Charge Beam","Wood Hammer","Aqua Jet","Attack Order","Defend Order","Heal Order","Head Smash","Double Hit","Roar of Time","Spacial Rend","Lunar Dance","Crush Grip","Magma Storm","Dark Void","Seed Flare","Ominous Wind","Shadow Force","Hone Claws","Wide Guard","Guard Split","Power Split","Wonder Room","Psyshock","Venoshock","Autotomize","Rage Powder","Telekinesis","Magic Room","Smack Down","Storm Throw","Flame Burst","Sludge Wave","Quiver Dance","Heavy Slam","Synchronoise","Electro Ball","Soak","Flame Charge","Coil","Low Sweep","Acid Spray","Foul Play","Simple Beam","Entrainment","After You","Round","Echoed Voice","Chip Away","Clear Smog","Stored Power","Quick Guard","Ally Switch","Scald","Shell Smash","Heal Pulse","Hex","Sky Drop","Shift Gear","Circle Throw","Incinerate","Quash","Acrobatics","Reflect Type","Retaliate","Final Gambit","Bestow","Inferno","Water Pledge","Fire Pledge","Grass Pledge","Volt Switch","Struggle Bug","Bulldoze","Frost Breath","Dragon Tail","Work Up","Electroweb","Wild Charge","Drill Run","Dual Chop","Heart Stamp","Horn Leech","Sacred Sword","Razor Shell","Heat Crash","Leaf Tornado","Steamroller","Cotton Guard","Night Daze","Psystrike","Tail Slap","Hurricane","Head Charge","Gear Grind","Searing Shot","Techno Blast","Relic Song","Secret Sword","Glaciate","Bolt Strike","Blue Flare","Fiery Dance","Freeze Shock","Ice Burn","Snarl","Icicle Crash","V-create","Fusion Flare","Fusion Bolt","Flying Press","Mat Block","Belch","Rototiller","Sticky Web","Fell Stinger","Phantom Force","Trick-or-Treat","Noble Roar","Ion Deluge","Parabolic Charge","Forest’s Curse","Petal Blizzard","Freeze-Dry","Disarming Voice","Parting Shot","Topsy-Turvy","Draining Kiss","Crafty Shield","Flower Shield","Grassy Terrain","Misty Terrain","Electrify","Play Rough","Fairy Wind","Moonblast","Boomburst","Fairy Lock","King’s Shield","Play Nice","Confide","Diamond Storm","Steam Eruption","Hyperspace Hole","Water Shuriken","Mystical Fire","Spiky Shield","Aromatic Mist","Eerie Impulse","Venom Drench","Powder","Geomancy","Magnetic Flux","Happy Hour","Electric Terrain","Dazzling Gleam","Celebrate","Hold Hands","Baby-Doll Eyes","Nuzzle","Hold Back","Infestation","Power-Up Punch","Oblivion Wing","Thousand Arrows","Thousand Waves","Land’s Wrath","Light of Ruin","Origin Pulse","Precipice Blades","Dragon Ascent","Hyperspace Fury"],"class":[0,2,2,2,2,2,2,2,2,2,2,2,2,3,1,2,3,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,1,2,2,2,1,2,1,1,1,1,3,1,3,3,3,1,3,3,3,3,3,3,3,3,3,2,2,2,2,2,2,2,3,3,1,1,2,3,1,1,1,3,1,3,3,3,3,1,3,2,2,2,2,1,3,3,1,1,1,2,2,1,3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,2,2,2,3,3,2,3,2,2,3,2,2,2,1,1,1,2,1,3,1,2,2,1,2,1,3,2,1,1,3,1,1,2,2,2,2,1,2,2,1,1,3,2,2,1,2,1,2,2,1,1,1,2,3,1,2,1,3,1,2,1,3,1,2,1,2,1,1,3,3,3,1,3,1,1,1,3,1,2,1,2,1,3,1,1,2,2,1,1,2,2,2,1,1,1,1,2,2,2,1,1,2,2,2,2,3,1,1,2,2,1,2,2,2,1,1,1,3,2,3,1,1,2,3,1,2,3,3,3,2,3,2,2,3,1,3,1,3,1,1,1,1,1,2,2,2,1,1,1,1,1,1,1,1,1,1,2,1,1,2,2,1,2,2,3,1,1,1,1,1,2,2,2,1,1,3,3,1,1,2,1,2,2,1,3,2,2,3,3,2,2,3,1,1,3,3,1,2,3,1,1,1,1,3,3,2,3,2,2,3,3,2,2,2,1,1,1,2,3,1,2,3,2,2,2,3,1,1,2,1,2,3,3,3,3,1,1,1,2,2,2,1,3,2,2,2,1,1,2,2,2,2,2,1,2,1,3,1,3,1,1,1,1,1,1,1,2,2,1,2,1,1,1,1,2,2,3,1,2,3,2,2,2,3,2,3,3,2,3,2,3,3,3,2,3,1,2,1,2,2,2,2,2,2,2,2,3,2,2,3,3,2,1,1,3,3,3,3,2,2,2,2,2,2,2,1,1,3,3,3,2,3,2,2,2,1,1,2,2,3,3,1,2,3,1,3,3,2,1,1,1,1,1,3,3,1,1,1,1,2,2,3,3,1,2,3,3,1,2,1,2,3,2,1,1,1,3,3,2,3,3,1,1,3,1,1,3,2,1,2,3,1,2,1,2,3,1,3,3,3,3,3,3,2,3,2,1,3,2,2,2,2,2,2,2,2,3,2,1,3,3,2,3,2,2,3,3,3,3,3,2,3,3,2,3,3,2,2,3,2,2,1,3,1,1,2,2,1,1,1,3,1,2,3,3,1,1,3,1,1,1,1,1,2,3,3,3,1,1,1,1,2,3,3,3,3,1,1,1,1,1,1,1,1,1,3,1,1,1,2,2,3,2,3,2,2,2,3,3,2,2,2]}
 \ No newline at end of file
 diff --git a/src/android/app/src/main/assets/title/alize-logo.png b/src/android/app/src/main/assets/title/alize-logo.png
 new file mode 100644
@@ -3754,22 +3762,35 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..79a1db3 100644
+index 8cb95dd..9266e41 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,48 @@ object NativeLibrary {
+@@ -241,6 +241,61 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
 +    /** Alizé, HD move list (Omega Ruby, Alpha Sapphire): reads the battle while on. */
 +    external fun battleHudEnable(on: Boolean)
 +
-+    /** The menu's page (0 other, 1 commands, 2 moves), then for each of the player's members: key,
-+     *  level, HP, full HP and four times move, PP, full PP. */
++    /** The menu's page (0 other, 1 commands, 2 moves), how many are the player's, then for each
++     *  Pokémon in the battle, the player's first: key, level, HP, full HP, species, form byte, EXP
++     *  and four times move, PP, full PP. */
 +    external fun battleHudNumbers(): LongArray
 +
 +    /** Their names in the same order, one per line. */
 +    external fun battleHudNames(): String
++
++    /** Alizé, guided recording: one look at what changed in the game's state, soon. */
++    external fun recordTick(first: Boolean)
++
++    /** What was noted since the last call, as UTF-8 text. */
++    external fun recordTake(): ByteArray
++
++    /** Alpha Sapphire 1.4 at 60 frames per second, until the game is closed. */
++    external fun sixtyFps(on: Boolean)
++
++    /** 0 not answered yet, 1 done, -1 not that version of the game. */
++    external fun sixtyFpsResult(): Int
 +
 +    /** Alizé, battle detection: takes samples of the game's memory, in battle or not. */
 +    external fun watchSample(inBattle: Boolean, times: Int)
@@ -4276,14 +4297,53 @@ index a0ff063..31e19dd 100644
      STEREOSCOPIC_3D_DEPTH(SettingKeys.factor_3d(), Settings.SECTION_RENDERER, 0),
      STEPS_PER_HOUR(SettingKeys.steps_per_hour(), Settings.SECTION_SYSTEM, 0),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..813a234 100644
+index 273a6eb..cae2526 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-@@ -111,6 +111,12 @@ class EmulationFragment :
+@@ -111,6 +111,51 @@ class EmulationFragment :
      private val settingsViewModel: SettingsViewModel by viewModels()
      private val settings get() = settingsViewModel.settings
  
 +    private var alizeScreens: org.citra.citra_emu.overlay.AlizeScreens? = null
++    private var alizeRecorder: org.citra.citra_emu.overlay.AlizeRecorder? = null
++    private var alizeSixtyOn = false
++
++    /** Alpha Sapphire at 60 frames per second, for this session only: it is a trial. */
++    private fun alizeSixty() {
++        val on = !alizeSixtyOn
++        fun apply() {
++            NativeLibrary.sixtyFps(on)
++            view?.postDelayed({
++                if (!isAdded || view == null) return@postDelayed
++                val done = NativeLibrary.sixtyFpsResult() == 1
++                if (done) alizeSixtyOn = on
++                android.widget.Toast.makeText(
++                    requireContext(),
++                    if (!done) {
++                        R.string.alize_sixty_wrong
++                    } else if (on) {
++                        R.string.alize_sixty_on
++                    } else {
++                        R.string.alize_sixty_off
++                    },
++                    android.widget.Toast.LENGTH_LONG
++                ).show()
++            }, 900L)
++        }
++        if (!on) {
++            apply()
++            return
++        }
++        com.google.android.material.dialog.MaterialAlertDialogBuilder(
++            requireContext(),
++            R.style.StarsDialog
++        )
++            .setTitle(R.string.alize_sixty_title)
++            .setMessage(R.string.alize_sixty_intro)
++            .setPositiveButton(R.string.alize_auto_begin) { _, _ -> apply() }
++            .setNegativeButton(android.R.string.cancel, null)
++            .show()
++    }
 +    private var battleWatch: org.citra.citra_emu.overlay.AlizeBattleWatch? = null
 +    private val usesPlugin
 +        // No game (the page is closing): nothing to add
@@ -4292,7 +4352,7 @@ index 273a6eb..813a234 100644
      private val onPause = Runnable { togglePause() }
      private val onShutdown = Runnable { emulationState.stop() }
  
-@@ -196,7 +202,7 @@ class EmulationFragment :
+@@ -196,7 +241,7 @@ class EmulationFragment :
  
          // So this fragment doesn't restart on configuration changes; i.e. rotation.
          retainInstance = true
@@ -4301,7 +4361,7 @@ index 273a6eb..813a234 100644
          screenAdjustmentUtil =
              ScreenAdjustmentUtil(requireContext(), requireActivity().windowManager, settings)
          EmulationLifecycleUtil.addPauseResumeHook(onPause)
-@@ -227,6 +233,11 @@ class EmulationFragment :
+@@ -227,6 +272,14 @@ class EmulationFragment :
          )) {
              binding.inGameMenu.menu.findItem(id)?.isVisible = false
          }
@@ -4309,16 +4369,22 @@ index 273a6eb..813a234 100644
 +        binding.inGameMenu.menu.findItem(R.id.menu_alize_screens)?.isVisible = !usesPlugin
 +        binding.inGameMenu.menu.findItem(R.id.menu_alize_auto)?.isVisible = !usesPlugin
 +        binding.inGameMenu.menu.findItem(R.id.menu_alize_study)?.isVisible = !usesPlugin
++        binding.inGameMenu.menu.findItem(R.id.menu_alize_record)?.isVisible = !usesPlugin
++        binding.inGameMenu.menu.findItem(R.id.menu_alize_sixty)?.isVisible =
++            !usesPlugin && game.titleId == 0x000400000011C500L
 +        if (!usesPlugin) binding.inGameMenu.menu.findItem(R.id.menu_amiibo)?.isVisible = true
          return binding.root
      }
  
-@@ -239,6 +250,24 @@ class EmulationFragment :
+@@ -239,6 +292,33 @@ class EmulationFragment :
          }
  
          binding.surfaceEmulation.holder.addCallback(this)
 +        battleWatch?.stop()
 +        battleWatch = null
++        alizeRecorder?.stop(quiet = true)
++        alizeRecorder = null
++        alizeSixtyOn = false
 +        alizeScreens?.detach()
 +        alizeScreens = null
 +        org.citra.citra_emu.overlay.AlizeScreens.turnOff()
@@ -4333,15 +4399,33 @@ index 273a6eb..813a234 100644
 +                    it,
 +                    game.titleId
 +                )
++                alizeRecorder = org.citra.citra_emu.overlay.AlizeRecorder(
++                    binding.coordinatorLayout,
++                    binding.surfaceEmulation,
++                    it,
++                    game.titleId
++                )
 +            }
 +        }
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -348,6 +377,23 @@ class EmulationFragment :
+@@ -348,6 +428,35 @@ class EmulationFragment :
                      true
                  }
  
++                R.id.menu_alize_record -> {
++                    binding.drawerLayout.close()
++                    alizeRecorder?.showDialog()
++                    true
++                }
++
++                R.id.menu_alize_sixty -> {
++                    binding.drawerLayout.close()
++                    alizeSixty()
++                    true
++                }
++
 +                R.id.menu_alize_study -> {
 +                    binding.drawerLayout.close()
 +                    battleWatch?.showMenuDialog()
@@ -4362,7 +4446,7 @@ index 273a6eb..813a234 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -525,6 +571,8 @@ class EmulationFragment :
+@@ -525,6 +634,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
@@ -4371,13 +4455,16 @@ index 273a6eb..813a234 100644
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -589,6 +637,14 @@ class EmulationFragment :
+@@ -589,6 +700,17 @@ class EmulationFragment :
          super.onPause()
      }
  
 +    override fun onDestroyView() {
 +        battleWatch?.stop()
 +        battleWatch = null
++        alizeRecorder?.stop(quiet = true)
++        alizeRecorder = null
++        alizeSixtyOn = false
 +        alizeScreens?.detach()
 +        alizeScreens = null
 +        super.onDestroyView()
@@ -4386,7 +4473,7 @@ index 273a6eb..813a234 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +685,24 @@ class EmulationFragment :
+@@ -629,6 +751,24 @@ class EmulationFragment :
          }
      }
  
@@ -4411,7 +4498,7 @@ index 273a6eb..813a234 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -1718,7 +1792,7 @@ class EmulationFragment :
+@@ -1718,7 +1858,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -4420,7 +4507,7 @@ index 273a6eb..813a234 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +1908,8 @@ class EmulationFragment :
+@@ -1834,6 +1974,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -4515,12 +4602,219 @@ index f028f7c..17c3fd5 100644
                      R.string.welcome,
                      R.string.welcome_description,
                      0,
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
+new file mode 100644
+index 0000000..44b1441
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
+@@ -0,0 +1,201 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++//
++// The look of the cards follows the battle plates of Stars Deluxe
++// (plugin/Sources/Screens/BattleScreen.cpp, GPLv3).
++
++package org.citra.citra_emu.overlay
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.SystemClock
++import android.view.View
++import androidx.core.graphics.ColorUtils
++import kotlin.math.abs
++import org.citra.citra_emu.R
++
++/**
++ * Name, level, HP and EXP of the Pokémon in battle, drawn over the game's own plates while the
++ * player chooses. During the turn the game's plates are left as they are: its messages come there.
++ * A side whose Pokémon isn't known for sure keeps the game's plate. Never takes a touch.
++ */
++@SuppressLint("ViewConstructor")
++class AlizeBattleCards(context: Context, private val menu: AlizeBattleMenu) : View(context) {
++    private var shown = false
++    private var changedAt = 0L
++    private var own: AlizeBattleMenu.Member? = null
++    private var foe: AlizeBattleMenu.Member? = null
++    private val bars = HashMap<Long, Float>()
++    private val box = RectF()
++    private val bar = RectF()
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++
++    fun show(on: Boolean, own: AlizeBattleMenu.Member?, foe: AlizeBattleMenu.Member?) {
++        if (on) {
++            this.own = own
++            this.foe = foe
++        }
++        if (on != shown) {
++            shown = on
++            changedAt = SystemClock.uptimeMillis()
++        }
++        invalidate()
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        if (width == 0) return
++        val since = (SystemClock.uptimeMillis() - changedAt).toFloat()
++        val t = if (shown) (since / 180f).coerceIn(0f, 1f) else 1f - (since / 110f).coerceIn(0f, 1f)
++        if (t <= 0f) return
++        val scale = width / 400f
++        canvas.save()
++        canvas.scale(scale, scale)
++        val layer = if (t < 1f) {
++            canvas.saveLayerAlpha(0f, 0f, 400f, 240f, (t * 255).toInt())
++        } else {
++            canvas.save()
++        }
++        var moving = t < 1f
++        own?.let {
++            box.set(16f, 200f, 158f, 238f)
++            moving = card(canvas, it, true) || moving
++        }
++        foe?.let {
++            box.set(256f, 2f, 393f, 34f)
++            moving = card(canvas, it, false) || moving
++        }
++        canvas.restoreToCount(layer)
++        canvas.restore()
++        if (moving) postInvalidateOnAnimation()
++    }
++
++    /** Draws [m] in [box]; true while its bar still moves. */
++    private fun card(c: Canvas, m: AlizeBattleMenu.Member, player: Boolean): Boolean {
++        val r = 11f
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.setShadowLayer(4f, 0f, 1.5f, 0xB0020A14.toInt())
++        c.drawRoundRect(box, r, r, paint)
++        paint.clearShadowLayer()
++        paint.shader = LinearGradient(
++            0f, box.top, 0f, box.bottom,
++            intArrayOf(0xFF2399B4.toInt(), 0xFF166FA2.toInt(), 0xFF123F7C.toInt()), null,
++            Shader.TileMode.CLAMP
++        )
++        c.drawRoundRect(box, r, r, paint)
++        paint.shader = LinearGradient(
++            0f, box.top, 0f, box.top + 13f, 0x50FFFFFF, 0x08FFFFFF, Shader.TileMode.CLAMP
++        )
++        bar.set(box.left + 3f, box.top + 1.5f, box.right - 3f, box.top + 13f)
++        c.drawRoundRect(bar, 8f, 8f, paint)
++        paint.shader = null
++
++        // The type on a medallion
++        val types = menu.typesOf(m)
++        val mx = box.left + 17f
++        val my = box.centerY()
++        val base = AlizeBattleMenu.typeColour(types.firstOrNull() ?: 1)
++        paint.color = Color.WHITE
++        c.drawCircle(mx, my, 12.5f, paint)
++        paint.shader = LinearGradient(
++            0f, my - 12f, 0f, my + 12f, ColorUtils.blendARGB(base, Color.WHITE, 0.3f),
++            ColorUtils.blendARGB(base, Color.BLACK, 0.25f), Shader.TileMode.CLAMP
++        )
++        c.drawCircle(mx, my, 11.2f, paint)
++        paint.shader = null
++        menu.typeIcon(c, (types.firstOrNull() ?: 1) - 1, mx, my, 6.2f, Color.WHITE)
++
++        val left = box.left + 34f
++        val right = box.right - 8f
++        val outline = 0xD0082646.toInt()
++
++        // Level: a gold chip
++        val level = menu.levelText(m.level)
++        val chip = 30f
++        paint.color = AlizeBattleMenu.GOLD
++        bar.set(right - chip, box.top + 3.5f, right, box.top + 14.5f)
++        c.drawRoundRect(bar, 5.5f, 5.5f, paint)
++        menu.write(c, level, bar.centerX(), bar.bottom - 2.6f, 8.2f, chip - 5f, 0, INK, Paint.Align.CENTER)
++
++        // Name and gender
++        val room = right - chip - 14f - left
++        val used = menu.write(c, m.name, left, box.top + 13.2f, 10.6f, room, outline)
++        val gender = when {
++            m.form and 4 != 0 -> null
++            m.form and 2 != 0 -> "♀"
++            else -> "♂"
++        }
++        if (gender != null) {
++            menu.write(
++                c, gender, left + used + 3f, box.top + 13f, 9.5f, 10f, outline,
++                if (gender == "♂") 0xFF7CC8FF.toInt() else 0xFFFF9ABF.toInt()
++            )
++        }
++
++        // HP
++        val hpRoom = if (player) 36f else 0f
++        val goal = m.hp.toFloat() / m.maxHp
++        val key = m.key xor (if (player) 0L else 1L shl 40)
++        val at = bars[key] ?: goal
++        val next = if (abs(goal - at) < 0.004f) goal else at + (goal - at) * 0.14f
++        bars[key] = next
++        val y = box.top + if (player) 19.5f else 18f
++        bar.set(left, y, right - hpRoom, y + 5.4f)
++        paint.color = 0xE0050C18.toInt()
++        c.drawRoundRect(bar, 2.7f, 2.7f, paint)
++        bar.inset(0.8f, 0.8f)
++        bar.right = bar.left + bar.width() * next
++        val colour = when {
++            next > 0.5f -> 0xFF43D66B.toInt()
++            next > 0.2f -> AlizeBattleMenu.GOLD
++            else -> 0xFFFF5A4A.toInt()
++        }
++        if (next > 0f) {
++            paint.shader = LinearGradient(
++                0f, bar.top, 0f, bar.bottom, ColorUtils.blendARGB(colour, Color.WHITE, 0.4f), colour,
++                Shader.TileMode.CLAMP
++            )
++            c.drawRoundRect(bar, 1.9f, 1.9f, paint)
++            paint.shader = null
++        }
++        if (player) {
++            menu.write(
++                c, "${m.hp}/${m.maxHp}", right, y + 6.6f, 9.6f, hpRoom - 3f, outline, Color.WHITE,
++                Paint.Align.RIGHT
++            )
++            menu.expShare(m)?.let { share ->
++                bar.set(left, box.bottom - 9.5f, right, box.bottom - 6.5f)
++                paint.color = 0xE0050C18.toInt()
++                c.drawRoundRect(bar, 1.5f, 1.5f, paint)
++                bar.right = bar.left + bar.width() * share
++                paint.color = 0xFF3CC8FF.toInt()
++                c.drawRoundRect(bar, 1.5f, 1.5f, paint)
++            }
++        } else {
++            // Its types, quietly
++            var x = left
++            for (type in types) {
++                paint.color = AlizeBattleMenu.typeColour(type)
++                c.drawCircle(x + 2.6f, box.bottom - 5.6f, 2.6f, paint)
++                x += 7f + menu.write(c, menu.typeName(type), x + 7f, box.bottom - 3.1f, 7.2f, 44f, outline, 0xFFDCE8F4.toInt()) + 6f
++            }
++        }
++
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = if (player) 1.6f else 1f
++        paint.color = if (player) AlizeBattleMenu.GOLD else 0xC0FFFFFF.toInt()
++        c.drawRoundRect(box, r, r, paint)
++        paint.style = Paint.Style.FILL
++        return next != goal
++    }
++
++    private companion object {
++        const val INK = 0xFF0E1B2E.toInt()
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..5efabe2
+index 0000000..c1f6523
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,776 @@
+@@ -0,0 +1,907 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4554,6 +4848,7 @@ index 0000000..5efabe2
 +import org.citra.citra_emu.R
 +import org.citra.citra_emu.utils.EmulationMenuSettings
 +import org.citra.citra_emu.utils.Log
++import org.json.JSONArray
 +import org.json.JSONObject
 +
 +/**
@@ -4577,11 +4872,23 @@ index 0000000..5efabe2
 +        val level: Int,
 +        val hp: Int,
 +        val maxHp: Int,
-+        val moves: List<Move>
++        val moves: List<Move>,
++        val species: Int = 0,
++        val form: Int = 0, // 2 female, 4 no gender, then the form's number from 8 up
++        val exp: Int = 0
 +    )
 +
 +    private var members: List<Member> = emptyList()
 +    private var activeKey = 0L
++
++    /** The one in battle is known, not only likely (after a change of Pokémon it isn't at first). */
++    private var sure = false
++
++    /** The only opponent; null with several, whose order isn't known. */
++    var foe: Member? = null
++        private set
++    val inBattle get() = members.isNotEmpty()
++    val known: Member? get() = if (sure) current() else null
 +
 +    /** Changes whenever the player's HP or PP do: a turn is being played. */
 +    var signature = 0
@@ -4620,31 +4927,97 @@ index 0000000..5efabe2
 +    private val french = Locale.getDefault().language == "fr"
 +    private val names: List<String>
 +    private val types: List<Int>
++    private val classes: List<Int> // 1 status, 2 physical, 3 special
++    private val monTypes: List<Int>
++    private val growth: List<Int>
++    private val expTable: List<List<Int>>
++    private val chart: String
 +
 +    init {
 +        contentDescription = context.getString(R.string.alize_hd_moves)
 +        var n = emptyList<String>()
 +        var t = emptyList<Int>()
++        var k = emptyList<Int>()
++        var mt = emptyList<Int>()
++        var g = emptyList<Int>()
++        var x = emptyList<List<Int>>()
++        var ch = ""
++        fun JSONArray.ints() = List(length()) { getInt(it) }
 +        try {
 +            val json = JSONObject(
 +                context.assets.open("battle/moves6.json").bufferedReader().use { it.readText() }
 +            )
 +            val list = json.getJSONArray(if (french) "fr" else "en")
 +            n = List(list.length()) { list.getString(it) }
-+            val kinds = json.getJSONArray("types")
-+            t = List(kinds.length()) { kinds.getInt(it) }
++            t = json.getJSONArray("types").ints()
++            k = json.getJSONArray("class").ints()
++            val mons = JSONObject(
++                context.assets.open("battle/mons6.json").bufferedReader().use { it.readText() }
++            )
++            mt = mons.getJSONArray("types").ints()
++            g = mons.getJSONArray("growth").ints()
++            val table = mons.getJSONArray("exp")
++            x = List(table.length()) { table.getJSONArray(it).ints() }
++            ch = mons.getString("chart")
 +        } catch (e: Exception) {
 +            Log.error("[AlizeBattleMenu] no move names: ${e.message}")
 +        }
 +        names = n
 +        types = t
++        classes = k
++        monTypes = mt
++        growth = g
++        expTable = x
++        chart = ch
++    }
++
++    fun typesOf(m: Member): List<Int> {
++        val both = monTypes.getOrElse(m.species) { 0 }
++        return listOf(both / 32, both % 32).filter { it in 1..18 }
++    }
++
++    fun typeName(type: Int) = (if (french) TYPES_FR else TYPES_EN)[type - 1]
++
++    fun levelText(level: Int) = if (french) "N. $level" else "Lv. $level"
++
++    /** How far to the next level, 0 to 1. */
++    fun expShare(m: Member): Float? {
++        val table = expTable.getOrNull(growth.getOrElse(m.species) { 0 }) ?: return null
++        if (m.level !in 1..99 || table.size < 101 || m.exp <= 0) return null
++        val from = table[m.level]
++        val to = table[m.level + 1]
++        return if (to > from) ((m.exp - from).toFloat() / (to - from)).coerceIn(0f, 1f) else null
++    }
++
++    /** By type alone: 0 no effect, below 1 not very, 1, above 1 super effective; null unknown. */
++    private fun effect(move: Move): Float? {
++        val target = foe ?: return null
++        if (target.form >= 8 || classes.getOrElse(move.id) { 1 } == 1 || chart.length < 324) return null
++        val type = types.getOrElse(move.id) { 0 }
++        if (type !in 1..18) return null
++        var by = 1f
++        for (t in typesOf(target)) {
++            by *= when (chart[(type - 1) * 18 + t - 1]) {
++                '0' -> 0f
++                '5' -> 0.5f
++                '2' -> 2f
++                else -> 1f
++            }
++        }
++        return by
 +    }
 +
 +    /** On screen and ready for a choice. */
 +    val active get() = page != NONE && visibility == VISIBLE
 +
 +    /** Returns true when the player's Pokémon in battle has just fainted and others can fight. */
-+    fun update(newPage: Int, list: List<Member>): Boolean {
++    fun update(newPage: Int, list: List<Member>, foes: List<Member>): Boolean {
++        if (members.isEmpty() && list.isNotEmpty()) {
++            // The first one able leads
++            activeKey = list.firstOrNull { it.hp > 0 }?.key ?: 0L
++            sure = true
++        }
++        foe = foes.singleOrNull()
 +        val before = members.firstOrNull { it.key == activeKey }
 +        // The one out in battle: whoever last used PP or lost HP. The first able member until
 +        // then; with several, a tap on the name above the moves goes to the next.
@@ -4653,13 +5026,18 @@ index 0000000..5efabe2
 +            val used = m.moves.indices.any { i ->
 +                m.moves[i].id == old.moves[i].id && m.moves[i].pp < old.moves[i].pp
 +            }
-+            if (used || m.hp < old.hp) activeKey = m.key
++            if (used || m.hp < old.hp) {
++                activeKey = m.key
++                sure = true
++            }
 +        }
 +        val now = list.firstOrNull { it.key == activeKey }
 +        val fainted = before != null && before.hp > 0 && now != null && now.key == before.key &&
 +            now.hp == 0 && list.any { it.hp > 0 }
 +        if (now == null || now.hp == 0) {
-+            activeKey = (list.firstOrNull { it.hp > 0 } ?: list.firstOrNull())?.key ?: 0L
++            val able = list.filter { it.hp > 0 }
++            activeKey = (able.firstOrNull() ?: list.firstOrNull())?.key ?: 0L
++            sure = able.size == 1
 +        }
 +        members = list
 +        val s = list.fold(17) { a, m ->
@@ -4728,6 +5106,7 @@ index 0000000..5efabe2
 +        if (page == COMMANDS) {
 +            tap(COMMAND_X[i], COMMAND_Y[i])
 +            sent(if (i == RUN) 4000L else 1500L)
++            if (i == TEAM && members.size > 1) sure = false
 +            if (i == BAG || i == TEAM) openGamePage()
 +        } else {
 +            lastMove[activeKey] = i
@@ -4805,10 +5184,11 @@ index 0000000..5efabe2
 +        paint.color = color
 +    }
 +
-+    private fun write(
++    /** Returns the width it took. */
++    fun write(
 +        c: Canvas, s: String, x: Float, base: Float, size: Float, room: Float, dark: Int,
 +        color: Int = Color.WHITE, align: Paint.Align = Paint.Align.LEFT
-+    ) {
++    ): Float {
 +        text.textAlign = align
 +        text.textSize = size
 +        val w = text.measureText(s)
@@ -4816,10 +5196,11 @@ index 0000000..5efabe2
 +        text.style = Paint.Style.STROKE
 +        text.strokeWidth = text.textSize * 0.2f
 +        text.color = dark
-+        c.drawText(s, x, base, text)
++        if (dark != 0) c.drawText(s, x, base, text)
 +        text.style = Paint.Style.FILL
 +        text.color = color
 +        c.drawText(s, x, base, text)
++        return minOf(w, room)
 +    }
 +
 +    /** A glossy raised button: its darker lip, the colour, a breeze, a shine and a white rim. */
@@ -4937,7 +5318,7 @@ index 0000000..5efabe2
 +        }
 +    }
 +
-+    private fun typeIcon(c: Canvas, type: Int, x: Float, y: Float, s: Float, color: Int) {
++    fun typeIcon(c: Canvas, type: Int, x: Float, y: Float, s: Float, color: Int) {
 +        when (type) {
 +            0 -> ring(c, x, y, s, s * 0.45f, color)
 +            8 -> { // a nut: the hole is left open
@@ -5082,7 +5463,39 @@ index 0000000..5efabe2
 +            move.pp * 4 <= move.full -> 0xFFFFE07A.toInt()
 +            else -> 0xFFF2F6FF.toInt()
 +        }
-+        write(c, "PP ${move.pp}/${move.full}", x, r.top + 24.6f, 9.4f, r.right - 9f - x, dark, pp)
++        write(c, "PP ${move.pp}/${move.full}", x, r.top + 24.6f, 9.4f, r.right - 24f - x, dark, pp)
++        effect(move)?.let { effectMark(c, r.right - 14f, r.top + 21.4f, 4.6f, it, base) }
++    }
++
++    /** A ring: normal; with a dot: super effective; a triangle: not very; a cross: no effect. */
++    private fun effectMark(c: Canvas, x: Float, y: Float, r: Float, by: Float, base: Int) {
++        fill(ColorUtils.setAlphaComponent(ColorUtils.blendARGB(base, Color.BLACK, 0.5f), 0xD0))
++        c.drawCircle(x, y, r + 1.4f, paint)
++        val ink = if (by > 1f) GOLD else Color.WHITE
++        val u = r * 0.72f
++        when {
++            by == 0f -> {
++                stroke(ink, 1.3f)
++                c.drawLine(x - u * 0.7f, y - u * 0.7f, x + u * 0.7f, y + u * 0.7f, paint)
++                c.drawLine(x + u * 0.7f, y - u * 0.7f, x - u * 0.7f, y + u * 0.7f, paint)
++            }
++            by < 1f -> {
++                path.rewind()
++                path.moveTo(x, y - u)
++                path.lineTo(x + u * 0.92f, y + u * 0.62f)
++                path.lineTo(x - u * 0.92f, y + u * 0.62f)
++                path.close()
++                stroke(ink, 1.1f)
++                c.drawPath(path, paint)
++            }
++            else -> {
++                ring(c, x, y, u + 0.4f, 1.1f, ink)
++                if (by > 1f) {
++                    fill(ink)
++                    c.drawCircle(x, y, u * 0.42f, paint)
++                }
++            }
++        }
 +    }
 +
 +    // Touch: only on the buttons, so the pad's own ones around them keep working
@@ -5128,6 +5541,7 @@ index 0000000..5efabe2
 +                        NAME -> {
 +                            val at = members.indexOfFirst { it.key == activeKey }
 +                            activeKey = members[(at + 1) % members.size].key
++                            sure = true
 +                            cursor = lastMove[activeKey] ?: 0
 +                            if (!present(cursor)) cursor = 0
 +                            glideFrom = cursor
@@ -5159,7 +5573,18 @@ index 0000000..5efabe2
 +
 +        /** A turn's animations at most, if the game's page never seems to change. */
 +        private const val TURN_MS = 20000L
-+        private const val GOLD = 0xFFFFC93C.toInt()
++        const val GOLD = 0xFFFFC93C.toInt()
++
++        fun typeColour(type: Int) = TYPE_COLOURS[(type - 1).coerceIn(0, 17)]
++
++        private val TYPES_FR = arrayOf(
++            "Normal", "Combat", "Vol", "Poison", "Sol", "Roche", "Insecte", "Spectre", "Acier",
++            "Feu", "Eau", "Plante", "Électrik", "Psy", "Glace", "Dragon", "Ténèbres", "Fée"
++        )
++        private val TYPES_EN = arrayOf(
++            "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel",
++            "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy"
++        )
 +
 +        // The middle of the game's own buttons, in pixels of its 320x240 bottom screen
 +        private val COMMAND_X = floatArrayOf(160f, 42f, 160f, 278f)
@@ -5299,10 +5724,10 @@ index 0000000..5efabe2
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..b7124f6
+index 0000000..ac97069
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,372 @@
+@@ -0,0 +1,381 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -5450,14 +5875,14 @@ index 0000000..b7124f6
 +            NativeLibrary.battleHudEnable(want)
 +        }
 +        if (!want) {
-+            screens.showBattle(AlizeBattleMenu.NONE, emptyList())
++            screens.showBattle(AlizeBattleMenu.NONE, emptyList(), emptyList())
 +            return
 +        }
 +        val numbers = NativeLibrary.battleHudNumbers()
 +        if (numbers.isEmpty()) return
 +        val names = NativeLibrary.battleHudNames().split('\n')
-+        val members = (0 until (numbers.size - 1) / 16).map { i ->
-+            val at = 1 + i * 16
++        val members = (0 until (numbers.size - 2) / STRIDE).map { i ->
++            val at = 2 + i * STRIDE
 +            AlizeBattleMenu.Member(
 +                numbers[at],
 +                names.getOrElse(i) { "" },
@@ -5465,12 +5890,16 @@ index 0000000..b7124f6
 +                numbers[at + 2].toInt(),
 +                numbers[at + 3].toInt(),
 +                List(4) { m ->
-+                    val k = at + 4 + m * 3
++                    val k = at + 7 + m * 3
 +                    AlizeBattleMenu.Move(numbers[k].toInt(), numbers[k + 1].toInt(), numbers[k + 2].toInt())
-+                }
++                },
++                numbers[at + 4].toInt(),
++                numbers[at + 5].toInt(),
++                numbers[at + 6].toInt()
 +            )
 +        }
-+        screens.showBattle(numbers[0].toInt(), members)
++        val own = numbers[1].toInt()
++        screens.showBattle(numbers[0].toInt(), members.take(own), members.drop(own))
 +    }
 +
 +    private fun poll() {
@@ -5647,6 +6076,7 @@ index 0000000..b7124f6
 +        box.x = (surface.left + dp(12)).toFloat()
 +        box.y = (surface.top + dp(12)).toFloat()
 +        panel = box
++        screens.guide = true
 +    }
 +
 +    private fun showStep() {
@@ -5660,7 +6090,10 @@ index 0000000..b7124f6
 +    }
 +
 +    private fun closePanel() {
-+        panel?.let { parent.removeView(it) }
++        panel?.let {
++            parent.removeView(it)
++            screens.guide = false
++        }
 +        panel = null
 +        step = -1
 +        sampling = false
@@ -5669,10 +6102,229 @@ index 0000000..b7124f6
 +    private companion object {
 +        // Omega Ruby, Alpha Sapphire
 +        val HD_TITLES = setOf(0x000400000011C400L, 0x000400000011C500L)
++        const val STRIDE = 19 // numbers for each Pokémon in battleHudNumbers
 +        const val SAMPLES = 4
 +        const val WATCHES = 24
 +        const val MIN_WATCHES = 6
 +        const val SPACING = 64L
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
+new file mode 100644
+index 0000000..2a4db78
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
+@@ -0,0 +1,212 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.Color
++import android.graphics.drawable.GradientDrawable
++import android.os.Environment
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import android.view.PixelCopy
++import android.view.SurfaceView
++import android.view.View
++import android.view.ViewGroup
++import android.widget.TextView
++import androidx.core.content.res.ResourcesCompat
++import com.google.android.material.dialog.MaterialAlertDialogBuilder
++import java.io.ByteArrayOutputStream
++import java.io.File
++import java.util.zip.ZipEntry
++import java.util.zip.ZipOutputStream
++import kotlin.concurrent.thread
++import kotlin.math.abs
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.R
++import org.citra.citra_emu.utils.Log
++
++/**
++ * The guided recording behind the next HD screens: the player goes through the game's menus with
++ * both screens in view, and once a second the app keeps a small picture and what changed in the
++ * game's state (alize_record.h). It ends as one zip in Downloads, for the player to send or not.
++ */
++class AlizeRecorder(
++    private val parent: ViewGroup,
++    private val surface: View,
++    private val screens: AlizeScreens,
++    private val titleId: Long
++) {
++    private val context: Context = parent.context
++    private val handler = Handler(Looper.getMainLooper())
++    private var chip: TextView? = null
++    private var file: File? = null
++    private var zip: ZipOutputStream? = null
++    private var began = 0L
++    private var oldMode = 0
++    private var lastSmall: IntArray? = null
++    private var pictures = 0
++
++    val running get() = zip != null
++
++    fun showDialog() {
++        MaterialAlertDialogBuilder(context, R.style.StarsDialog)
++            .setTitle(R.string.alize_record_title)
++            .setMessage(R.string.alize_record_intro)
++            .setPositiveButton(R.string.alize_auto_begin) { _, _ -> start() }
++            .setNegativeButton(android.R.string.cancel, null)
++            .show()
++    }
++
++    private fun start() {
++        if (running) return
++        val target = File(context.cacheDir, "alize-record.zip")
++        try {
++            zip = ZipOutputStream(target.outputStream().buffered())
++        } catch (e: Exception) {
++            Log.error("[AlizeRecorder] ${e.message}")
++            return
++        }
++        file = target
++        began = SystemClock.uptimeMillis()
++        lastSmall = null
++        pictures = 0
++        oldMode = screens.mode
++        screens.mode = AlizeScreens.MODE_LARGE_SMALL
++        NativeLibrary.recordTake()
++        NativeLibrary.recordTick(true)
++        chip = TextView(context).apply {
++            typeface = ResourcesCompat.getFont(context, R.font.nunito)
++            textSize = 14f
++            setTextColor(Color.WHITE)
++            val d = resources.displayMetrics.density
++            setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
++            background = GradientDrawable().apply {
++                setColor(0xE00A1F2B.toInt())
++                cornerRadius = 18 * d
++                setStroke((1.5f * d).toInt(), 0xFFFF5A4A.toInt())
++            }
++            setOnClickListener { stop() }
++            parent.addView(
++                this,
++                ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
++            )
++            x = surface.left + surface.width * 0.42f
++            y = surface.top + 4 * d
++        }
++        handler.post(tick)
++    }
++
++    private val tick = object : Runnable {
++        override fun run() {
++            if (!running) return
++            val seconds = ((SystemClock.uptimeMillis() - began) / 1000).toInt()
++            chip?.text = context.getString(R.string.alize_record_chip, seconds / 60, seconds % 60)
++            if (seconds >= LIMIT) {
++                stop()
++                return
++            }
++            picture()
++            add(String.format("state/%04d.txt", seconds), NativeLibrary.recordTake())
++            NativeLibrary.recordTick(false)
++            handler.postDelayed(this, 1000L)
++        }
++    }
++
++    private fun picture() {
++        val view = surface as? SurfaceView ?: return
++        if (view.width <= 0 || !view.holder.surface.isValid || pictures >= 200) return
++        val w = 800
++        val bitmap = Bitmap.createBitmap(w, w * view.height / view.width, Bitmap.Config.ARGB_8888)
++        val time = SystemClock.uptimeMillis() - began
++        try {
++            PixelCopy.request(view, bitmap, { result ->
++                if (result == PixelCopy.SUCCESS && running) keep(bitmap, time)
++                bitmap.recycle()
++            }, handler)
++        } catch (e: Exception) {
++            Log.error("[AlizeRecorder] picture: ${e.message}")
++        }
++    }
++
++    /** One picture per page: those that look like the last one are left out. */
++    private fun keep(bitmap: Bitmap, time: Long) {
++        val small = Bitmap.createScaledBitmap(bitmap, 40, 20, true)
++        val now = IntArray(800)
++        small.getPixels(now, 0, 40, 0, 0, 40, 20)
++        small.recycle()
++        val old = lastSmall
++        if (old != null) {
++            var sum = 0
++            for (i in now.indices) {
++                sum += abs(Color.green(now[i]) - Color.green(old[i])) + abs(Color.red(now[i]) - Color.red(old[i]))
++            }
++            if (sum < 800 * 3) return
++        }
++        lastSmall = now
++        pictures++
++        val out = ByteArrayOutputStream()
++        bitmap.compress(Bitmap.CompressFormat.JPEG, 62, out)
++        add(String.format("picture/%06d.jpg", time), out.toByteArray())
++    }
++
++    private fun add(name: String, bytes: ByteArray) {
++        val z = zip ?: return
++        try {
++            z.putNextEntry(ZipEntry(name))
++            z.write(bytes)
++            z.closeEntry()
++        } catch (e: Exception) {
++            Log.error("[AlizeRecorder] $name: ${e.message}")
++        }
++    }
++
++    /** Ends the recording; [quiet] when the game is being closed. */
++    fun stop(quiet: Boolean = false) {
++        val z = zip ?: return
++        add("state/end.txt", NativeLibrary.recordTake())
++        zip = null
++        handler.removeCallbacks(tick)
++        chip?.let { parent.removeView(it) }
++        chip = null
++        screens.mode = oldMode
++        val from = file ?: return
++        val name = "Alize-etude-${String.format("%016X", titleId)}.zip"
++        thread {
++            val saved = try {
++                z.close()
++                val downloads =
++                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
++                downloads.mkdirs()
++                from.copyTo(File(downloads, name), overwrite = true)
++                from.delete()
++                true
++            } catch (e: Exception) {
++                Log.error("[AlizeRecorder] not written: ${e.message}")
++                false
++            }
++            if (!quiet) {
++                handler.post {
++                    if (!parent.isAttachedToWindow) return@post
++                    MaterialAlertDialogBuilder(context, R.style.StarsDialog)
++                        .setTitle(R.string.alize_record_title)
++                        .setMessage(
++                            if (saved) {
++                                context.getString(R.string.alize_menu_done, name)
++                            } else {
++                                context.getString(R.string.alize_menu_failed)
++                            }
++                        )
++                        .setPositiveButton(android.R.string.ok, null)
++                        .show()
++                }
++            }
++        }
++    }
++
++    private companion object {
++        const val LIMIT = 300 // seconds
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSceneView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSceneView.kt
@@ -5869,10 +6521,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..ec9694b
+index 0000000..3567418
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,512 @@
+@@ -0,0 +1,583 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -5910,12 +6562,24 @@ index 0000000..ec9694b
 +    private val button = ButtonView(parent.context)
 +    private val menu = AlizeBattleMenu(parent.context, ::tapGame, ::openGamePage)
 +
++    private val cards = AlizeBattleCards(parent.context, menu)
++
 +    /** This game's battle menu is drawn on the game; the window is only for its other pages. */
 +    var hdBattle = false
 +
 +    // The game's Bag or team during a battle: its bottom screen, large and without a header, for
 +    // as long as that page is open.
 +    private var sub = false
++    private var subAuto = false // opened by the menu, closes with that page
++    private var byX = false // opened with X, the game's own menu
++    private var backSinceX = false
++
++    /** The app is being shown the game: the round button is needed. */
++    var guide = false
++        set(value) {
++            field = value
++            place()
++        }
 +    private var subLeft = false
 +    private var subSignature = 0
 +    private var gamePage = AlizeBattleMenu.NONE
@@ -5955,6 +6619,8 @@ index 0000000..ec9694b
 +
 +    init {
 +        parent.addView(window, ViewGroup.LayoutParams(1, 1))
++        cards.visibility = View.GONE
++        parent.addView(cards, ViewGroup.LayoutParams(1, 1))
 +        menu.visibility = View.GONE
 +        parent.addView(menu, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(button, ViewGroup.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)))
@@ -5968,6 +6634,7 @@ index 0000000..ec9694b
 +        parent.removeView(window)
 +        parent.removeView(button)
 +        parent.removeView(menu)
++        parent.removeView(cards)
 +        if (current === this) current = null
 +    }
 +
@@ -5975,20 +6642,25 @@ index 0000000..ec9694b
 +        if (mode != MODE_WINDOW) return
 +        window.release()
 +        open = !open
-+        sub = false
++        // With the menus on the game, the bottom screen opens large and bare, only on demand
++        sub = open && hdBattle
++        subAuto = false
++        byX = false
 +        openedByItself = false
 +        place()
 +    }
 +
 +    private fun openGamePage() {
 +        // After the tap that opens that page is over: moving the screen would move the touch
-+        menu.postDelayed({ if (!open) openSub() }, 180L)
++        menu.postDelayed({ openSub() }, 180L)
 +    }
 +
 +    private fun openSub() {
-+        if (mode != MODE_WINDOW || !hdBattle) return
++        if (mode != MODE_WINDOW || !hdBattle || open) return
 +        open = true
 +        sub = true
++        subAuto = true
++        byX = false
 +        subLeft = false
 +        subSignature = menu.signature
 +        place()
@@ -5997,10 +6669,26 @@ index 0000000..ec9694b
 +    private var openedByItself = false
 +
 +    /** What the game shows in a battle; [members] are the player's, with live PP and HP. */
-+    fun showBattle(page: Int, members: List<AlizeBattleMenu.Member>) {
++    fun showBattle(
++        page: Int,
++        members: List<AlizeBattleMenu.Member>,
++        foes: List<AlizeBattleMenu.Member>
++    ) {
 +        gamePage = page
-+        val fainted = menu.update(page, members)
-+        if (sub) {
++        val fainted = menu.update(page, members, foes)
++        cards.show(
++            menu.active,
++            menu.known?.takeIf { it.name.isNotEmpty() },
++            menu.foe?.takeIf { it.name.isNotEmpty() && it.hp > 0 }
++        )
++        if (byX && members.isNotEmpty()) { // a battle began under the open menu
++            window.release()
++            open = false
++            sub = false
++            byX = false
++            place()
++        }
++        if (sub && subAuto) {
 +            if (page == AlizeBattleMenu.NONE) subLeft = true
 +            val back = subLeft && page != AlizeBattleMenu.NONE
 +            if (back || members.isEmpty() || menu.signature != subSignature) {
@@ -6029,6 +6717,37 @@ index 0000000..ec9694b
 +        if (!down) {
 +            passed.remove(button)
 +            return held.remove(button)
++        }
++        if (hdBattle && mode == MODE_WINDOW && gameStarted) {
++            val other = when (button) {
++                NativeLibrary.ButtonType.TRIGGER_L -> NativeLibrary.ButtonType.TRIGGER_R
++                NativeLibrary.ButtonType.TRIGGER_R -> NativeLibrary.ButtonType.TRIGGER_L
++                else -> 0
++            }
++            if (other != 0 && button !in held && button !in passed && (other in passed || other in held)) {
++                held.add(button)
++                toggle()
++                return true
++            }
++            // Outside battles X opens the game's own menu: show it
++            if (button == NativeLibrary.ButtonType.BUTTON_X && button !in held && button !in passed &&
++                !menu.inBattle
++            ) {
++                if (!open) {
++                    toggle()
++                    byX = true
++                    backSinceX = false
++                } else if (byX) {
++                    val again = !backSinceX
++                    toggle()
++                    if (!again) { // that menu is closed already: X would open it again
++                        held.add(button)
++                        return true
++                    }
++                }
++            } else if (button == NativeLibrary.ButtonType.BUTTON_B && byX) {
++                backSinceX = true
++            }
 +        }
 +        if (button in held) return true
 +        if (button !in passed && menu.active && menu.onButton(button)) {
@@ -6083,7 +6802,7 @@ index 0000000..ec9694b
 +        )
 +
 +        window.visibility = if (open && usable) View.VISIBLE else View.GONE
-+        button.visibility = if ((!open || sub) && usable) View.VISIBLE else View.GONE
++        button.visibility = if (((!open && (!hdBattle || guide)) || sub) && usable) View.VISIBLE else View.GONE
 +        resize(window, screenW, screenH + header)
 +        window.x = (surface.left + left).toFloat()
 +        window.y = (surface.top + top).toFloat()
@@ -6099,6 +6818,10 @@ index 0000000..ec9694b
 +            ((AlizeBattleMenu.RIGHT - AlizeBattleMenu.LEFT) * unit).toInt(),
 +            ((AlizeBattleMenu.BOTTOM - AlizeBattleMenu.TOP) * unit).toInt()
 +        )
++        cards.visibility = menu.visibility
++        resize(cards, (400f * unit).toInt(), (240f * unit).toInt())
++        cards.x = surface.left + (w - 400f * unit) / 2
++        cards.y = surface.top + (h - 240f * unit) / 2
 +        menu.x = surface.left + menuLeft
 +        menu.y = surface.top + menuTop
 +
@@ -7133,10 +7856,10 @@ index 251788e..00a1a40 100644
      applets/mii_selector.cpp
 diff --git a/src/android/app/src/main/jni/alize_battle6.h b/src/android/app/src/main/jni/alize_battle6.h
 new file mode 100644
-index 0000000..c3494b4
+index 0000000..b238cfd
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_battle6.h
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,268 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7191,6 +7914,9 @@ index 0000000..c3494b4
 +    u8 level;
 +    std::array<Move, 4> moves;
 +    std::array<u16, 13> name;
++    u32 exp;
++    u8 form; // see AlizeProbe::Member
++    u32 slot; // where the team keeps it: the team's order
 +};
 +
 +enum class Page : int { None = 0, Commands = 1, Moves = 2 };
@@ -7210,14 +7936,19 @@ index 0000000..c3494b4
 +        for (auto& f : team) {
 +            good = good && ReadFighter(f.address, f);
 +        }
++        for (auto& f : foes) {
++            good = good && ReadFighter(f.address, f);
++        }
 +        if (may_search && (!good || !page_seen)) {
 +            if (!good) {
 +                team.clear();
++                foes.clear();
 +            }
 +            SearchPart();
 +        } else {
 +            if (!good) {
 +                team.clear();
++                foes.clear();
 +            }
 +            search_at = HeapBegin;
 +            found.clear();
@@ -7228,6 +7959,11 @@ index 0000000..c3494b4
 +
 +    const std::vector<Fighter>& Team() const {
 +        return team;
++    }
++
++    /// Everyone else in the battle, an ally's Pokémon included
++    const std::vector<Fighter>& Foes() const {
++        return foes;
 +    }
 +
 +    Page Current() const {
@@ -7243,6 +7979,18 @@ index 0000000..c3494b4
 +            return false;
 +        }
 +        std::memcpy(&value, (*memory)[p] + at, sizeof(T));
++        return true;
++    }
++
++    template <std::size_t N>
++    bool Copy(u32 address, std::array<u8, N>& data) const {
++        for (u32 i = 0; i < N; i += 4) { // may go on in the next page
++            u32 w = 0;
++            if (!Read(address + i, w)) {
++                return false;
++            }
++            std::memcpy(&data[i], &w, 4);
++        }
 +        return true;
 +    }
 +
@@ -7269,6 +8017,13 @@ index 0000000..c3494b4
 +        }
 +        f.address = block;
 +        f.key = key;
++        std::array<u8, 0xE8> data;
++        AlizeProbe::Member m;
++        if (Copy(stored + 0x40, data) && AlizeProbe::Parse(data.data(), data.size(), true, m)) {
++            f.name = m.name;
++            f.exp = m.exp;
++            f.form = m.form;
++        }
 +        return f.moves[0].id != 0;
 +    }
 +
@@ -7284,7 +8039,7 @@ index 0000000..c3494b4
 +                u32 v;
 +                std::memcpy(&v, p + at, 4);
 +                if (v == BlockMagic) {
-+                    Fighter f;
++                    Fighter f{};
 +                    if (ReadFighter(address + at, f)) {
 +                        all.push_back(f);
 +                    }
@@ -7302,12 +8057,18 @@ index 0000000..c3494b4
 +        // only the player's, whose stored data is also in the team with its level and HP.
 +        std::set<u32> seen;
 +        team.clear();
++        foes.clear();
 +        for (auto& f : all) {
 +            // Read again: the search began a moment ago
-+            if (ReadFighter(f.address, f) && seen.insert(f.key).second && InTeam(f)) {
-+                team.push_back(f);
++            if (ReadFighter(f.address, f) && seen.insert(f.key).second) {
++                (InTeam(f) ? team : foes).push_back(f);
 +            }
 +        }
++        if (team.empty()) {
++            foes.clear();
++        }
++        std::sort(team.begin(), team.end(),
++                  [](const Fighter& a, const Fighter& b) { return a.slot < b.slot; });
 +        all.clear();
 +    }
 +
@@ -7323,17 +8084,14 @@ index 0000000..c3494b4
 +                if (v != f.key) {
 +                    continue;
 +                }
-+                std::array<u8, 0x104> data; // may go on in the next page
-+                bool whole = true;
-+                for (u32 i = 0; i < data.size() && whole; i += 4) {
-+                    u32 w = 0;
-+                    whole = Read(address + at + i, w);
-+                    std::memcpy(&data[i], &w, 4);
-+                }
++                std::array<u8, 0x104> data;
 +                AlizeProbe::Member m;
-+                if (whole && AlizeProbe::Parse(data.data(), data.size(), true, m) &&
-+                    m.level == f.level && m.max_hp == f.max_hp && m.hp <= m.max_hp) {
-+                    f.name = m.name;
++                // A level won in this battle isn't in the team yet
++                if (Copy(address + at, data) &&
++                    AlizeProbe::Parse(data.data(), data.size(), true, m) && m.level >= 1 &&
++                    m.level <= f.level && f.level - m.level <= 10 && m.max_hp <= f.max_hp &&
++                    m.max_hp * 2 > f.max_hp && m.hp <= m.max_hp) {
++                    f.slot = address + at;
 +                    return true;
 +                }
 +            }
@@ -7362,7 +8120,7 @@ index 0000000..c3494b4
 +    }
 +
 +    const PageMap* memory = nullptr;
-+    std::vector<Fighter> team, found;
++    std::vector<Fighter> team, foes, found;
 +    u32 search_at = HeapBegin;
 +    std::map<u32, bool> pages;
 +    bool page_seen = false;
@@ -7372,10 +8130,10 @@ index 0000000..c3494b4
 +} // namespace AlizeBattle6
 diff --git a/src/android/app/src/main/jni/alize_probe.h b/src/android/app/src/main/jni/alize_probe.h
 new file mode 100644
-index 0000000..f86e7b8
+index 0000000..055a4a8
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_probe.h
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,252 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7418,6 +8176,8 @@ index 0000000..f86e7b8
 +    std::array<u8, 4> pp;
 +    u8 level;
 +    u16 hp, max_hp;
++    u32 exp;
++    u8 form; // bit 0 hatched or not, 1 female, 2 no gender, then the form's number
 +    std::array<u16, 13> name; // as the player wrote it, ends with 0
 +};
 +
@@ -7483,6 +8243,8 @@ index 0000000..f86e7b8
 +    m.scrambled = scrambled;
 +    m.key = key;
 +    m.species = Read<u16>(&d[0x08]);
++    m.exp = Read<u32>(&d[0x10]);
++    m.form = d[0x1D];
 +    for (int i = 0; i < 4; i++) {
 +        m.moves[i] = Read<u16>(&d[0x5A + i * 2]);
 +        m.pp[i] = d[0x62 + i];
@@ -7624,6 +8386,221 @@ index 0000000..f86e7b8
 +}
 +
 +} // namespace AlizeProbe
+diff --git a/src/android/app/src/main/jni/alize_record.h b/src/android/app/src/main/jni/alize_record.h
+new file mode 100644
+index 0000000..467043e
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_record.h
+@@ -0,0 +1,209 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++#include "alize_watch.h"
++
++/**
++ * The guided recording: once a second, what changed in the game's running state while the player goes
++ * through its menus. It looks for three things, to be matched with the pictures taken at the same
++ * time: where the texts on screen are kept, which values tell the pages apart, and which objects
++ * each page creates. Only texts on the move and small numbers are kept, never the game's files.
++ */
++namespace AlizeRecord {
++
++using u8 = std::uint8_t;
++using u16 = std::uint16_t;
++using u32 = std::uint32_t;
++
++constexpr u32 StaticBegin = 0x00500000, StaticEnd = 0x00800000;
++constexpr u32 HeapBegin = 0x08000000, HeapEnd = 0x09000000;
++constexpr u32 PageSize = AlizeWatch::PageSize;
++
++class Recorder {
++public:
++    void Reset() {
++        *this = Recorder{};
++    }
++
++    void Tick(const AlizeWatch::PageMap& map, u32 milliseconds, int battle_page) {
++        Line("== %u battle=%d\n", milliseconds, battle_page);
++        Texts(map);
++        Values(map);
++        Objects(map);
++        first = false;
++    }
++
++    std::string Take() {
++        std::string out;
++        out.swap(text);
++        return out;
++    }
++
++private:
++    template <typename... Args>
++    void Line(const char* format, Args... args) {
++        char line[160];
++        std::snprintf(line, sizeof(line), format, args...);
++        text += line;
++    }
++
++    static bool Letter(u16 c) {
++        return (c >= 0x20 && c < 0x7F) || (c >= 0xA0 && c < 0x180) || c == '\n' ||
++               (c >= 0x2010 && c <= 0x2026) || (c >= 0xE000 && c < 0xE100);
++    }
++
++    static void Append(std::string& out, u16 c) {
++        if (c == '\n') {
++            out += "\\n";
++        } else if (c < 0x80) {
++            out += static_cast<char>(c);
++        } else if (c < 0x800) {
++            out += static_cast<char>(0xC0 | (c >> 6));
++            out += static_cast<char>(0x80 | (c & 0x3F));
++        } else {
++            out += static_cast<char>(0xE0 | (c >> 12));
++            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
++            out += static_cast<char>(0x80 | (c & 0x3F));
++        }
++    }
++
++    /// Texts in a place that held another text before (a message box's buffer), and a few new ones
++    void Texts(const AlizeWatch::PageMap& map) {
++        std::unordered_map<u32, u32> now;
++        int changed = 0, added = 0;
++        for (u32 page = HeapBegin / PageSize; page < HeapEnd / PageSize; page++) {
++            const u8* p = page < map.size() ? map[page] : nullptr;
++            if (!p) {
++                continue;
++            }
++            u32 at = 0;
++            while (at + 2 <= PageSize) {
++                u16 c;
++                std::memcpy(&c, p + at, 2);
++                if (!Letter(c)) {
++                    at += 2;
++                    continue;
++                }
++                const u32 start = at;
++                u32 hash = 2166136261u, letters = 0, count = 0;
++                while (at + 2 <= PageSize) {
++                    std::memcpy(&c, p + at, 2);
++                    if (!Letter(c)) {
++                        break;
++                    }
++                    hash = (hash ^ c) * 16777619u;
++                    letters += (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
++                    count++;
++                    at += 2;
++                }
++                if (count < 3 || letters * 2 < count || c != 0) {
++                    continue;
++                }
++                const u32 address = page * PageSize + start;
++                now.emplace(address, hash);
++                if (first) {
++                    continue;
++                }
++                const auto old = texts.find(address);
++                const bool other = old != texts.end() && old->second != hash;
++                if (other ? changed++ >= 40 : (old != texts.end() || added++ >= 25)) {
++                    continue;
++                }
++                Line("%c %08x %u ", other ? 'T' : 't', address, count);
++                for (u32 i = 0; i < count && i < 90; i++) {
++                    std::memcpy(&c, p + start + i * 2, 2);
++                    Append(text, c);
++                }
++                text += '\n';
++            }
++        }
++        texts.swap(now);
++    }
++
++    /// The game's fixed variables; those that never rest are left out
++    void Values(const AlizeWatch::PageMap& map) {
++        if (values.empty()) {
++            values.resize((StaticEnd - StaticBegin) / 4);
++            busy.resize(values.size());
++        }
++        ticks++;
++        int written = 0;
++        for (u32 page = StaticBegin / PageSize; page < StaticEnd / PageSize; page++) {
++            const u8* p = page < map.size() ? map[page] : nullptr;
++            if (!p) {
++                continue;
++            }
++            for (u32 at = 0; at < PageSize; at += 4) {
++                const u32 i = (page * PageSize + at - StaticBegin) / 4;
++                u32 v;
++                std::memcpy(&v, p + at, 4);
++                if (v == values[i]) {
++                    continue;
++                }
++                values[i] = v;
++                if (first || (busy[i] < 255 && ++busy[i] > 12 && busy[i] * 3u > ticks)) {
++                    continue;
++                }
++                if (written++ < 600) {
++                    Line("v %08x %08x\n", StaticBegin + i * 4, v);
++                }
++            }
++        }
++    }
++
++    /// The game's own objects: used blocks of its heaps, by their first words
++    void Objects(const AlizeWatch::PageMap& map) {
++        std::unordered_map<u32, u32> now;
++        int written = 0;
++        for (u32 page = HeapBegin / PageSize; page < HeapEnd / PageSize; page++) {
++            const u8* p = page < map.size() ? map[page] : nullptr;
++            if (!p) {
++                continue;
++            }
++            for (u32 at = 0; at + 0x30 <= PageSize; at += 4) {
++                u32 w[12];
++                std::memcpy(w, p + at, 4);
++                if (w[0] != 0x5544) {
++                    continue;
++                }
++                std::memcpy(w, p + at, sizeof(w));
++                if (w[1] < 0x10 || w[1] > 0x00400000) {
++                    continue;
++                }
++                const u32 address = page * PageSize + at;
++                const u32 kind = w[1] * 31 + w[4];
++                now.emplace(address, kind);
++                const auto old = objects.find(address);
++                if (first || (old != objects.end() && old->second == kind) || written++ >= 300) {
++                    continue;
++                }
++                Line("o %08x %x %08x %08x %08x %08x %08x %08x\n", address, w[1], w[4], w[5], w[6],
++                     w[7], w[8], w[9]);
++            }
++        }
++        for (const auto& [address, kind] : objects) {
++            if (now.find(address) == now.end() && written++ < 500) {
++                Line("x %08x\n", address);
++            }
++        }
++        objects.swap(now);
++    }
++
++    bool first = true;
++    u32 ticks = 0;
++    std::string text;
++    std::unordered_map<u32, u32> texts, objects;
++    std::vector<u32> values;
++    std::vector<u8> busy;
++};
++
++} // namespace AlizeRecord
 diff --git a/src/android/app/src/main/jni/alize_watch.h b/src/android/app/src/main/jni/alize_watch.h
 new file mode 100644
 index 0000000..3d9a6df
@@ -7841,7 +8818,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..8aa6dc6 100644
+index 7b45154..8f6a768 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -7852,17 +8829,18 @@ index 7b45154..8aa6dc6 100644
  #include <algorithm>
  #include <cmath>
  #include <atomic>
-@@ -56,6 +57,9 @@
+@@ -56,6 +57,10 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
 +#include "jni/alize_battle6.h"
 +#include "jni/alize_probe.h"
++#include "jni/alize_record.h"
 +#include "jni/alize_watch.h"
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -208,6 +212,153 @@ static bool CheckMicPermission() {
+@@ -208,6 +213,256 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -7886,6 +8864,12 @@ index 7b45154..8aa6dc6 100644
 +std::vector<jlong> hud_numbers;
 +std::u16string hud_names;
 +std::atomic<bool> watch_pending{false};
++AlizeRecord::Recorder recorder; // emulation thread only
++std::mutex record_mutex;        // guards the next
++std::string record_text;
++std::atomic<int> record_request{0}; // 1 a look now, 2 the first one
++std::atomic<int> sixty_request{0};  // 1 on, 2 off
++std::atomic<int> sixty_result{0};
 +std::atomic<int> watch_state{0};
 +std::atomic<s64> watch_count{0};
 +
@@ -7925,24 +8909,102 @@ index 7b45154..8aa6dc6 100644
 +
 +void HudTick(const AlizeWatch::PageMap& map) {
 +    hud_reader.Update(map, true);
-+    std::vector<jlong> numbers{static_cast<jlong>(hud_reader.Current())};
++    std::vector<jlong> numbers{static_cast<jlong>(hud_reader.Current()),
++                               static_cast<jlong>(hud_reader.Team().size())};
 +    std::u16string names;
-+    for (const auto& f : hud_reader.Team()) {
-+        numbers.insert(numbers.end(), {static_cast<jlong>(f.key), f.level, f.hp, f.max_hp});
-+        for (const auto& m : f.moves) {
-+            numbers.insert(numbers.end(), {m.id, m.pp, m.full});
-+        }
-+        for (const u16 c : f.name) {
-+            if (c == 0) {
-+                break;
++    for (const auto* side : {&hud_reader.Team(), &hud_reader.Foes()}) {
++        for (const auto& f : *side) {
++            numbers.insert(numbers.end(), {static_cast<jlong>(f.key), f.level, f.hp, f.max_hp,
++                                           f.species, f.form, static_cast<jlong>(f.exp)});
++            for (const auto& m : f.moves) {
++                numbers.insert(numbers.end(), {m.id, m.pp, m.full});
 +            }
-+            names += static_cast<char16_t>(c);
++            for (const u16 c : f.name) {
++                if (c == 0) {
++                    break;
++                }
++                names += static_cast<char16_t>(c);
++            }
++            names += u'\n';
 +        }
-+        names += u'\n';
 +    }
 +    std::scoped_lock lock{hud_mutex};
 +    hud_numbers = std::move(numbers);
 +    hud_names = std::move(names);
++}
++
++/// Alpha Sapphire 1.4 at 60 frames per second: the game's frame function stops leaving out every
++/// other update and picture. The instructions were published on GBAtemp ("How to Change Game Speed
++/// Independently of FPS"). 1 done, -1 not this version of the game.
++int SetSixty(Core::System& system, bool on) {
++    constexpr std::array<std::pair<u32, u32>, 10> Patch{{
++        {0x0010E36C, 0xE3A06001},
++        {0x0010E370, 0xE3A0C002},
++        {0x0010E374, 0xE58FC010},
++        {0x0010E378, 0xE59FC00C},
++        {0x0010E37C, 0xE25CC001},
++        {0x0010E380, 0x0A000075},
++        {0x0010E384, 0xE58FC000},
++        {0x0010E388, 0xEA00000E},
++        {0x0010E38C, 0xFFFFFFFF},
++        {0x0010E528, 0xEAFFFF92},
++    }};
++    static std::array<u32, Patch.size()> original{};
++    u64 title_id{};
++    system.GetAppLoader().ReadProgramId(title_id);
++    if (title_id != 0x000400000011C500) {
++        return -1;
++    }
++    for (const auto& process : system.Kernel().GetProcessList()) {
++        if (!process || !process->codeset || process->codeset->program_id != title_id) {
++            continue;
++        }
++        const auto word = [&process](u32 address) -> u8* {
++            const auto vma = process->vm_manager.FindVMA(address);
++            if (vma == process->vm_manager.vma_map.end() ||
++                vma->second.type != Kernel::VMAType::BackingMemory) {
++                return nullptr;
++            }
++            const u32 at = address - vma->first;
++            if (at + 4 > vma->second.backing_memory.GetSize()) {
++                return nullptr;
++            }
++            return const_cast<u8*>(vma->second.backing_memory.GetPtr()) + at;
++        };
++        const auto read = [&word](u32 address) {
++            u32 v = 0;
++            if (const u8* p = word(address)) {
++                std::memcpy(&v, p, 4);
++            }
++            return v;
++        };
++        const bool patched = read(Patch[0].first) == Patch[0].second &&
++                             read(Patch[9].first) == Patch[9].second;
++        if (patched == on) {
++            return 1;
++        }
++        if (on) {
++            // Only where that version has the two functions: both begin by saving registers
++            if ((read(0x0010E34C) & 0xFFFF0000) != 0xE92D0000 ||
++                (read(0x003F1AD0) & 0xFFFF0000) != 0xE92D0000) {
++                return -1;
++            }
++            for (std::size_t i = 0; i < Patch.size(); i++) {
++                original[i] = read(Patch[i].first);
++            }
++        }
++        for (std::size_t i = 0; i < Patch.size(); i++) {
++            u8* p = word(Patch[i].first);
++            if (!p) {
++                return -1;
++            }
++            const u32 v = on ? Patch[i].second : original[i];
++            std::memcpy(p, &v, 4);
++        }
++        system.InvalidateCacheRange(0x0010E34C, 0x240);
++        return 1;
++    }
++    return -1;
 +}
 +
 +void WatchTick(Core::System& system) {
@@ -7952,6 +9014,11 @@ index 7b45154..8aa6dc6 100644
 +        return;
 +    }
 +    next = now + std::chrono::milliseconds(hud_on ? 100 : 200);
++
++    if (const int wish = sixty_request.exchange(0)) {
++        sixty_result = SetSixty(system, wish == 1);
++    }
++    const int record = record_request.exchange(0);
 +
 +    WatchCommand command = WatchCommand::None;
 +    {
@@ -7967,12 +9034,26 @@ index 7b45154..8aa6dc6 100644
 +            watch_queue.erase(watch_queue.begin());
 +        }
 +    }
-+    if (command == WatchCommand::None && watch_detector.Empty() && !hud_on) {
++    if (command == WatchCommand::None && watch_detector.Empty() && !hud_on && !record) {
 +        return;
 +    }
 +    const auto map = WatchPages(system);
 +    if (hud_on) {
 +        HudTick(map);
++    }
++    if (record) {
++        static auto begin = now;
++        if (record == 2) {
++            recorder.Reset();
++            begin = now;
++        }
++        recorder.Tick(map,
++                      static_cast<u32>(std::chrono::duration_cast<std::chrono::milliseconds>(
++                                           now - begin)
++                                           .count()),
++                      static_cast<int>(hud_reader.Current()));
++        std::scoped_lock lock{record_mutex};
++        record_text += recorder.Take();
 +    }
 +    if (command != WatchCommand::None) {
 +        std::scoped_lock lock{watch_learner_mutex};
@@ -8016,7 +9097,7 @@ index 7b45154..8aa6dc6 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +518,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +622,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -8024,7 +9105,7 @@ index 7b45154..8aa6dc6 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1076,128 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1180,158 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -8075,6 +9156,36 @@ index 7b45154..8aa6dc6 100644
 +    std::scoped_lock lock{hud_mutex};
 +    return env->NewString(reinterpret_cast<const jchar*>(hud_names.data()),
 +                          static_cast<jsize>(hud_names.size()));
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_recordTick([[maybe_unused]] JNIEnv* env,
++                                                         [[maybe_unused]] jobject obj,
++                                                         jboolean first) {
++    record_request = first ? 2 : 1;
++}
++
++jbyteArray Java_org_citra_citra_1emu_NativeLibrary_recordTake(JNIEnv* env,
++                                                              [[maybe_unused]] jobject obj) {
++    std::string text;
++    {
++        std::scoped_lock lock{record_mutex};
++        text.swap(record_text);
++    }
++    jbyteArray result = env->NewByteArray(static_cast<jsize>(text.size()));
++    env->SetByteArrayRegion(result, 0, static_cast<jsize>(text.size()),
++                            reinterpret_cast<const jbyte*>(text.data()));
++    return result;
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_sixtyFps([[maybe_unused]] JNIEnv* env,
++                                                       [[maybe_unused]] jobject obj, jboolean on) {
++    sixty_result = 0;
++    sixty_request = on ? 1 : 2;
++}
++
++jint Java_org_citra_citra_1emu_NativeLibrary_sixtyFpsResult([[maybe_unused]] JNIEnv* env,
++                                                             [[maybe_unused]] jobject obj) {
++    return sixty_result;
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_watchProbe([[maybe_unused]] JNIEnv* env,
@@ -21404,10 +22515,10 @@ index 0000000..e843f2b
 +    </LinearLayout>
 +</com.google.android.material.card.MaterialCardView>
 diff --git a/src/android/app/src/main/res/menu/menu_in_game.xml b/src/android/app/src/main/res/menu/menu_in_game.xml
-index ed412a2..f7825f2 100644
+index ed412a2..e603753 100644
 --- a/src/android/app/src/main/res/menu/menu_in_game.xml
 +++ b/src/android/app/src/main/res/menu/menu_in_game.xml
-@@ -17,6 +17,21 @@
+@@ -17,6 +17,31 @@
          android:icon="@drawable/ic_controller"
          android:title="@string/emulation_overlay_options" />
  
@@ -21425,6 +22536,16 @@ index ed412a2..f7825f2 100644
 +        android:id="@+id/menu_alize_study"
 +        android:icon="@drawable/ic_code"
 +        android:title="@string/alize_menu_title" />
++
++    <item
++        android:id="@+id/menu_alize_record"
++        android:icon="@drawable/ic_code"
++        android:title="@string/alize_record_title" />
++
++    <item
++        android:id="@+id/menu_alize_sixty"
++        android:icon="@drawable/ic_alize_star"
++        android:title="@string/alize_sixty_title" />
 +
      <item
          android:id="@+id/menu_amiibo"
@@ -21541,10 +22662,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..a7d4dbc
+index 0000000..0452b87
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,75 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -21611,6 +22732,14 @@ index 0000000..a7d4dbc
 +    <string name="alize_cmd_bag">Sac</string>
 +    <string name="alize_cmd_run">Fuite</string>
 +    <string name="alize_cmd_team">Pokémon</string>
++    <string name="alize_record_title">Enregistrer mes menus</string>
++    <string name="alize_record_intro">L\'appli note ce que le jeu affiche, pour construire les prochains écrans HD : textes, menu X, sac, équipe.\n\nSauvegarde d\'abord. Ensuite, pendant 2 à 5 minutes, reste environ 3 secondes sur chaque page :\n\n1. Parle à deux personnes.\n2. Appuie sur X et ouvre chaque page du menu.\n3. Fais un combat sauvage : attaque, sac, change de Pokémon.\n4. Va au PC et à la boutique si tu peux.\n\nTouche le compteur rouge pour arrêter. Tu auras un fichier zip avec des images du jeu et des données de la partie, dont le nom de ton personnage. Il reste sur ton téléphone tant que tu ne l\'envoies pas.</string>
++    <string name="alize_record_chip">● %1$d:%2$02d · Arrêter</string>
++    <string name="alize_sixty_title">60 images/s (essai)</string>
++    <string name="alize_sixty_intro">Seulement pour la version 1.4. Ce réglage n\'a pas encore été testé dans Alizé : le jeu peut aller trop vite ou mal se comporter.\n\nSauvegarde d\'abord. Il s\'arrête tout seul quand tu fermes le jeu.</string>
++    <string name="alize_sixty_on">60 images/s activé</string>
++    <string name="alize_sixty_off">60 images/s désactivé</string>
++    <string name="alize_sixty_wrong">Pas possible sur cette version du jeu : il faut la mise à jour 1.4.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -21688,10 +22817,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..8405b49
+index 0000000..e75570a
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,75 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -21758,6 +22887,14 @@ index 0000000..8405b49
 +    <string name="alize_cmd_bag">Bag</string>
 +    <string name="alize_cmd_run">Run</string>
 +    <string name="alize_cmd_team">Pokémon</string>
++    <string name="alize_record_title">Record my menus</string>
++    <string name="alize_record_intro">The app notes what the game shows, to build the next HD screens: texts, X menu, bag, team.\n\nSave first. Then, for 2 to 5 minutes, stay about 3 seconds on each page:\n\n1. Talk to two people.\n2. Press X and open every page of the menu.\n3. Fight a wild Pokémon: attack, bag, switch.\n4. Visit the PC and the shop if you can.\n\nTouch the red counter to stop. You get a zip file with pictures of the game and data from it, your character\'s name included. It stays on your phone unless you send it.</string>
++    <string name="alize_record_chip">● %1$d:%2$02d · Stop</string>
++    <string name="alize_sixty_title">60 fps (trial)</string>
++    <string name="alize_sixty_intro">Only for version 1.4. Not tested in Alizé yet: the game may run too fast or misbehave.\n\nSave first. It stops by itself when you close the game.</string>
++    <string name="alize_sixty_on">60 fps on</string>
++    <string name="alize_sixty_off">60 fps off</string>
++    <string name="alize_sixty_wrong">Not possible on this version of the game: it needs update 1.4.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
