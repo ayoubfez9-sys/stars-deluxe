@@ -3746,13 +3746,27 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..7247369 100644
+index 8cb95dd..8db8a40 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,19 @@ object NativeLibrary {
+@@ -241,6 +241,33 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
++    /** Alizé, battle detection: takes samples of the game's memory, in battle or not. */
++    external fun watchSample(inBattle: Boolean, times: Int)
++
++    external fun watchReset()
++
++    /** Samples still to take (0/1), values left, and the state: 0 unknown, 1 no battle, 2 battle. */
++    external fun watchStatus(): LongArray
++
++    /** The values left, best first, four numbers each: kind, address, out of battle, in battle. */
++    external fun watchBest(): LongArray
++
++    /** Watches these values (same format) from now on; an empty list stops. */
++    external fun watchUse(list: LongArray)
++
 +    /**
 +     * Alizé: how both 3DS screens are shown in landscape (AlizeScreens.MODE_*); the window's place
 +     * is in fractions of the picture's area.
@@ -4062,14 +4076,15 @@ index c7fb0d3..16238ef 100644
          EmulationMenuSettings.swapScreens = isEnabled
          NativeLibrary.swapScreens(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..12ea064 100644
+index 273a6eb..a577dd5 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-@@ -111,6 +111,11 @@ class EmulationFragment :
+@@ -111,6 +111,12 @@ class EmulationFragment :
      private val settingsViewModel: SettingsViewModel by viewModels()
      private val settings get() = settingsViewModel.settings
  
 +    private var alizeScreens: org.citra.citra_emu.overlay.AlizeScreens? = null
++    private var battleWatch: org.citra.citra_emu.overlay.AlizeBattleWatch? = null
 +    private val usesPlugin
 +        // No game (the page is closing): nothing to add
 +        get() = !::game.isInitialized || game.titleId == org.citra.citra_emu.overlay.AlizeScreens.PLUGIN_TITLE
@@ -4077,7 +4092,7 @@ index 273a6eb..12ea064 100644
      private val onPause = Runnable { togglePause() }
      private val onShutdown = Runnable { emulationState.stop() }
  
-@@ -196,7 +201,7 @@ class EmulationFragment :
+@@ -196,7 +202,7 @@ class EmulationFragment :
  
          // So this fragment doesn't restart on configuration changes; i.e. rotation.
          retainInstance = true
@@ -4086,20 +4101,23 @@ index 273a6eb..12ea064 100644
          screenAdjustmentUtil =
              ScreenAdjustmentUtil(requireContext(), requireActivity().windowManager, settings)
          EmulationLifecycleUtil.addPauseResumeHook(onPause)
-@@ -227,6 +232,9 @@ class EmulationFragment :
+@@ -227,6 +233,10 @@ class EmulationFragment :
          )) {
              binding.inGameMenu.menu.findItem(id)?.isVisible = false
          }
 +        // Alizé: every other game has its bottom screen in a window
 +        binding.inGameMenu.menu.findItem(R.id.menu_alize_screens)?.isVisible = !usesPlugin
++        binding.inGameMenu.menu.findItem(R.id.menu_alize_auto)?.isVisible = !usesPlugin
 +        if (!usesPlugin) binding.inGameMenu.menu.findItem(R.id.menu_amiibo)?.isVisible = true
          return binding.root
      }
  
-@@ -239,6 +247,15 @@ class EmulationFragment :
+@@ -239,6 +249,24 @@ class EmulationFragment :
          }
  
          binding.surfaceEmulation.holder.addCallback(this)
++        battleWatch?.stop()
++        battleWatch = null
 +        alizeScreens?.detach()
 +        alizeScreens = null
 +        org.citra.citra_emu.overlay.AlizeScreens.turnOff()
@@ -4107,15 +4125,28 @@ index 273a6eb..12ea064 100644
 +            alizeScreens = org.citra.citra_emu.overlay.AlizeScreens(
 +                binding.coordinatorLayout,
 +                binding.surfaceEmulation
-+            )
++            ).also {
++                battleWatch = org.citra.citra_emu.overlay.AlizeBattleWatch(
++                    binding.coordinatorLayout,
++                    binding.surfaceEmulation,
++                    it,
++                    game.titleId
++                )
++            }
 +        }
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -348,6 +365,11 @@ class EmulationFragment :
+@@ -348,6 +376,17 @@ class EmulationFragment :
                      true
                  }
  
++                R.id.menu_alize_auto -> {
++                    binding.drawerLayout.close()
++                    battleWatch?.showDialog()
++                    true
++                }
++
 +                R.id.menu_alize_screens -> {
 +                    showTwoScreensDialog()
 +                    true
@@ -4124,19 +4155,22 @@ index 273a6eb..12ea064 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -525,6 +547,7 @@ class EmulationFragment :
+@@ -525,6 +564,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
 +                        alizeScreens?.gameStarted = started
++                        if (started) battleWatch?.start()
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -589,6 +612,12 @@ class EmulationFragment :
+@@ -589,6 +630,14 @@ class EmulationFragment :
          super.onPause()
      }
  
 +    override fun onDestroyView() {
++        battleWatch?.stop()
++        battleWatch = null
 +        alizeScreens?.detach()
 +        alizeScreens = null
 +        super.onDestroyView()
@@ -4145,7 +4179,7 @@ index 273a6eb..12ea064 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +658,24 @@ class EmulationFragment :
+@@ -629,6 +678,24 @@ class EmulationFragment :
          }
      }
  
@@ -4170,7 +4204,7 @@ index 273a6eb..12ea064 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -1718,7 +1765,7 @@ class EmulationFragment :
+@@ -1718,7 +1785,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -4179,7 +4213,7 @@ index 273a6eb..12ea064 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +1881,8 @@ class EmulationFragment :
+@@ -1834,6 +1901,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -4274,6 +4308,282 @@ index f028f7c..17c3fd5 100644
                      R.string.welcome,
                      R.string.welcome_description,
                      0,
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
+new file mode 100644
+index 0000000..100fd45
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
+@@ -0,0 +1,270 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.content.Context
++import android.graphics.Color
++import android.graphics.drawable.GradientDrawable
++import android.os.Handler
++import android.os.Looper
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup
++import android.widget.LinearLayout
++import android.widget.TextView
++import android.widget.Toast
++import androidx.core.content.res.ResourcesCompat
++import androidx.preference.PreferenceManager
++import com.google.android.material.button.MaterialButton
++import com.google.android.material.dialog.MaterialAlertDialogBuilder
++import java.io.File
++import org.citra.citra_emu.CitraApplication
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.R
++import org.citra.citra_emu.utils.BuildUtil
++import org.citra.citra_emu.utils.Log
++
++/**
++ * Opens the bottom screen's window by itself in battles, for any game: the player shows the app a
++ * few moments in and out of battle, and it finds the values that tell them apart (alize_watch.h).
++ * What was learned is kept per game; the full list goes to the user folder's "alize-search".
++ */
++class AlizeBattleWatch(
++    private val parent: ViewGroup,
++    private val surface: View,
++    private val screens: AlizeScreens,
++    private val titleId: Long
++) {
++    private val context: Context = parent.context
++    private val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
++    private val handler = Handler(Looper.getMainLooper())
++    private val key = "alize_battle_${String.format("%016X", titleId)}"
++    private var panel: LinearLayout? = null
++    private var step = -1
++    private var sampling = false
++    private var battle = false
++
++    private val steps = arrayOf(
++        false to R.string.alize_learn_1,
++        true to R.string.alize_learn_2,
++        true to R.string.alize_learn_3,
++        false to R.string.alize_learn_4,
++        true to R.string.alize_learn_5,
++        false to R.string.alize_learn_6
++    )
++
++    private val tick = object : Runnable {
++        override fun run() {
++            poll()
++            handler.postDelayed(this, 200L)
++        }
++    }
++
++    fun start() {
++        NativeLibrary.watchReset()
++        NativeLibrary.watchUse(load())
++        handler.removeCallbacks(tick)
++        handler.post(tick)
++    }
++
++    fun stop() {
++        handler.removeCallbacks(tick)
++        closePanel()
++        NativeLibrary.watchReset()
++        NativeLibrary.watchUse(LongArray(0))
++    }
++
++    private fun load(): LongArray = prefs.getString(key, "").orEmpty().split(',')
++        .mapNotNull { it.toLongOrNull() }.toLongArray()
++
++    fun showDialog() {
++        val learned = load().isNotEmpty()
++        val dialog = MaterialAlertDialogBuilder(context, R.style.StarsDialog)
++            .setTitle(R.string.alize_auto_title)
++            .setMessage(if (learned) R.string.alize_auto_on else R.string.alize_auto_intro)
++            .setPositiveButton(
++                if (learned) R.string.alize_auto_again else R.string.alize_auto_begin
++            ) { _, _ -> learn() }
++            .setNegativeButton(android.R.string.cancel, null)
++        if (learned) {
++            dialog.setNeutralButton(R.string.alize_auto_forget) { _, _ ->
++                prefs.edit().remove(key).apply()
++                NativeLibrary.watchUse(LongArray(0))
++                battle = false
++            }
++        }
++        dialog.show()
++    }
++
++    private fun learn() {
++        closePanel()
++        if (screens.mode != AlizeScreens.MODE_WINDOW) screens.mode = AlizeScreens.MODE_WINDOW
++        NativeLibrary.watchUse(LongArray(0))
++        NativeLibrary.watchReset()
++        battle = false
++        sampling = false
++        step = 0
++        openPanel()
++        showStep()
++    }
++
++    private fun poll() {
++        val status = NativeLibrary.watchStatus()
++        if (step >= 0) {
++            if (sampling && status[0] == 0L) {
++                sampling = false
++                step++
++                if (step >= steps.size) {
++                    finish()
++                } else {
++                    showStep()
++                }
++            }
++            return
++        }
++        if (status[2] == 0L) return
++        val now = status[2] == 2L
++        if (now != battle) {
++            battle = now
++            screens.battleChanged(now)
++        }
++    }
++
++    private fun finish() {
++        val found = NativeLibrary.watchBest().toList().chunked(4)
++        // Learned before, maybe in another session: what was found both times is more reliable
++        val file = reportFile()
++        val before = try {
++            file?.takeIf { it.isFile }?.readLines()?.toHashSet() ?: emptySet<String>()
++        } catch (e: Exception) {
++            emptySet<String>()
++        }
++        fun line(w: List<Long>) = "${if (w[0] == 1L) "pointer" else "exact"} " +
++            String.format("%08x %08x %08x", w[1], w[2], if (w[0] == 1L) 0L else w[3])
++        val both = found.filter { line(it) in before }
++        val list = if (both.size >= MIN_WATCHES) both else found
++        try {
++            file?.parentFile?.mkdirs()
++            file?.writeText(list.joinToString("\n") { line(it) } + "\n")
++        } catch (e: Exception) {
++            Log.error("[AlizeBattleWatch] report not written: ${e.message}")
++        }
++
++        // Not all from one structure: one that moves would take the whole vote with it
++        val chosen = ArrayList<List<Long>>()
++        for (w in list) {
++            if (chosen.none { kotlin.math.abs(it[1] - w[1]) < SPACING }) chosen.add(w)
++            if (chosen.size == WATCHES) break
++        }
++        Log.info(
++            "[AlizeBattleWatch] ${found.size} values, ${both.size} also found before, " +
++                "${chosen.size} watched"
++        )
++        closePanel()
++        NativeLibrary.watchReset()
++        if (chosen.size < MIN_WATCHES) {
++            NativeLibrary.watchUse(load())
++            MaterialAlertDialogBuilder(context, R.style.StarsDialog)
++                .setTitle(R.string.alize_auto_title)
++                .setMessage(R.string.alize_learn_failed)
++                .setPositiveButton(android.R.string.ok, null)
++                .show()
++            return
++        }
++        val flat = chosen.flatten()
++        prefs.edit().putString(key, flat.joinToString(",")).apply()
++        NativeLibrary.watchUse(flat.toLongArray())
++        Toast.makeText(context, R.string.alize_learn_done, Toast.LENGTH_LONG).show()
++    }
++
++    private fun reportFile(): File? {
++        if (BuildUtil.isGooglePlayBuild) return null
++        val root = NativeLibrary.getUserDirectory()
++        if (root.isEmpty()) return null
++        return File(root, "alize-search/${String.format("%016X", titleId)}.txt")
++    }
++
++    // The instructions, small enough to keep playing under them
++
++    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
++
++    private fun openPanel() {
++        val font = ResourcesCompat.getFont(context, R.font.nunito)
++        val text = TextView(context).apply {
++            id = R.id.alize_learn_text
++            typeface = font
++            textSize = 15f
++            setTextColor(Color.WHITE)
++        }
++        val ready = MaterialButton(context).apply {
++            id = R.id.alize_learn_ready
++            typeface = font
++            setText(R.string.alize_learn_ready)
++            setOnClickListener {
++                sampling = true
++                isEnabled = false
++                setText(R.string.alize_learn_wait)
++                NativeLibrary.watchSample(steps[step].first, SAMPLES)
++            }
++        }
++        val cancel = MaterialButton(
++            context,
++            null,
++            androidx.appcompat.R.attr.borderlessButtonStyle
++        ).apply {
++            typeface = font
++            setText(android.R.string.cancel)
++            setOnClickListener {
++                closePanel()
++                NativeLibrary.watchReset()
++                NativeLibrary.watchUse(load())
++            }
++        }
++        val row = LinearLayout(context).apply {
++            gravity = Gravity.END
++            addView(cancel)
++            addView(ready)
++        }
++        val box = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            isClickable = true
++            setPadding(dp(16), dp(12), dp(16), dp(6))
++            background = GradientDrawable().apply {
++                setColor(0xF00A1F2B.toInt())
++                cornerRadius = dp(18).toFloat()
++                setStroke(dp(2), 0xFFFFC857.toInt())
++            }
++            addView(text)
++            addView(row, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
++        }
++        parent.addView(box, ViewGroup.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT))
++        box.x = (surface.left + dp(12)).toFloat()
++        box.y = (surface.top + dp(12)).toFloat()
++        panel = box
++    }
++
++    private fun showStep() {
++        val box = panel ?: return
++        box.findViewById<TextView>(R.id.alize_learn_text).text =
++            "${step + 1}/${steps.size} · ${context.getString(steps[step].second)}"
++        box.findViewById<MaterialButton>(R.id.alize_learn_ready).apply {
++            isEnabled = true
++            setText(R.string.alize_learn_ready)
++        }
++    }
++
++    private fun closePanel() {
++        panel?.let { parent.removeView(it) }
++        panel = null
++        step = -1
++        sampling = false
++    }
++
++    private companion object {
++        const val SAMPLES = 4
++        const val WATCHES = 24
++        const val MIN_WATCHES = 6
++        const val SPACING = 64L
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSceneView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSceneView.kt
 new file mode 100644
 index 0000000..c83cc35
@@ -4468,10 +4778,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..bb6d84a
+index 0000000..81777cc
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,375 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -4552,6 +4862,25 @@ index 0000000..bb6d84a
 +        if (mode != MODE_WINDOW) return
 +        window.release()
 +        open = !open
++        openedByItself = false
++        place()
++    }
++
++    private var openedByItself = false
++
++    /** A battle began or ended. A window the player opened stays; one they closed isn't reopened. */
++    fun battleChanged(inBattle: Boolean) {
++        if (mode != MODE_WINDOW) return
++        if (inBattle && !open) {
++            open = true
++            openedByItself = true
++        } else if (!inBattle && open && openedByItself) {
++            window.release()
++            open = false
++            openedByItself = false
++        } else {
++            return
++        }
 +        place()
 +    }
 +
@@ -5517,14 +5846,426 @@ index 4235071..1110bbc 100644
                      if (extension.contains(fileExtension)) {
                          filePaths.add(file?.uri.toString())
                      }
+diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
+index 251788e..d6cf4a2 100644
+--- a/src/android/app/src/main/jni/CMakeLists.txt
++++ b/src/android/app/src/main/jni/CMakeLists.txt
+@@ -1,4 +1,5 @@
+ add_library(citra-android SHARED
++    alize_watch.h
+     android_common/android_common.cpp
+     android_common/android_common.h
+     applets/mii_selector.cpp
+diff --git a/src/android/app/src/main/jni/alize_watch.h b/src/android/app/src/main/jni/alize_watch.h
+new file mode 100644
+index 0000000..3d9a6df
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_watch.h
+@@ -0,0 +1,210 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <array>
++#include <bit>
++#include <cstdint>
++#include <cstring>
++#include <string>
++#include <vector>
++
++/**
++ * Learns, on the player's phone, which values in a running game's memory tell "in a battle" from
++ * "not in a battle", then watches a few of them. Only ever reads the game's memory.
++ *
++ * Two kinds of words are kept:
++ *  - Exact: one value in every sample taken out of battle, another one in every battle sample
++ *  - Pointer: zero out of battle, anything else in battle (objects that exist only then)
++ */
++namespace AlizeWatch {
++
++constexpr std::uint32_t PageSize = 0x1000;
++constexpr std::uint32_t PageWords = PageSize / 4;
++constexpr std::uint32_t PageCount = 0x40000000 / PageSize;
++
++/// Host address of each mapped, readable and writable page of the game; null for the others
++using PageMap = std::vector<const std::uint8_t*>;
++
++enum class Kind : std::uint32_t { Exact = 0, Pointer = 1 };
++
++struct Watch {
++    Kind kind;
++    std::uint32_t address;
++    std::uint32_t off;
++    std::uint32_t on;
++};
++
++class Learner {
++public:
++    void Reset() {
++        *this = Learner{};
++    }
++
++    bool Started() const {
++        return !pages.empty();
++    }
++
++    void Sample(const PageMap& map, bool in_battle) {
++        if (pages.empty()) {
++            if (in_battle) {
++                return; // the first sample is always out of battle
++            }
++            Begin(map);
++            return;
++        }
++        const bool first_on = in_battle && on.empty();
++        if (first_on) {
++            on.resize(off.size());
++        }
++        for (std::size_t p = 0; p < pages.size(); p++) {
++            std::uint64_t* ex = &exact[p * BitWords];
++            std::uint64_t* pt = &pointer[p * BitWords];
++            const std::uint8_t* src = map[pages[p]];
++            if (!src) {
++                std::memset(ex, 0, BitWords * 8);
++                std::memset(pt, 0, BitWords * 8);
++                continue;
++            }
++            // Copied first: the game may be writing (DMA, GPU) while this compares
++            std::array<std::uint32_t, PageWords> now;
++            std::memcpy(now.data(), src, PageSize);
++            const std::uint32_t* o = &off[p * PageWords];
++            std::uint32_t* n = on.empty() ? nullptr : &on[p * PageWords];
++            for (std::uint32_t b = 0; b < BitWords; b++) {
++                std::uint64_t e = 0, z = 0;
++                for (std::uint32_t i = 0; i < 64; i++) {
++                    const std::uint32_t w = b * 64 + i, v = now[w];
++                    const bool keep = !in_battle ? v == o[w] : first_on ? v != o[w] : v == n[w];
++                    e |= static_cast<std::uint64_t>(keep) << i;
++                    z |= static_cast<std::uint64_t>((v != 0) == in_battle) << i;
++                }
++                ex[b] &= e;
++                pt[b] &= z;
++            }
++            if (first_on) {
++                std::memcpy(n, now.data(), PageSize);
++            }
++        }
++    }
++
++    std::size_t Count() const {
++        std::size_t total = 0;
++        if (on.empty()) {
++            return 0;
++        }
++        for (std::size_t i = 0; i < exact.size(); i++) {
++            total += std::popcount(exact[i] | pointer[i]);
++        }
++        return total;
++    }
++
++    /// The remaining words, the most promising first: the game's static data before its heaps,
++    /// small numbers (flags, states) before others.
++    std::vector<Watch> Best(std::size_t per_rank = 3000) const {
++        std::array<std::vector<Watch>, 9> ranks;
++        if (!on.empty()) {
++            for (std::size_t i = 0; i < off.size(); i++) {
++                const std::uint64_t bit = std::uint64_t{1} << (i % 64);
++                const bool e = exact[i / 64] & bit, z = pointer[i / 64] & bit;
++                if (!e && !z) {
++                    continue;
++                }
++                const std::uint32_t address =
++                    pages[i / PageWords] * PageSize + static_cast<std::uint32_t>(i % PageWords) * 4;
++                const int place = address < 0x04000000 ? 0 : address < 0x10000000 ? 1 : 2;
++                const bool small = off[i] < 0x100 && on[i] < 0x100;
++                auto& rank = ranks[place * 3 + (e ? (small ? 0 : 2) : 1)];
++                if (rank.size() < per_rank) {
++                    rank.push_back({e ? Kind::Exact : Kind::Pointer, address, off[i], on[i]});
++                }
++            }
++        }
++        std::vector<Watch> out;
++        for (const auto& rank : ranks) {
++            out.insert(out.end(), rank.begin(), rank.end());
++        }
++        return out;
++    }
++
++private:
++    static constexpr std::uint32_t BitWords = PageWords / 64;
++
++    void Begin(const PageMap& map) {
++        for (std::uint32_t p = 0; p < map.size(); p++) {
++            if (map[p]) {
++                pages.push_back(p);
++            }
++        }
++        off.resize(pages.size() * PageWords);
++        exact.assign(pages.size() * BitWords, ~std::uint64_t{0});
++        pointer.assign(pages.size() * BitWords, 0);
++        for (std::size_t p = 0; p < pages.size(); p++) {
++            std::memcpy(&off[p * PageWords], map[pages[p]], PageSize);
++        }
++        for (std::size_t i = 0; i < off.size(); i++) {
++            pointer[i / 64] |= static_cast<std::uint64_t>(off[i] == 0) << (i % 64);
++        }
++    }
++
++    std::vector<std::uint32_t> pages;
++    std::vector<std::uint32_t> off;
++    std::vector<std::uint32_t> on;
++    std::vector<std::uint64_t> exact;
++    std::vector<std::uint64_t> pointer;
++};
++
++enum class State : int { Unknown = 0, Off = 1, On = 2 };
++
++/// Votes over the watched words. A change needs three quarters of them, twice in a row; anything
++/// less clear (a loading screen, an animation) keeps the last answer.
++class Detector {
++public:
++    void Set(std::vector<Watch> list) {
++        watches = std::move(list);
++        state = last = State::Unknown;
++    }
++
++    bool Empty() const {
++        return watches.empty();
++    }
++
++    State Get() const {
++        return state;
++    }
++
++    template <typename Read> // bool Read(u32 address, u32& value)
++    void Update(Read&& read) {
++        std::size_t offs = 0, ons = 0;
++        for (const auto& w : watches) {
++            std::uint32_t v;
++            if (!read(w.address, v)) {
++                continue;
++            }
++            if (w.kind == Kind::Pointer) {
++                (v ? ons : offs)++;
++            } else if (v == w.off) {
++                offs++;
++            } else if (v == w.on) {
++                ons++;
++            }
++        }
++        const std::size_t need = (watches.size() * 3 + 3) / 4;
++        const State now = watches.empty()  ? State::Unknown
++                          : ons >= need    ? State::On
++                          : offs >= need   ? State::Off
++                                           : State::Unknown;
++        if (now != State::Unknown && now == last) {
++            state = now;
++        }
++        last = now;
++    }
++
++private:
++    std::vector<Watch> watches;
++    State state = State::Unknown;
++    State last = State::Unknown;
++};
++
++} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..3aa416e 100644
+index 7b45154..82a19c4 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
-@@ -924,6 +924,27 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -56,6 +56,7 @@
+ #include "core/loader/loader.h"
+ #include "core/savestate.h"
+ #include "core/system_titles.h"
++#include "jni/alize_watch.h"
+ #include "jni/android_common/android_common.h"
+ #include "jni/applets/mii_selector.h"
+ #include "jni/applets/swkbd.h"
+@@ -208,6 +209,108 @@ static bool CheckMicPermission() {
+                                                                IDCache::GetRequestMicPermission());
+ }
+ 
++// Alizé: battle detection (alize_watch.h). The app asks from its own thread; the work is done on the
++// emulation thread between two slices, so the game's memory map can't change under it.
++namespace {
++enum class WatchCommand { None, Reset, SampleOff, SampleOn };
++
++std::mutex watch_mutex; // guards the three below
++std::vector<WatchCommand> watch_queue;
++std::vector<AlizeWatch::Watch> watch_new_list;
++bool watch_has_new_list = false;
++
++std::mutex watch_learner_mutex;
++AlizeWatch::Learner watch_learner;
++AlizeWatch::Detector watch_detector; // emulation thread only
++std::atomic<bool> watch_pending{false};
++std::atomic<int> watch_state{0};
++std::atomic<s64> watch_count{0};
++
++AlizeWatch::PageMap WatchPages(Core::System& system) {
++    AlizeWatch::PageMap map(AlizeWatch::PageCount, nullptr);
++    u64 title_id{};
++    system.GetAppLoader().ReadProgramId(title_id);
++    for (const auto& process : system.Kernel().GetProcessList()) {
++        if (!process || !process->codeset || process->codeset->program_id != title_id) {
++            continue;
++        }
++        for (const auto& [base, vma] : process->vm_manager.vma_map) {
++            const bool game_data = base < Memory::PLUGIN_3GX_FB_VADDR ||
++                                   (base >= Memory::HEAP_VADDR && base < Memory::HEAP_VADDR_END) ||
++                                   (base >= Memory::LINEAR_HEAP_VADDR &&
++                                    base < Memory::N3DS_EXTRA_RAM_VADDR) ||
++                                   base >= Memory::NEW_LINEAR_HEAP_VADDR;
++            if (vma.type != Kernel::VMAType::BackingMemory || !game_data ||
++                (static_cast<u8>(vma.permissions) & static_cast<u8>(Kernel::VMAPermission::Write)) ==
++                    0) {
++                continue;
++            }
++            const u8* host = vma.backing_memory.GetPtr();
++            const std::size_t size = std::min<std::size_t>(vma.size, vma.backing_memory.GetSize());
++            for (std::size_t at = 0; host && at + AlizeWatch::PageSize <= size;
++                 at += AlizeWatch::PageSize) {
++                const std::size_t page = (base + at) / AlizeWatch::PageSize;
++                if (page < map.size()) {
++                    map[page] = host + at;
++                }
++            }
++        }
++        break;
++    }
++    return map;
++}
++
++void WatchTick(Core::System& system) {
++    static auto next = std::chrono::steady_clock::now();
++    const auto now = std::chrono::steady_clock::now();
++    if (now < next) {
++        return;
++    }
++    next = now + std::chrono::milliseconds(200);
++
++    WatchCommand command = WatchCommand::None;
++    {
++        std::scoped_lock lock{watch_mutex};
++        if (watch_has_new_list) {
++            watch_has_new_list = false;
++            watch_detector.Set(std::move(watch_new_list));
++            watch_new_list.clear();
++            watch_state = 0;
++        }
++        if (!watch_queue.empty()) {
++            command = watch_queue.front();
++            watch_queue.erase(watch_queue.begin());
++        }
++    }
++    if (command == WatchCommand::None && watch_detector.Empty()) {
++        return;
++    }
++    const auto map = WatchPages(system);
++    if (command != WatchCommand::None) {
++        std::scoped_lock lock{watch_learner_mutex};
++        if (command == WatchCommand::Reset) {
++            watch_learner.Reset();
++        } else {
++            watch_learner.Sample(map, command == WatchCommand::SampleOn);
++        }
++        watch_count = static_cast<s64>(watch_learner.Count());
++        std::scoped_lock queue_lock{watch_mutex};
++        watch_pending = !watch_queue.empty();
++    }
++    watch_detector.Update([&map](u32 address, u32& value) {
++        const u8* page = address / AlizeWatch::PageSize < map.size()
++                             ? map[address / AlizeWatch::PageSize]
++                             : nullptr;
++        if (!page) {
++            return false;
++        }
++        std::memcpy(&value, page + address % AlizeWatch::PageSize, sizeof(value));
++        return true;
++    });
++    watch_state = static_cast<int>(watch_detector.Get());
++}
++} // namespace
++
+ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+     // Citra core only supports a single running instance
+     std::scoped_lock lock(running_mutex);
+@@ -367,6 +470,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+         if (!pause_emulation) {
+             const auto result = system.RunLoop();
+             if (result == Core::System::ResultStatus::Success) {
++                WatchTick(system);
+                 continue;
+             }
+             if (result == Core::System::ResultStatus::ShutdownRequested) {
+@@ -924,6 +1028,88 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
++void Java_org_citra_citra_1emu_NativeLibrary_watchSample([[maybe_unused]] JNIEnv* env,
++                                                         [[maybe_unused]] jobject obj,
++                                                         jboolean in_battle, jint times) {
++    std::scoped_lock lock{watch_mutex};
++    watch_pending = true;
++    for (jint i = 0; i < times; i++) {
++        watch_queue.push_back(in_battle ? WatchCommand::SampleOn : WatchCommand::SampleOff);
++    }
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_watchReset([[maybe_unused]] JNIEnv* env,
++                                                        [[maybe_unused]] jobject obj) {
++    {
++        std::scoped_lock lock{watch_mutex};
++        watch_queue.clear();
++        watch_pending = false;
++    }
++    std::scoped_lock lock{watch_learner_mutex};
++    watch_learner.Reset();
++    watch_count = 0;
++}
++
++jlongArray Java_org_citra_citra_1emu_NativeLibrary_watchStatus(JNIEnv* env,
++                                                               [[maybe_unused]] jobject obj) {
++    const jlong values[3] = {watch_pending ? 1 : 0, static_cast<jlong>(watch_count.load()),
++                             watch_state.load()};
++    jlongArray result = env->NewLongArray(3);
++    env->SetLongArrayRegion(result, 0, 3, values);
++    return result;
++}
++
++jlongArray Java_org_citra_citra_1emu_NativeLibrary_watchBest(JNIEnv* env,
++                                                             [[maybe_unused]] jobject obj) {
++    std::vector<jlong> flat;
++    {
++        std::scoped_lock lock{watch_learner_mutex};
++        for (const auto& w : watch_learner.Best()) {
++            flat.insert(flat.end(), {static_cast<jlong>(w.kind), static_cast<jlong>(w.address),
++                                     static_cast<jlong>(w.off), static_cast<jlong>(w.on)});
++        }
++    }
++    jlongArray result = env->NewLongArray(static_cast<jsize>(flat.size()));
++    env->SetLongArrayRegion(result, 0, static_cast<jsize>(flat.size()), flat.data());
++    return result;
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_watchUse(JNIEnv* env, [[maybe_unused]] jobject obj,
++                                                      jlongArray list) {
++    std::vector<jlong> flat(env->GetArrayLength(list));
++    env->GetLongArrayRegion(list, 0, static_cast<jsize>(flat.size()), flat.data());
++    std::scoped_lock lock{watch_mutex};
++    watch_new_list.clear();
++    for (std::size_t i = 0; i + 3 < flat.size(); i += 4) {
++        watch_new_list.push_back({flat[i] == 1 ? AlizeWatch::Kind::Pointer : AlizeWatch::Kind::Exact,
++                                  static_cast<u32>(flat[i + 1]), static_cast<u32>(flat[i + 2]),
++                                  static_cast<u32>(flat[i + 3])});
++    }
++    watch_has_new_list = true;
++    watch_state = 0;
++}
++
 +void Java_org_citra_citra_1emu_NativeLibrary_setTwoScreens([[maybe_unused]] JNIEnv* env,
 +                                                           [[maybe_unused]] jobject obj, jint mode,
 +                                                           jboolean window_open, jfloat x, jfloat y,
@@ -18800,10 +19541,10 @@ index 0000000..e843f2b
 +    </LinearLayout>
 +</com.google.android.material.card.MaterialCardView>
 diff --git a/src/android/app/src/main/res/menu/menu_in_game.xml b/src/android/app/src/main/res/menu/menu_in_game.xml
-index ed412a2..852c851 100644
+index ed412a2..0f8a2b4 100644
 --- a/src/android/app/src/main/res/menu/menu_in_game.xml
 +++ b/src/android/app/src/main/res/menu/menu_in_game.xml
-@@ -17,6 +17,11 @@
+@@ -17,6 +17,16 @@
          android:icon="@drawable/ic_controller"
          android:title="@string/emulation_overlay_options" />
  
@@ -18811,6 +19552,11 @@ index ed412a2..852c851 100644
 +        android:id="@+id/menu_alize_screens"
 +        android:icon="@drawable/ic_splitscreen"
 +        android:title="@string/alize_screens_title" />
++
++    <item
++        android:id="@+id/menu_alize_auto"
++        android:icon="@drawable/ic_alize_star"
++        android:title="@string/alize_auto_title" />
 +
      <item
          android:id="@+id/menu_amiibo"
@@ -18927,10 +19673,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..0d375aa
+index 0000000..bdbdcc6
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,51 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -18965,6 +19711,22 @@ index 0000000..0d375aa
 +    <string name="alize_hello_night">Encore une partie ?</string>
 +    <string name="alize_time_hours">%1$d h %2$02d de jeu</string>
 +    <string name="alize_time_minutes">%1$d min de jeu</string>
++    <string name="alize_auto_title">Fenêtre automatique</string>
++    <string name="alize_auto_intro">L\'appli peut apprendre à reconnaître les combats de ce jeu et ouvrir l\'écran du bas toute seule. Il faut deux combats.\n\nSauvegarde d\'abord, puis place-toi à un endroit avec des rencontres sauvages.</string>
++    <string name="alize_auto_on">Activée pour ce jeu : la fenêtre s\'ouvre en combat et se ferme après. Si elle se trompe, refais l\'apprentissage.</string>
++    <string name="alize_auto_begin">Commencer</string>
++    <string name="alize_auto_again">Réapprendre</string>
++    <string name="alize_auto_forget">Désactiver</string>
++    <string name="alize_learn_ready">C\'est bon</string>
++    <string name="alize_learn_wait">Lecture…</string>
++    <string name="alize_learn_1">Reste immobile dehors, hors combat.</string>
++    <string name="alize_learn_2">Lance un combat. Quand le jeu te demande quoi faire, appuie sur C\'est bon.</string>
++    <string name="alize_learn_3">Utilise une attaque sans finir le combat. Quand le jeu te redemande quoi faire, appuie sur C\'est bon.</string>
++    <string name="alize_learn_4">Finis le combat, fais quelques pas, puis appuie sur C\'est bon.</string>
++    <string name="alize_learn_5">Lance un deuxième combat. Quand le jeu te demande quoi faire, appuie sur C\'est bon.</string>
++    <string name="alize_learn_6">Finis le combat, fais quelques pas, puis appuie sur C\'est bon.</string>
++    <string name="alize_learn_done">C\'est appris ! Lance un combat pour essayer.</string>
++    <string name="alize_learn_failed">Aucune différence fiable trouvée. Réessaie en appuyant seulement aux moments demandés.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -19029,12 +19791,23 @@ index 1269265..31b3a13 100644
 +    <string name="stars_update_unconfirmed_message">Alizé non ha trovato l\'aggiornamento v1.2 di Ultrasole dove l\'emulatore lo installa, quindi Ultrasole potrebbe partire come v1.0 (schermo nero all\'avvio).\n\nL\'aggiornamento è un file CIA a sé di circa 67 MB, per Ultrasole (non Ultraluna). Installalo con Installa file CIA. Un file di diversi GB è il gioco stesso: mettilo invece nella tua cartella dei giochi, non va installato.\n\nSe sei sicuro che l\'aggiornamento sia installato, puoi avviarlo comunque.</string>
      <string name="stars_start_anyway">Avvia comunque</string>
  </resources>
+diff --git a/src/android/app/src/main/res/values/alize_ids.xml b/src/android/app/src/main/res/values/alize_ids.xml
+new file mode 100644
+index 0000000..f237188
+--- /dev/null
++++ b/src/android/app/src/main/res/values/alize_ids.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <item name="alize_learn_text" type="id" />
++    <item name="alize_learn_ready" type="id" />
++</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..f7b82ee
+index 0000000..616680c
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,51 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -19069,6 +19842,22 @@ index 0000000..f7b82ee
 +    <string name="alize_hello_night">One more game?</string>
 +    <string name="alize_time_hours">%1$d h %2$02d played</string>
 +    <string name="alize_time_minutes">%1$d min played</string>
++    <string name="alize_auto_title">Automatic window</string>
++    <string name="alize_auto_intro">The app can learn to recognise battles in this game and open the bottom screen by itself. It takes two battles.\n\nSave your game first, and stand somewhere with wild encounters.</string>
++    <string name="alize_auto_on">On for this game: the window opens in battles and closes after. If it gets it wrong, teach it again.</string>
++    <string name="alize_auto_begin">Start</string>
++    <string name="alize_auto_again">Teach again</string>
++    <string name="alize_auto_forget">Turn off</string>
++    <string name="alize_learn_ready">Ready</string>
++    <string name="alize_learn_wait">Reading…</string>
++    <string name="alize_learn_1">Stand still outside, not in a battle.</string>
++    <string name="alize_learn_2">Start a battle. When the game asks what to do, tap Ready.</string>
++    <string name="alize_learn_3">Use one move without ending the battle. When the game asks again, tap Ready.</string>
++    <string name="alize_learn_4">End the battle, walk a few steps, then tap Ready.</string>
++    <string name="alize_learn_5">Start a second battle. When the game asks what to do, tap Ready.</string>
++    <string name="alize_learn_6">End the battle, walk a few steps, then tap Ready.</string>
++    <string name="alize_learn_done">Learned! Start a battle to try it.</string>
++    <string name="alize_learn_failed">No reliable difference was found. Try again, and tap Ready only at the moments asked for.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
