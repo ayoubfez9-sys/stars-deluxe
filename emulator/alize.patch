@@ -25,7 +25,7 @@ index 3927a80..e1b701a 100644
      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
-index 6303b0c..463a4f4 100644
+index 6303b0c..648e020 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 @@ -40,7 +40,6 @@ import androidx.recyclerview.widget.RecyclerView
@@ -87,6 +87,30 @@ index 6303b0c..463a4f4 100644
  
              binding.textGameTitle.postDelayed(
                  {
+@@ -634,6 +629,23 @@ class GameAdapter(
+             bottomSheetDialog.dismiss()
+         }
+ 
++        bottomSheetView.findViewById<MaterialButton>(R.id.install_update).apply {
++            val hasUpdate = try {
++                val dir = "/" + getGameDirectories(game).updatesDir
++                val tree = CitraApplication.documentsTree
++                tree.exists(dir) &&
++                    tree.getFilesName(dir).filterNotNull().any { it.endsWith(".tmd", true) }
++            } catch (e: Exception) {
++                false
++            }
++            setText(if (hasUpdate) R.string.alize_update_again else R.string.alize_update_install)
++            setOnClickListener {
++                bottomSheetDialog.dismiss()
++                (activity as? org.citra.citra_emu.ui.main.MainActivity)
++                    ?.ciaFileInstaller?.launch(true)
++            }
++        }
++
+         val compressDecompressButton = bottomSheetView.findViewById<MaterialButton>(
+             R.id.compress_decompress
+         )
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
 new file mode 100644
 index 0000000..158f916
@@ -145,6 +169,21 @@ index 0000000..158f916
 +        }
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt b/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt
+index 380e5cf..2f1c763 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt
+@@ -11,7 +11,9 @@ import androidx.activity.result.contract.ActivityResultContract
+ class OpenFileResultContract : ActivityResultContract<Boolean?, Intent?>() {
+     override fun createIntent(context: Context, input: Boolean?): Intent =
+         Intent(Intent.ACTION_OPEN_DOCUMENT)
+-            .setType("application/octet-stream")
++            // Alizé: phones give .cia files different types, and a filter greys them out.
++            .addCategory(Intent.CATEGORY_OPENABLE)
++            .setType("*/*")
+             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, input)
+ 
+     override fun parseResult(resultCode: Int, intent: Intent?): Intent? = intent
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
 index de6d436..42dd383 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/GamesFragment.kt
@@ -298,7 +337,7 @@ index bd5455c..5b8cc13 100644
          }
          canvas.restoreToCount(count)
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index 8648a15..4d5827c 100644
+index 8648a15..b17c69b 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -86,7 +86,10 @@ class MainActivity :
@@ -324,6 +363,178 @@ index 8648a15..4d5827c 100644
                                  starsLaunched = true
                                  starsAutoStartTried = true
                                  prefs.edit().putBoolean(STARS_AUTOSTART_PENDING, true).apply()
+@@ -359,6 +364,8 @@ class MainActivity :
+     }
+ 
+     override fun onDestroy() {
++        installDialog?.dismiss()
++        installDialog = null
+         super.onDestroy()
+     }
+ 
+@@ -588,32 +595,50 @@ class MainActivity :
+             return@registerForActivityResult
+         }
+ 
++        val request = OneTimeWorkRequest.Builder(CiaInstallWorker::class.java)
++            .setInputData(
++                Data.Builder().putStringArray("CIA_FILES", selectedFiles)
++                    .build()
++            )
++            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
++            .build()
+         val workManager = WorkManager.getInstance(applicationContext)
+         workManager.enqueueUniqueWork(
+             "installCiaWork",
+             ExistingWorkPolicy.APPEND_OR_REPLACE,
+-            OneTimeWorkRequest.Builder(CiaInstallWorker::class.java)
+-                .setInputData(
+-                    Data.Builder().putStringArray("CIA_FILES", selectedFiles)
+-                        .build()
+-                )
+-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+-                .build()
++            request
+         )
+-        // Stars Deluxe: once the install is done and the v1.2 update is complete, say so and start
+-        // Ultra Sun (a clean-install test sat on this screen with no word until the app reopened).
++        installDialog?.dismiss()
++        installDialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++            .setTitle(R.string.alize_installing_title)
++            .setMessage(R.string.alize_installing_message)
++            .setCancelable(false)
++            .show()
++        // Alizé: follow this install only. Watching the whole "installCiaWork" chain also saw the
++        // finished installs before it, and reported on them before this one had started.
+         var watched = false
+-        workManager.getWorkInfosForUniqueWorkLiveData("installCiaWork").observe(this) { infos ->
+-            if (watched || infos.isNullOrEmpty() || infos.any { !it.state.isFinished }) {
++        workManager.getWorkInfoByIdLiveData(request.id).observe(this) { info ->
++            if (watched || info == null || !info.state.isFinished) {
+                 return@observe
+             }
+             watched = true
+-            if (infos.all { it.state == WorkInfo.State.SUCCEEDED }) {
++            installDialog?.dismiss()
++            installDialog = null
++            val problems = info.outputData.getString(CiaInstallWorker.PROBLEMS).orEmpty()
++            if (info.state == WorkInfo.State.SUCCEEDED && problems.isEmpty()) {
+                 starsStartAfterUpdate()
++            } else {
++                com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++                    .setTitle(R.string.cia_install_notification_error_title)
++                    .setMessage(problems.ifEmpty { getString(R.string.alize_install_stopped) })
++                    .setPositiveButton(android.R.string.ok, null)
++                    .show()
+             }
+         }
+     }
+ 
++    private var installDialog: androidx.appcompat.app.AlertDialog? = null
++
+     // Stars Deluxe: was the last exit a crash (Java or native, a signal, an ANR)? A force stop,
+     // a swipe away, a low-memory kill or the app closing itself is not. Android 10 has no exit
+     // reasons: counted as a crash there, as before.
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
+index 99a33da..85674b2 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
+@@ -129,6 +129,7 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+         // Issue the initial notification with zero progress
+         installProgressBuilder.setOngoing(true)
+         setProgressCallback(100, 0)
++        val problems = mutableListOf<String>()
+         selectedFiles.forEachIndexed { i, file ->
+             val filename = getFilename(file.toUri())
+             installProgressBuilder.setContentText(
+@@ -139,21 +140,58 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+                     selectedFiles.size
+                 )
+             )
+-            var fileFinal: String
+-            if (BuildUtil.isGooglePlayBuild) {
+-                fileFinal = file
+-            } else {
+-                fileFinal = "!" + NativeLibrary.getNativePath(file.toUri())
++            // Alizé: a file picked from a cloud app or "Recent" may have no path of its own: install
++            // a temporary copy then.
++            var copy: java.io.File? = null
++            val res = try {
++                val fileFinal = if (BuildUtil.isGooglePlayBuild) {
++                    file
++                } else {
++                    val path = try {
++                        NativeLibrary.getNativePath(file.toUri())
++                    } catch (e: Exception) {
++                        ""
++                    }
++                    if (path.isNotEmpty() && java.io.File(path).canRead()) {
++                        "!$path"
++                    } else {
++                        val target = java.io.File(context.cacheDir, "alize-install.cia")
++                        copy = target
++                        context.contentResolver.openInputStream(file.toUri())!!.use { input ->
++                            target.outputStream().use { input.copyTo(it, 1 shl 20) }
++                        }
++                        "!${target.absolutePath}"
++                    }
++                }
++                installCIA(fileFinal)
++            } catch (e: Exception) {
++                Log.error("[CiaInstallWorker] $filename can't be read: ${e.message}")
++                InstallStatus.ErrorFailedToOpenFile
++            } finally {
++                copy?.delete()
+             }
+-            val res = installCIA(fileFinal)
+             // Stars Deluxe: name, size and result of each install in the log, so a report shows
+             // which file went in as "the update" (the v1.2 update is about 67 MB; testers
+             // installed the game itself and the logs couldn't say so, 12 Dec).
+             Log.info("[Stars Deluxe] CIA install: $filename (${FileUtil.getFileSize(file)} bytes) -> $res")
+             notifyInstallStatus(filename, res)
++            if (res != InstallStatus.Success) {
++                val message = when (res) {
++                    InstallStatus.ErrorAborted -> R.string.cia_install_error_aborted
++                    InstallStatus.ErrorInvalid -> R.string.cia_install_error_invalid
++                    InstallStatus.ErrorEncrypted -> R.string.cia_install_error_encrypted
++                    else -> R.string.cia_install_error_unknown
++                }
++                problems.add(context.getString(message, filename))
++            }
+         }
+         notificationManager.cancel(progressNotificationId)
+-        return Result.success()
++        // Alizé: MainActivity shows these; the notification alone is easy to miss (or turned off).
++        return Result.success(
++            androidx.work.Data.Builder()
++                .putString(PROBLEMS, problems.joinToString("\n\n").take(2000))
++                .build()
++        )
+     }
+ 
+     fun setProgressCallback(max: Int, progress: Int) {
+@@ -174,4 +212,8 @@ class CiaInstallWorker(val context: Context, params: WorkerParameters) : Worker(
+         ForegroundInfo(progressNotificationId, installProgressBuilder.build())
+ 
+     private external fun installCIA(path: String): InstallStatus
++
++    companion object {
++        const val PROBLEMS = "PROBLEMS"
++    }
+ }
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/FileBrowserHelper.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/FileBrowserHelper.kt
+index 4235071..1110bbc 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/FileBrowserHelper.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/FileBrowserHelper.kt
+@@ -31,7 +31,7 @@ object FileBrowserHelper {
+                 val filename = file?.name
+                 val extensionStart = filename?.lastIndexOf('.') ?: 0
+                 if (extensionStart > 0) {
+-                    val fileExtension = filename?.substring(extensionStart + 1)
++                    val fileExtension = filename?.substring(extensionStart + 1)?.lowercase()
+                     if (extension.contains(fileExtension)) {
+                         filePaths.add(file?.uri.toString())
+                     }
 diff --git a/src/android/app/src/main/res/drawable/alize_card.xml b/src/android/app/src/main/res/drawable/alize_card.xml
 new file mode 100644
 index 0000000..e9024b7
@@ -507,6 +718,412 @@ index 5b1d558..d174c68 100644
                  android:layout_width="match_parent"
                  android:layout_height="wrap_content"
                  android:textAlignment="viewStart"
+diff --git a/src/android/app/src/main/res/layout/dialog_about_game.xml b/src/android/app/src/main/res/layout/dialog_about_game.xml
+index 6bcc2a0..5da0fbb 100644
+--- a/src/android/app/src/main/res/layout/dialog_about_game.xml
++++ b/src/android/app/src/main/res/layout/dialog_about_game.xml
+@@ -1,224 +1,227 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++<!-- Alizé: every button keeps its own full or half row, so long translations can't crush one. -->
++<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:orientation="vertical">
++    android:layout_height="wrap_content">
+ 
+-    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+-        android:id="@+id/drag_handle"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content" />
+-
+-    <androidx.constraintlayout.widget.ConstraintLayout
++    <LinearLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:nextFocusRight="@id/about_game_play"
++        android:orientation="vertical"
+         android:paddingHorizontal="16dp"
+-        android:paddingBottom="8dp">
+-
+-        <com.google.android.material.imageview.ShapeableImageView
+-            android:id="@+id/game_icon"
+-            android:layout_width="140dp"
+-            android:layout_height="140dp"
+-            android:focusable="false"
+-            app:layout_constraintBottom_toBottomOf="@+id/constraintLayout"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="@+id/constraintLayout"
+-            app:shapeAppearance="?attr/shapeAppearanceCornerLarge" />
+-
+-        <androidx.constraintlayout.widget.ConstraintLayout
+-            android:id="@+id/constraintLayout"
+-            android:layout_width="0dp"
++        android:paddingBottom="20dp">
++
++        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
++            android:id="@+id/drag_handle"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content" />
++
++        <LinearLayout
++            android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:layout_marginStart="16dp"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintHeight_min="140dp"
+-            app:layout_constraintStart_toEndOf="@id/game_icon"
+-            app:layout_constraintTop_toTopOf="parent">
+-
+-            <TextView
+-                android:id="@+id/about_game_title"
+-                style="?attr/textAppearanceTitleMedium"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:textAlignment="viewStart"
+-                android:textSize="15sp"
+-                android:textStyle="bold"
+-                app:layout_constraintStart_toStartOf="parent"
+-                app:layout_constraintTop_toTopOf="parent"
+-                tools:text="Application Title" />
+-
+-            <TextView
+-                android:id="@+id/about_game_company"
+-                style="?attr/textAppearanceBodyMedium"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                app:layout_constraintStart_toStartOf="@id/about_game_filename"
+-                app:layout_constraintTop_toBottomOf="@+id/about_game_title"
+-                tools:text="Company" />
+-
+-            <TextView
+-                android:id="@+id/about_game_region"
+-                style="?attr/textAppearanceBodyMedium"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                app:layout_constraintStart_toStartOf="@id/about_game_title"
+-                app:layout_constraintTop_toBottomOf="@+id/about_game_company"
+-                tools:text="Application Region" />
+-
+-            <TextView
+-                android:id="@+id/about_game_id"
+-                style="?attr/textAppearanceBodyMedium"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                app:layout_constraintStart_toStartOf="@id/about_game_filename"
+-                app:layout_constraintTop_toBottomOf="@+id/about_game_region"
+-                tools:text="Game ID" />
+-
+-            <TextView
+-                android:id="@+id/about_game_filename"
+-                style="?attr/textAppearanceBodyMedium"
+-                android:layout_width="wrap_content"
++            android:gravity="center_vertical"
++            android:orientation="horizontal">
++
++            <com.google.android.material.imageview.ShapeableImageView
++                android:id="@+id/game_icon"
++                android:layout_width="96dp"
++                android:layout_height="96dp"
++                android:focusable="false"
++                android:importantForAccessibility="no"
++                app:shapeAppearance="?attr/shapeAppearanceCornerLarge" />
++
++            <LinearLayout
++                android:layout_width="0dp"
+                 android:layout_height="wrap_content"
+-                app:layout_constraintStart_toStartOf="@id/about_game_title"
+-                app:layout_constraintTop_toBottomOf="@+id/about_game_id"
+-                tools:text="Application Filename" />
+-
+-            <TextView
+-                android:id="@+id/about_game_filetype"
+-                style="?attr/textAppearanceBodyMedium"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                app:layout_constraintStart_toStartOf="@id/about_game_title"
+-                app:layout_constraintTop_toBottomOf="@+id/about_game_filename"
+-                tools:text="Game Filetype" />
+-
+-            <TextView
+-                android:id="@+id/about_game_playtime"
+-                style="?attr/textAppearanceBodyMedium"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                app:layout_constraintStart_toStartOf="@id/about_game_title"
+-                app:layout_constraintTop_toBottomOf="@+id/about_game_filetype"
+-                tools:text="Game Playtime" />
+-
+-        </androidx.constraintlayout.widget.ConstraintLayout>
++                android:layout_marginStart="16dp"
++                android:layout_weight="1"
++                android:orientation="vertical">
++
++                <TextView
++                    android:id="@+id/about_game_title"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:fontFamily="@font/nunito"
++                    android:fontVariationSettings="'wght' 800"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_primary"
++                    android:textSize="20sp" />
++
++                <TextView
++                    android:id="@+id/about_game_company"
++                    style="?attr/textAppearanceBodyMedium"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="middle"
++                    android:maxLines="1"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_secondary" />
++
++                <TextView
++                    android:id="@+id/about_game_region"
++                    style="?attr/textAppearanceBodyMedium"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="middle"
++                    android:maxLines="1"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_secondary" />
++
++                <TextView
++                    android:id="@+id/about_game_id"
++                    style="?attr/textAppearanceBodyMedium"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="middle"
++                    android:maxLines="1"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_secondary" />
++
++                <TextView
++                    android:id="@+id/about_game_filename"
++                    style="?attr/textAppearanceBodyMedium"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="middle"
++                    android:maxLines="2"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_secondary" />
++
++                <TextView
++                    android:id="@+id/about_game_filetype"
++                    style="?attr/textAppearanceBodyMedium"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="middle"
++                    android:maxLines="1"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_secondary" />
++
++                <TextView
++                    android:id="@+id/about_game_playtime"
++                    style="?attr/textAppearanceBodyMedium"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:ellipsize="middle"
++                    android:maxLines="1"
++                    android:textAlignment="viewStart"
++                    android:textColor="@color/stars_text_secondary" />
++            </LinearLayout>
++        </LinearLayout>
+ 
+         <LinearLayout
+-            android:id="@+id/horizontal_layout"
+-            style="@style/ThemeOverlay.Material3.Button.IconButton.Filled.Tonal"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+             android:layout_marginTop="16dp"
+-            android:gravity="start|center"
+-            android:orientation="horizontal"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toBottomOf="@id/game_icon">
++            android:baselineAligned="false"
++            android:gravity="center_vertical"
++            android:orientation="horizontal">
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/about_game_play"
+                 style="@style/Widget.Material3.Button.Icon"
+-                android:layout_width="142dp"
+-                android:layout_height="wrap_content"
+-                android:layout_weight="3"
+-                android:contentDescription="@string/play"
++                android:layout_width="0dp"
++                android:layout_height="56dp"
++                android:layout_weight="1"
+                 android:focusedByDefault="true"
++                android:maxLines="1"
+                 android:text="@string/play"
+-                android:textAlignment="center"
+-                app:icon="@drawable/ic_play" />
++                android:textSize="16sp"
++                app:icon="@drawable/ic_play"
++                app:iconGravity="textStart" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/menu_button_open"
+                 style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+-                android:layout_width="48dp"
+-                android:layout_height="wrap_content"
++                android:layout_width="52dp"
++                android:layout_height="56dp"
+                 android:layout_marginStart="8dp"
+-                app:icon="@drawable/ic_open"
+-                app:iconGravity="textStart" />
++                android:contentDescription="@string/alize_open_folders"
++                app:icon="@drawable/ic_open" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/menu_button_uninstall"
+                 style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+-                android:layout_width="48dp"
+-                android:layout_height="wrap_content"
++                android:layout_width="52dp"
++                android:layout_height="56dp"
+                 android:layout_marginStart="8dp"
+-                app:icon="@drawable/ic_uninstall"
+-                app:iconGravity="textStart" />
++                android:contentDescription="@string/alize_uninstall"
++                app:icon="@drawable/ic_uninstall" />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/game_shortcut"
+                 style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+-                android:layout_width="48dp"
+-                android:layout_height="wrap_content"
++                android:layout_width="52dp"
++                android:layout_height="56dp"
+                 android:layout_marginStart="8dp"
+                 android:contentDescription="@string/shortcut"
+-                app:icon="@drawable/ic_shortcut"
+-                app:iconGravity="textStart" />
+-
++                app:icon="@drawable/ic_shortcut" />
+         </LinearLayout>
+ 
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/install_update"
++            style="@style/Widget.Material3.Button.OutlinedButton.Icon"
++            android:layout_width="match_parent"
++            android:layout_height="56dp"
++            android:layout_marginTop="8dp"
++            android:maxLines="1"
++            android:text="@string/alize_update_install"
++            android:textColor="?attr/colorPrimary"
++            app:icon="@drawable/ic_install"
++            app:iconGravity="textStart"
++            app:iconTint="?attr/colorPrimary"
++            app:strokeColor="?attr/colorPrimary" />
++
+         <LinearLayout
+-            android:id="@+id/horizontal_layout_2"
+-            style="@style/ThemeOverlay.Material3.Button.IconButton.Filled.Tonal"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:layout_marginTop="16dp"
+-            android:gravity="start|center"
+-            android:orientation="horizontal"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toBottomOf="@+id/horizontal_layout">
++            android:layout_marginTop="8dp"
++            android:orientation="horizontal">
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/cheats"
+-                style="@style/Widget.Material3.Button.TonalButton.Icon"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:contentDescription="@string/cheats"
+-                android:text="@string/cheats" />
+-
+-            <com.google.android.material.button.MaterialButton
+-                android:id="@+id/insert_cartridge_button"
+-                style="@style/Widget.Material3.Button.TonalButton.Icon"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:layout_marginStart="8dp" />
++                style="@style/Widget.Material3.Button.TonalButton"
++                android:layout_width="0dp"
++                android:layout_height="52dp"
++                android:layout_marginEnd="4dp"
++                android:layout_weight="1"
++                android:ellipsize="end"
++                android:maxLines="1"
++                android:paddingHorizontal="12dp"
++                android:text="@string/cheats"                />
+ 
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/compress_decompress"
+-                style="@style/Widget.Material3.Button.TonalButton.Icon"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:layout_marginStart="8dp"
+-                android:contentDescription="@string/compress"
+-                android:text="@string/compress" />
+-
++                style="@style/Widget.Material3.Button.TonalButton"
++                android:layout_width="0dp"
++                android:layout_height="52dp"
++                android:layout_marginStart="4dp"
++                android:layout_weight="1"
++                android:ellipsize="end"
++                android:maxLines="1"
++                android:paddingHorizontal="12dp"
++                android:text="@string/compress"                />
+         </LinearLayout>
+ 
+-        <LinearLayout
+-            android:id="@+id/horizontal_layout_3"
+-            style="@style/ThemeOverlay.Material3.Button.IconButton.Filled.Tonal"
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/insert_cartridge_button"
++            style="@style/Widget.Material3.Button.TonalButton"
+             android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="16dp"
+-            android:gravity="start|center"
+-            android:orientation="horizontal"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toBottomOf="@+id/horizontal_layout_2">
+-
+-            <com.google.android.material.button.MaterialButton
+-                android:id="@+id/delete_cache"
+-                style="@style/Widget.Material3.Button.TonalButton.Icon"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:contentDescription="@string/delete_shader_cache"
+-                android:text="@string/delete_shader_cache" />
+-        </LinearLayout>
+-
+-    </androidx.constraintlayout.widget.ConstraintLayout>
+-
+-</LinearLayout>
++            android:layout_height="52dp"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:paddingHorizontal="12dp"
++            android:text="@string/game_context_insert"                />
++
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/delete_cache"
++            style="@style/Widget.Material3.Button.TonalButton"
++            android:layout_width="match_parent"
++            android:layout_height="52dp"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:paddingHorizontal="12dp"
++            android:text="@string/delete_shader_cache"                />
++    </LinearLayout>
++</androidx.core.widget.NestedScrollView>
 diff --git a/src/android/app/src/main/res/layout/fragment_about.xml b/src/android/app/src/main/res/layout/fragment_about.xml
 index 2c286ee..c8e4c04 100644
 --- a/src/android/app/src/main/res/layout/fragment_about.xml
@@ -569,10 +1186,10 @@ index 9becd81..95b4c7e 100644
              android:id="@+id/home_settings_list"
 diff --git a/src/android/app/src/main/res/layout/item_home_header.xml b/src/android/app/src/main/res/layout/item_home_header.xml
 new file mode 100644
-index 0000000..05c505a
+index 0000000..1d7b3b4
 --- /dev/null
 +++ b/src/android/app/src/main/res/layout/item_home_header.xml
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,78 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!-- Alizé: the picture at the top of the library, with Continue for the last game played. -->
 +<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -617,11 +1234,11 @@ index 0000000..05c505a
 +                android:layout_width="match_parent"
 +                android:layout_height="wrap_content"
 +                android:fontFamily="@font/nunito"
++                android:fontVariationSettings="'wght' 800"
 +                android:text="@string/alize_home_title"
 +                android:textAlignment="viewStart"
 +                android:textColor="#FFFFFFFF"
-+                android:textSize="24sp"
-+                android:textStyle="bold" />
++                android:textSize="24sp" />
 +
 +            <TextView
 +                android:id="@+id/header_subtitle"
@@ -629,6 +1246,7 @@ index 0000000..05c505a
 +                android:layout_height="wrap_content"
 +                android:ellipsize="end"
 +                android:fontFamily="@font/nunito"
++                android:fontVariationSettings="'wght' 600"
 +                android:maxLines="1"
 +                android:textAlignment="viewStart"
 +                android:textColor="#FFE3F1EE"
@@ -640,6 +1258,7 @@ index 0000000..05c505a
 +            android:layout_width="wrap_content"
 +            android:layout_height="56dp"
 +            android:fontFamily="@font/nunito"
++            android:fontVariationSettings="'wght' 800"
 +            android:text="@string/alize_continue"
 +            android:textColor="#FF0A1F2B"
 +            android:textSize="16sp"
@@ -761,19 +1380,26 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..6c6d7b2
+index 0000000..a6c2964
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,14 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
 +    <string name="alize_continue">Continuer</string>
 +    <string name="alize_play">Jouer</string>
 +    <string name="alize_pick">Choisis un jeu ci-dessous</string>
++    <string name="alize_update_install">Installer la mise à jour (.cia)</string>
++    <string name="alize_update_again">Mise à jour installée · Remplacer</string>
++    <string name="alize_installing_title">Installation en cours...</string>
++    <string name="alize_installing_message">Ça peut prendre quelques minutes. Garde l\'appli ouverte.</string>
++    <string name="alize_install_stopped">L\'installation s\'est arrêtée avant la fin. Réessaie.</string>
++    <string name="alize_open_folders">Ouvrir les dossiers</string>
++    <string name="alize_uninstall">Désinstaller</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
-index 676ed0b..f5652d4 100644
+index 676ed0b..184a6dc 100644
 --- a/src/android/app/src/main/res/values-fr/strings.xml
 +++ b/src/android/app/src/main/res/values-fr/strings.xml
 @@ -10,7 +10,7 @@
@@ -794,6 +1420,15 @@ index 676ed0b..f5652d4 100644
      <string name="get_started">Démarrer</string>
      <string name="step_complete">Terminé !</string>
      <string name="games">Applications</string>
+@@ -614,7 +614,7 @@
+     <string name="continue_button">Continuer</string>
+     <string name="system_archive_not_found">Archive système introuvable</string>
+     <string name="system_archive_not_found_message">%s est manquant. Veuillez extraire vos archives système.\nPoursuivre l\'émulation peut entraîner des plantages et des bugs.</string>
+-    <string name="cia_file_not_found">Échec de l\'installation. Fichier CIA introuvable.</string>
++    <string name="cia_file_not_found">Ce n\'est pas un fichier .cia. Si c\'est un .zip ou un .7z, extrais-le d\'abord, puis choisis le .cia.</string>
+     <string name="system_archive_general">Une archive système</string>
+     <string name="save_load_error">Erreur de sauvegarde/chargement</string>
+     <string name="fatal_error">Erreur fatale</string>
 diff --git a/src/android/app/src/main/res/values-it/stars_strings.xml b/src/android/app/src/main/res/values-it/stars_strings.xml
 index 1269265..31b3a13 100644
 --- a/src/android/app/src/main/res/values-it/stars_strings.xml
@@ -828,16 +1463,23 @@ index 1269265..31b3a13 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..6a0e60f
+index 0000000..0e3ee06
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,14 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
 +    <string name="alize_continue">Continue</string>
 +    <string name="alize_play">Play</string>
 +    <string name="alize_pick">Pick a game below</string>
++    <string name="alize_update_install">Install the update (.cia)</string>
++    <string name="alize_update_again">Update installed · Replace</string>
++    <string name="alize_installing_title">Installing...</string>
++    <string name="alize_installing_message">This can take a few minutes. Keep the app open.</string>
++    <string name="alize_install_stopped">The installation stopped before the end. Try again.</string>
++    <string name="alize_open_folders">Open folders</string>
++    <string name="alize_uninstall">Uninstall</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
@@ -934,7 +1576,7 @@ index fb865c8..7424655 100644
      <style name="StarsDialogShape">
          <item name="cornerFamily">rounded</item>
 diff --git a/src/android/app/src/main/res/values/strings.xml b/src/android/app/src/main/res/values/strings.xml
-index 1ab69aa..62b7c1c 100644
+index 1ab69aa..0a658ff 100644
 --- a/src/android/app/src/main/res/values/strings.xml
 +++ b/src/android/app/src/main/res/values/strings.xml
 @@ -2,24 +2,24 @@
@@ -1053,6 +1695,15 @@ index 1ab69aa..62b7c1c 100644
  
      <string name="select_dir">Select This Directory</string>
      <string name="empty_gamelist">No files were found or no game directory has been selected yet.</string>
+@@ -641,7 +641,7 @@
+     <string name="continue_button">Continue</string>
+     <string name="system_archive_not_found">System Archive Not Found</string>
+     <string name="system_archive_not_found_message">%s is missing. Please dump your system archives.\nContinuing emulation may result in crashes and bugs.</string>
+-    <string name="cia_file_not_found">Installation Failed. CIA file not found.</string>
++    <string name="cia_file_not_found">This isn\'t a .cia file. If it is a .zip or .7z, extract it first, then pick the .cia inside.</string>
+     <string name="system_archive_general">A system archive</string>
+     <string name="save_load_error">Save/Load Error</string>
+     <string name="fatal_error">Fatal Error</string>
 @@ -649,7 +649,7 @@
      <string name="unsupported_encrypted">Unsupported encrypted application</string>
      <string name="invalid_system_mode">Invalid system mode</string>
