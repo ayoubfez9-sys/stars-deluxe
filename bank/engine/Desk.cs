@@ -450,7 +450,7 @@ public sealed class Desk
     private static ReadOnlySpan<int> Order => [0, 1, 2, 4, 5, 3];
 
     private ReadOnlySpan<ushort> Held(Place p, PKM pk)
-        => p.InBank ? (pk.Format == 6 ? Legal.HeldItems_AO : Legal.HeldItems_USUM) : saves[p.Name].HeldItems;
+        => p.InBank ? (pk.Format == 6 ? ItemStorage6AO.GetAllHeld() : ItemStorage7USUM.GetAllHeld()) : saves[p.Name].HeldItems;
 
     /// <summary> What can be chosen in a list, by name. </summary>
     private void Names(JsonElement q, Utf8JsonWriter w)
