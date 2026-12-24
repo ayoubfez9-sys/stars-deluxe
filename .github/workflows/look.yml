@@ -1,0 +1,49 @@
+# Has a published APK draw its battle menu on a virtual phone, without any game.
+name: Look
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alize]
+    paths: [".github/look/**", ".github/workflows/look.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$(cat .github/look/release)" -p '*.apk' -O app.apk
+      - name: The probe
+        run: |
+          J=$(ls -d $ANDROID_HOME/platforms/android-3[4-6] | tail -1)/android.jar
+          mkdir c; javac -source 11 -target 11 -cp $J -d c .github/look/Look.java
+          $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/d8 --lib $J --min-api 30 --output look.zip c/*.class
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: sh .github/look/look.sh
+      - if: always()
+        run: |
+          grep -E "FATAL|AndroidRuntime" log.txt | head -30
+          pip install -q pillow
+          python3 - <<'P'
+          import glob, base64, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('out/**/*.png', recursive=True)):
+              b = io.BytesIO(); Image.open(f).convert('RGB').save(b, 'JPEG', quality=80)
+              print('PICTURE', os.path.basename(f), base64.b64encode(b.getvalue()).decode())
+          P
