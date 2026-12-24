@@ -33,7 +33,7 @@ adb logcat > out/log.txt 2>/dev/null &
 # The folder is lent to the app as its own choice in the system's picker would
 a shell am start -n $P/org.citra.citra_emu.bank.BankActivity -d "$TREE" --grant-read-uri-permission --grant-write-uri-permission \
   --grant-prefix-uri-permission --grant-persistable-uri-permission | tail -3
-sleep 25; see 1; press 1; sleep 2
+sleep 25; see 1; a shell cat /data/data/$P/shared_prefs/${P}_preferences.xml; a shell dumpsys activity permissions | grep -A6 $P | head -20; press 1; sleep 2
 a shell input tap 135 455; sleep 2; see 2       # the first of the box
 a shell input tap 855 2310; sleep 3; see 3      # to the bank
 a shell input tap 747 189; sleep 3; see 4       # save
