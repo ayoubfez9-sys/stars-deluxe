@@ -108,6 +108,9 @@ string Move(string a, string b, string more = "") => Error($"{{\"do\":\"move\",\
 JsonElement One(string n, int b, int s) => JsonDocument.Parse(Ask($"{{\"do\":\"one\",\"language\":\"fr\",\"name\":\"{n}\",\"box\":{b},\"slot\":{s}}}")).RootElement;
 int Species(string n, int b, int s) => One(n, b, s).TryGetProperty("species", out var v) ? v.GetInt32() : 0;
 
+// A blank save lacks the mark that the console puts at the end of a real one
+foreach (var sav in new[] { sapphire, sun })
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sav.Data[^0x1F0..], 0x42454546);
 var sapphireFile = sapphire.Write().ToArray();
 var sunFile = sun.Write().ToArray();
 Check("the size of the files", sapphireFile.Length == 0x76000 && sunFile.Length == 0x6CC00, $"{sapphireFile.Length:X} {sunFile.Length:X}");
