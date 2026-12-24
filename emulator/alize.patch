@@ -3770,10 +3770,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..0aefa73 100644
+index 8cb95dd..2e4c879 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,95 @@ object NativeLibrary {
+@@ -241,6 +241,96 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3794,7 +3794,8 @@ index 8cb95dd..0aefa73 100644
 +
 +    /** The menu's page (0 other, 1 commands, 2 moves), how many are the player's, then for each
 +     *  Pokémon in the battle, the player's first: key, level, HP, full HP, species, form byte, EXP
-+     *  and four times move, PP, full PP. */
++     *  and four times move, PP, full PP; then the lasting condition (1 paralysed, 2 asleep, 3 frozen,
++     *  4 burnt, 5 poisoned). */
 +    external fun battleHudNumbers(): LongArray
 +
 +    /** Their names in the same order, one per line. */
@@ -4666,10 +4667,10 @@ index f028f7c..17c3fd5 100644
                      0,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt
 new file mode 100644
-index 0000000..d469bd7
+index 0000000..9f124f4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,98 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -4745,14 +4746,35 @@ index 0000000..d469bd7
 +        return null
 +    }
 +
++    /**
++     * A pocket of the X menu's Bag ([tab]: items, medicine, machines, berries, key items), when the
++     * names in the game's list, [widths] long, are all of it; null otherwise.
++     */
++    fun pocket(tab: Int, widths: List<Int>, width: (String) -> Float): List<Entry>? {
++        val all = entries.filter { it.pocket == POCKETS.getOrElse(tab) { return null } }
++        if (all.size != widths.size) return null
++        for (list in listOf(all, all.sortedBy { it.id })) {
++            val fits = list.indices.all { i ->
++                val w = width(list[i].name)
++                list[i].name.isNotEmpty() && abs(widths[i] - w) <= 5f + w * 0.08f
++            }
++            if (fits) return list
++        }
++        return null
++    }
++
++    private companion object {
++        val POCKETS = listOf(0, 3, 2, 4, 1)
++    }
++
 +    private fun of(kind: Int) = entries.filter { kinds.getOrElse(it.id) { 0 } == kind }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..2bdee88
+index 0000000..3f310f5
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,328 @@
+@@ -0,0 +1,348 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4862,6 +4884,14 @@ index 0000000..2bdee88
 +    var ownRow: List<Boolean> = emptyList()
 +        set(value) {
 +            if (field == value) return
++            field = value
++            invalidate()
++        }
++
++    /** The mark the game has beside a foe of a species caught before, to stand by its name. */
++    var mark: Bitmap? = null
++        set(value) {
++            if (field === value) return
 +            field = value
 +            invalidate()
 +        }
@@ -4988,7 +5018,7 @@ index 0000000..2bdee88
 +        menu.write(c, level, bar.centerX(), bar.bottom - 2.6f, 8.2f, chip - 5f, 0, INK, Paint.Align.CENTER)
 +
 +        // Name and gender
-+        val room = right - chip - 14f - left
++        val room = right - chip - (if (marked) 27f else 14f) - left
 +        val used = menu.write(c, m.name, left, box.top + 13.2f, 10.6f, room, outline)
 +        val gender = when {
 +            m === NOBODY || m.form and 4 != 0 -> null
@@ -5000,6 +5030,12 @@ index 0000000..2bdee88
 +                c, gender, left + used + 3f, box.top + 13f, 9.5f, 10f, outline,
 +                if (gender == "♂") 0xFF7CC8FF.toInt() else 0xFFFF9ABF.toInt()
 +            )
++        }
++
++        if (marked) mark?.let {
++            val x = left + used + (if (gender != null) 13f else 4f)
++            bar.set(x, box.top + 3.4f, x + 11.4f, box.top + 14.8f)
++            c.drawBitmap(it, null, bar, picturePaint)
 +        }
 +
 +        // HP
@@ -5060,22 +5096,28 @@ index 0000000..2bdee88
 +        paint.color = if (player) AlizeBattleMenu.GOLD else 0xC0FFFFFF.toInt()
 +        c.drawRoundRect(body, r, r, paint)
 +        paint.style = Paint.Style.FILL
-+        if (marked) { // caught before: a gold tick
-+            val x = right - 5f
-+            val y = box.bottom - 6.4f
-+            paint.color = AlizeBattleMenu.GOLD
-+            c.drawCircle(x, y, 4.4f, paint)
-+            paint.style = Paint.Style.STROKE
-+            paint.strokeWidth = 1.4f
-+            paint.color = INK
-+            c.drawLine(x - 2.1f, y + 0.1f, x - 0.6f, y + 1.7f, paint)
-+            c.drawLine(x - 0.6f, y + 1.7f, x + 2.3f, y - 1.6f, paint)
-+            paint.style = Paint.Style.FILL
++        if (m.status in 1..5 && m.hp > 0) {
++            // The lasting condition, on the lower edge of the picture
++            bar.set(mx - 13f, box.bottom - 11.5f, mx + 13f, box.bottom - 2.5f)
++            paint.color = Color.WHITE
++            c.drawRoundRect(bar, 4.5f, 4.5f, paint)
++            bar.inset(0.8f, 0.8f)
++            paint.color = CONDITIONS[m.status - 1]
++            c.drawRoundRect(bar, 3.7f, 3.7f, paint)
++            menu.write(
++                c, conditionName(m.status), mx, bar.bottom - 1.5f, 7f, 23f, 0xB0101820.toInt(), Color.WHITE, Paint.Align.CENTER
++            )
 +        }
 +        return next != goal
 +    }
 +
++    private fun conditionName(status: Int) = context.resources.getStringArray(R.array.alize_conditions)[status - 1]
++
 +    companion object {
++        private val CONDITIONS = intArrayOf(
++            0xFFD9A400.toInt(), 0xFF7C8494.toInt(), 0xFF35A9D6.toInt(), 0xFFE2502E.toInt(), 0xFFA044C0.toInt()
++        )
++
 +        /** A card with its bars only, while the name is being found */
 +        val NOBODY = AlizeBattleMenu.Member(0L, "", 0, 100, 100, emptyList())
 +        private const val INK = 0xFF0E1B2E.toInt()
@@ -5083,10 +5125,10 @@ index 0000000..2bdee88
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..9cee829
+index 0000000..ac076a1
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1098 @@
+@@ -0,0 +1,1140 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -5147,7 +5189,8 @@ index 0000000..9cee829
 +        val moves: List<Move>,
 +        val species: Int = 0,
 +        val form: Int = 0, // 2 female, 4 no gender, then the form's number from 8 up
-+        val exp: Int = 0
++        val exp: Int = 0,
++        val status: Int = 0 // 1 paralysed, 2 asleep, 3 frozen, 4 burnt, 5 poisoned
 +    )
 +
 +    private var members: List<Member> = emptyList()
@@ -5262,6 +5305,23 @@ index 0000000..9cee829
 +    private var glideFrom = 0
 +    private var glideAt = 0L
 +    private var stickHeld = false
++
++    /** The game's list of moves has its Mega Evolution button. */
++    var mega = false
++        set(value) {
++            if (field == value) return
++            field = value
++            if (!value) megaOn = false
++            invalidate()
++        }
++    private var megaOn = false
++
++    private fun toggleMega() {
++        megaOn = !megaOn
++        feel()
++        tap(MEGA_X, MEGA_Y)
++        invalidate()
++    }
 +
 +    private val font = ResourcesCompat.getFont(context, R.font.nunito)
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -5584,6 +5644,10 @@ index 0000000..9cee829
 +                if (page != MOVES) return false
 +                back()
 +            }
++            NativeLibrary.ButtonType.TRIGGER_R -> {
++                if (page != MOVES || !mega) return false
++                toggleMega()
++            }
 +            else -> return false
 +        }
 +        return true
@@ -5615,7 +5679,11 @@ index 0000000..9cee829
 +    }
 +
 +    private fun placeOther(id: Int, out: RectF) {
-+        if (id == BACK) out.set(329f, 213f, 375f, 230f) else out.set(232f, 122f, 322f, 137f)
++        when (id) {
++            BACK -> out.set(329f, 213f, 375f, 230f)
++            MEGA -> out.set(154f, 98f, 262f, 118f)
++            else -> out.set(232f, 122f, 322f, 137f)
++        }
 +    }
 +
 +    // Drawing
@@ -5856,6 +5924,16 @@ index 0000000..9cee829
 +            canvas.drawCircle(box.left + 9f, box.centerY(), 5f, paint)
 +            write(canvas, "B", box.left + 9f, box.centerY() + 2.9f, 8f, 9f, 0xFF5A1414.toInt(), align = Paint.Align.CENTER)
 +            write(canvas, context.getString(R.string.alize_hd_back), box.left + 17.5f, box.centerY() + 3.2f, 8.8f, 26f, 0xFF081828.toInt())
++            if (mega) {
++                placeOther(MEGA, box)
++                val r = RectF(box)
++                pill(canvas, r, if (megaOn) 0xFFE0559E.toInt() else 0xFF6B4FD0.toInt(), megaOn)
++                write(
++                    canvas, context.getString(if (megaOn) R.string.alize_mega_on else R.string.alize_mega), r.centerX(),
++                    r.centerY() + 3.8f, 10.4f, r.width() - 12f, 0xFF1C1040.toInt(),
++                    if (megaOn) GOLD else Color.WHITE, Paint.Align.CENTER
++                )
++            }
 +            if (members.size > 1 && member != null) {
 +                placeOther(NAME, box)
 +                write(canvas, "${member.name}  ›", box.centerX(), box.bottom - 4f, 9.5f, 86f, 0xE0081828.toInt(), GOLD, Paint.Align.CENTER)
@@ -5973,6 +6051,8 @@ index 0000000..9cee829
 +            placeOther(BACK, box)
 +            box.inset(-1f, -4f)
 +            if (box.contains(x, y)) return BACK
++            placeOther(MEGA, box)
++            if (mega && box.contains(x, y)) return MEGA
 +            placeOther(NAME, box)
 +            if (members.size > 1 && box.contains(x, y)) return NAME
 +        }
@@ -6000,6 +6080,7 @@ index 0000000..9cee829
 +                    when (i) {
 +                        in 0..3 -> choose(i)
 +                        BACK -> back()
++                        MEGA -> toggleMega()
 +                        NAME -> {
 +                            val at = members.indexOfFirst { it.key == activeKey }
 +                            activeKey = members[(at + 1) % members.size].key
@@ -6028,6 +6109,9 @@ index 0000000..9cee829
 +
 +        private const val BACK = 10
 +        private const val NAME = 12
++        private const val MEGA = 13
++        private const val MEGA_X = 130f
++        private const val MEGA_Y = 208f
 +        private const val FIGHT = 0
 +        private const val BAG = 1
 +        private const val RUN = 2
@@ -6187,10 +6271,10 @@ index 0000000..9cee829
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..a7d1dd6
+index 0000000..5b440c7
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,418 @@
+@@ -0,0 +1,419 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6397,7 +6481,8 @@ index 0000000..a7d1dd6
 +                },
 +                numbers[at + 4].toInt(),
 +                numbers[at + 5].toInt(),
-+                numbers[at + 6].toInt()
++                numbers[at + 6].toInt(),
++                numbers[at + 19].toInt()
 +            )
 +        }
 +    }
@@ -6602,7 +6687,7 @@ index 0000000..a7d1dd6
 +    private companion object {
 +        // Omega Ruby, Alpha Sapphire
 +        val HD_TITLES = setOf(0x000400000011C400L, 0x000400000011C500L)
-+        const val STRIDE = 19 // numbers for each Pokémon in battleHudNumbers
++        const val STRIDE = 20 // numbers for each Pokémon in battleHudNumbers
 +        const val SAMPLES = 4
 +        const val WATCHES = 24
 +        const val MIN_WATCHES = 6
@@ -7048,10 +7133,10 @@ index 0000000..548f6a0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..1819d35
+index 0000000..4ad7f9e
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,724 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7255,6 +7340,21 @@ index 0000000..1819d35
 +    private var item: AlizeBag.Entry? = null
 +    private var note: List<String> = emptyList()
 +
++    // The X menu's Bag: the pocket it shows, and what is in it
++    private var tab = 0
++    private var fieldItems: List<AlizeBag.Entry> = emptyList()
++    private var canUse = false
++
++    fun holdField(newTab: Int, entries: List<AlizeBag.Entry>) {
++        if (newTab != tab) cursor = newTab
++        tab = newTab
++        fieldItems = entries
++    }
++
++    fun offer(use: Boolean) {
++        canUse = use
++    }
++
 +    /** What the Bag's page holds, before [show]. */
 +    fun hold(page: AlizeBag.Page) {
 +        bagPage = page
@@ -7276,7 +7376,7 @@ index 0000000..1819d35
 +            tappedAt = 0L
 +            pressed = -1
 +            page = newPage
-+            cursor = 0
++            cursor = if (newPage == FIELD_BAG) 5 else 0
 +        }
 +        if (newPage == NONE) {
 +            if (!same) {
@@ -7305,6 +7405,37 @@ index 0000000..1819d35
 +                    if (i == 0) GOLDEN else if (i == 1) GREEN else BLUE, -1
 +                )
 +            }
++            FIELD_BAG -> {
++                val step = (RIGHT - LEFT + 4f) / 5f
++                for (i in 0 until 5) {
++                    val x = LEFT + i * step
++                    list += Item(
++                        RectF(x, 40f, x + step - 4f, 58f), TAB_X[i], 17f, TAB_NAMES[i],
++                        if (i == tab) GOLDEN else 0xFF3B5B86.toInt(), -1
++                    )
++                }
++                fieldItems.forEachIndexed { i, e ->
++                    val x = if (i % 2 == 0) LEFT else MIDDLE
++                    val y = 68f + i / 2 * 34f
++                    list += Item(
++                        RectF(x, y, x + CARD, y + 28f), 225f, 29f + i * 30.5f, colour = if (tab == 1) GREEN else BLUE,
++                        icon = if (tab == 1) 4 else 1, label = e.name, count = e.count, key = e.id
++                    )
++                }
++            }
++            FIELD_ITEM -> {
++                val from = if (canUse) 0 else 1
++                for (i in from until 3) {
++                    val y = 88f + (i - from) * 30f
++                    list += Item(
++                        RectF(126f, y, 296f, y + 25f), 275f, 134f + i * 30f, ITEM_NAMES[i],
++                        if (i == 0) GREEN else if (i == 1) BLUE else 0xFFE0485A.toInt(), -1
++                    )
++                }
++            }
++            TRAINER -> list += Item(
++                RectF(LEFT + 74f, 219f, LEFT + 200f, 237f), 60f, 224f, R.string.alize_page_badges, BLUE, -1
++            )
 +            CONFIRM -> {
 +                list += Item(RectF(LEFT, 90f, RIGHT, 120f), 160f, 95f, R.string.alize_page_send, GREEN, 3)
 +                list += Item(RectF(LEFT, 130f, LEFT + CARD, 156f), 160f, 174f, R.string.alize_page_heal, BLUE, 4)
@@ -7362,8 +7493,13 @@ index 0000000..1819d35
 +            }
 +        }
 +        if (newPage != TWO && newPage != FIVE) {
-+            list += Item(RectF(LEFT, 179f, LEFT + 66f, 197f), if (newPage == FIELD) 294f else if (newPage == FIELD_MENU) 275f else BACK_X,
-+                if (newPage == FIELD_MENU) 224f else BACK_Y, R.string.alize_hd_back, back = true
++            list += Item(if (newPage == TRAINER) RectF(LEFT, 219f, LEFT + 66f, 237f) else RectF(LEFT, 179f, LEFT + 66f, 197f),
++                when (newPage) {
++                    FIELD, FIELD_BAG, TRAINER -> 294f
++                    FIELD_MENU, FIELD_ITEM -> 275f
++                    else -> BACK_X
++                },
++                if (newPage == FIELD_MENU || newPage == FIELD_ITEM) 224f else BACK_Y, R.string.alize_hd_back, back = true
 +            )
 +        }
 +        items = list
@@ -7406,6 +7542,8 @@ index 0000000..1819d35
 +        if (page == ITEMS && item.key != 0) {
 +            this.item = bagPage?.entries?.firstOrNull { it.id == item.key }
 +            note = emptyList()
++        } else if (page == FIELD_BAG && item.key != 0) {
++            this.item = fieldItems.firstOrNull { it.id == item.key }
 +        } else if (page == BAG) {
 +            this.item = null // the last one used: the game's page doesn't say which
 +            note = emptyList()
@@ -7469,7 +7607,7 @@ index 0000000..1819d35
 +            floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP
 +        )
 +        paint.alpha = (t * 255).toInt()
-+        canvas.drawRect(0f, 22f, 400f, 208f, paint)
++        if (page != TRAINER) canvas.drawRect(0f, 22f, 400f, 208f, paint)
 +        paint.shader = null
 +        paint.alpha = 255
 +
@@ -7482,6 +7620,14 @@ index 0000000..1819d35
 +        when {
 +            info -> about(canvas)
 +            page == DETAIL -> describe(canvas)
++            page == FIELD_ITEM -> item?.let {
++                glass(canvas, 126f, 46f, 296f, 80f)
++                menu.write(canvas, it.name, 211f, 68f, 14f, 150f, 0xFF081828.toInt(), AlizeBattleMenu.GOLD, Paint.Align.CENTER)
++            }
++            page == FIELD_BAG && fieldItems.isEmpty() -> menu.write(
++                canvas, context.getString(R.string.alize_page_nothing), 211f, 118f, 13f, 240f, 0xFF081828.toInt(),
++                align = Paint.Align.CENTER
++            )
 +            page == ITEMS -> bagPage?.let {
 +                val title = context.getString(
 +                    when (it.kind) {
@@ -7679,6 +7825,19 @@ index 0000000..1819d35
 +        const val FIELD = 8 // the X menu's team
 +        const val FIELD_MENU = 9 // what to do with one of it
 +
++        const val FIELD_BAG = 10 // the X menu's Bag
++        const val FIELD_ITEM = 11 // what to do with an item of it
++        const val TRAINER = 12 // the badges' case under the player's card
++
++        val ITEM_NAMES = intArrayOf(
++            R.string.alize_page_use, R.string.alize_page_give, R.string.alize_page_toss, R.string.alize_hd_back
++        )
++        private val TAB_X = floatArrayOf(15f, 46f, 78f, 109f, 140f)
++        private val TAB_NAMES = intArrayOf(
++            R.string.alize_tab_items, R.string.alize_tab_medicine, R.string.alize_tab_machines,
++            R.string.alize_tab_berries, R.string.alize_tab_key
++        )
++
 +        /** As on the game's page, from the top; the way back is the fifth. */
 +        val MENU_NAMES = intArrayOf(
 +            R.string.alize_page_summary, R.string.alize_page_heal, R.string.alize_page_item, R.string.alize_page_move
@@ -7704,10 +7863,10 @@ index 0000000..1819d35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..aaf79c8
+index 0000000..8d524a5
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1060 @@
+@@ -0,0 +1,1143 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7777,6 +7936,9 @@ index 0000000..aaf79c8
 +        val names: List<Int> = emptyList(), // how long the names on an item page, or the choices, are
 +        val busy: Boolean = false, // the bottom screen has something on it, not only a ground
 +        val ownRow: Boolean = false, // the row that counts the player's Pokémon
++        val mark: IntArray? = null, // that mark, cut out
++        val mega: Boolean = false, // the list of moves offers a Mega Evolution
++        val tab: Int = -1, // the pocket the X menu's Bag shows
 +        val caught: Boolean = false, // the mark of a species caught before, beside the foe's plate
 +        val fresh: Boolean = true // a picture not told about before
 +    )
@@ -7971,7 +8133,8 @@ index 0000000..aaf79c8
 +                own, foe, band, frame, bubble, menu, present.seen.field, icons, present.seen.black,
 +                present.seen.nav, present.seen.idle, present.seen.page, present.seen.slots,
 +                present.seen.last, present.seen.dark, present.seen.names, present.seen.busy,
-+                present.seen.ownRow, present.seen.caught, fresh
++                present.seen.ownRow, present.seen.mark, present.seen.mega, present.seen.tab,
++                present.seen.caught, fresh
 +            )
 +        )
 +    }
@@ -8064,9 +8227,15 @@ index 0000000..aaf79c8
 +            fiveChoices() -> AlizePages.FIVE
 +            fieldTeam.isNotEmpty() -> AlizePages.FIELD
 +            fieldMenu() -> AlizePages.FIELD_MENU
++            fieldBag() -> AlizePages.FIELD_BAG
++            fieldItem() -> AlizePages.FIELD_ITEM
++            trainerCase() -> AlizePages.TRAINER
 +            else -> AlizePages.NONE
 +        }
++        val marked = fight && caughtMark()
 +        val names = when (page) {
++            AlizePages.FIELD_BAG -> fieldRows()
++            AlizePages.FIELD_ITEM -> ITEM_Y.map { if (whiteBelow(302, it)) inkBelow(236, 293, it - 5, 10) else 0 }
 +            AlizePages.ITEMS -> (0 until 6).map {
 +                inkBelow(it % 2 * 160 + 14, it % 2 * 160 + 146, it / 2 * 111 / 2 + it % 2 * 5 + 24, 9)
 +            }.dropLastWhile { it == 0 }
@@ -8094,7 +8263,10 @@ index 0000000..aaf79c8
 +            names,
 +            free && busyBelow(),
 +            fight && ownRow(),
-+            fight && caughtMark()
++            if (marked) cutMark() else null,
++            free && fight && page == AlizePages.NONE && megaButton(),
++            if (page == AlizePages.FIELD_BAG) fieldTab() else -1,
++            marked
 +        )
 +        noteSeen(seen)
 +        return seen
@@ -8515,18 +8687,76 @@ index 0000000..aaf79c8
 +        }
 +    }
 +
++    /** A small ball in white and black, half of it past the end of the foe's plate. */
 +    private fun caughtMark(): Boolean {
-+        var red = 0
-+        var white = 0
-+        for (y in 3..16) {
-+            for (x in 388..399) {
-+                val p = at(x, y)
-+                if (Color.red(p) > 170 && Color.green(p) < 95 && Color.blue(p) < 95) red++
-+                if (minOf(Color.red(p), Color.green(p), Color.blue(p)) > 205) white++
++        fun white(x: Int, y: Int) = minOf(
++            Color.red(at(x, y)), Color.green(at(x, y)), Color.blue(at(x, y))
++        ) > 170
++        val rim = intArrayOf(5 * 400 + 393, 6 * 400 + 395, 7 * 400 + 396, 9 * 400 + 397).count {
++            high(at(it % 400, it / 400)) < 75
++        }
++        return rim >= 3 && white(393, 7) && white(394, 7) && white(395, 8) && white(393, 6)
++    }
++
++    private fun cutMark(): IntArray {
++        val out = IntArray(MARK * MARK)
++        for (y in 0 until MARK) {
++            for (x in 0 until MARK) {
++                val dx = x + 0.5f - MARK / 2f
++                val dy = y + 0.5f - MARK / 2f
++                if (dx * dx + dy * dy <= 33f) {
++                    out[y * MARK + x] = at(MARK_X + x, MARK_Y + y) or 0xFF000000.toInt()
++                }
 +            }
 +        }
-+        return red >= 5 && white >= 5
++        return out
 +    }
++
++    /**
++     * Something stands where the list of moves is empty, at the bottom beside the way back: only the
++     * Mega Evolution button does. (Told from how that part looks without it.)
++     */
++    private fun megaButton(): Boolean {
++        if (!nearBelow(290, 205, 42, 155, 217, 26)) return false
++        var other = 0
++        for (i in NO_MEGA.indices step 5) {
++            if (!nearBelow(NO_MEGA[i], NO_MEGA[i + 1], NO_MEGA[i + 2], NO_MEGA[i + 3], NO_MEGA[i + 4], 45)) other++
++        }
++        return other >= 9
++    }
++
++    private fun whiteBelow(x: Int, y: Int) = minOf(
++        Color.red(at(400 + x, y)), Color.green(at(400 + x, y)), Color.blue(at(400 + x, y))
++    ) > 165
++
++    private fun fieldBag() = nearBelow(90, 190, 0, 59, 74, 22) && nearBelow(5, 200, 7, 66, 82, 22) &&
++        nearBelow(252, 150, 102, 193, 214, 26)
++
++    private fun fieldItem() = nearBelow(90, 190, 0, 24, 31, 14) && nearBelow(5, 200, 4, 29, 34, 14) &&
++        whiteBelow(302, 164)
++
++    private fun trainerCase() = nearBelow(150, 190, 45, 45, 45, 10) && nearBelow(225, 200, 50, 50, 50, 10) &&
++        nearBelow(100, 100, 4, 4, 4, 12) && nearBelow(200, 222, 65, 146, 127, 26)
++
++    /** The coloured one of the five round marks. */
++    private fun fieldTab(): Int {
++        val of = intArrayOf(16, 46, 78, 109, 140).map { x ->
++            val p = at(400 + x, 8)
++            high(p) - minOf(Color.red(p), Color.green(p), Color.blue(p))
++        }
++        val most = of.max()
++        return if (most > 80) of.indexOf(most) else -1
++    }
++
++    /** How long the names in the list are. */
++    private fun fieldRows(): List<Int> = (0 until 6).map { i ->
++        val y = 29 + i * 61 / 2
++        val orange = (200 until 280 step 4).count { x ->
++            val p = at(400 + x, y - 8)
++            Color.red(p) > 190 && Color.blue(p) < 110 && Color.red(p) - Color.blue(p) > 100
++        }
++        if (orange < 14) 0 else inkBelow(163, 282, y - 5, 10)
++    }.dropLastWhile { it == 0 }
 +
 +    /** Who is on a battle's team page, from the first place on; empty when it is another page. */
 +    private fun teamPage(): List<Slot> {
@@ -8756,6 +8986,18 @@ index 0000000..aaf79c8
 +        private const val DELAY = 64
 +        private const val LINGER = 34L
 +        const val LOW_BAND = 212
++        private val ITEM_Y = listOf(134, 164, 194, 224)
++        const val MARK = 12
++        private const val MARK_X = 386
++        private const val MARK_Y = 4
++
++        // The bottom of the list of moves without a Mega Evolution: place and colour
++        private val NO_MEGA = intArrayOf(
++            70, 190, 136, 141, 135, 110, 190, 137, 144, 136, 150, 190, 122, 127, 120, 190, 190, 140, 147, 139,
++            70, 205, 140, 131, 100, 110, 205, 126, 133, 125, 150, 205, 126, 133, 125, 190, 205, 125, 132, 124,
++            110, 220, 88, 95, 87, 150, 220, 86, 93, 86, 190, 220, 87, 94, 86, 110, 232, 15, 15, 15,
++            150, 232, 7, 16, 13, 190, 232, 7, 16, 13
++        )
 +        private val MENU_Y = listOf(104, 134, 164, 194, 224)
 +        private val FIVE_Y = listOf(40, 80, 120, 160, 199)
 +        const val PICTURE_W = 26
@@ -9181,10 +9423,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..6602e41
+index 0000000..1fd8784
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1039 @@
+@@ -0,0 +1,1067 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -9192,6 +9434,7 @@ index 0000000..6602e41
 +
 +import android.annotation.SuppressLint
 +import android.content.Context
++import android.graphics.Bitmap
 +import android.graphics.Canvas
 +import android.graphics.Paint
 +import android.graphics.Rect
@@ -9250,6 +9493,7 @@ index 0000000..6602e41
 +    private var dismissed = false // the player closed its window
 +    private val bag = AlizeBag(parent.context)
 +    var party: List<AlizeBattleMenu.Member> = emptyList() // outside battles
++    private var caughtMark: Bitmap? = null
 +    private var choiceAt = 0L // a choice was on the bottom screen
 +
 +    fun carried(items: IntArray) = bag.update(items)
@@ -9314,6 +9558,21 @@ index 0000000..6602e41
 +                }
 +                if (menu.inBattle || !fits) return false
 +            }
++            AlizePages.FIELD_BAG -> {
++                if (menu.inBattle) return false
++                pages.holdField(now.tab, bag.pocket(now.tab, now.names, menu::gameWidth) ?: return false)
++            }
++            AlizePages.FIELD_ITEM -> {
++                val use = (now.names.getOrNull(0) ?: 0) > 0
++                val fits = AlizePages.ITEM_NAMES.indices.all { i ->
++                    if (i == 0 && !use) return@all true
++                    val w = menu.gameWidth(parent.context.getString(AlizePages.ITEM_NAMES[i]))
++                    abs((now.names.getOrNull(i) ?: 0) - w) <= 6f + w * 0.07f
++                }
++                if (menu.inBattle || !fits) return false
++                pages.offer(use)
++            }
++            AlizePages.TRAINER -> if (menu.inBattle) return false
 +            AlizePages.TWO -> if (now.names.any { it !in 6..70 }) return false
 +            AlizePages.FIVE -> {
 +                val fits = AlizePages.FIVE_NAMES.indices.all { i ->
@@ -9438,7 +9697,18 @@ index 0000000..6602e41
 +        foePlate = now.foe
 +        menu.platesSeen(now.own, now.foe)
 +        cards.caught = now.caught
-+        cards.ownRow = if (now.ownRow) pages.inOrder(menu.team).map { it.hp > 0 } else emptyList()
++        if (now.mark != null) {
++            if (caughtMark == null) caughtMark = Bitmap.createBitmap(
++                now.mark, AlizePlates.MARK, AlizePlates.MARK, Bitmap.Config.ARGB_8888
++            )
++            cards.mark = caughtMark
++        }
++        // With the player's plate, the question what to do, or a page: not by how the game's row
++        // looks, which changes with what is behind it
++        val row = now.own != null || now.ownRow || now.band?.top == AlizePlates.LOW_BAND ||
++            now.page in AlizePages.TEAM..AlizePages.DETAIL
++        cards.ownRow = if (row) pages.inOrder(menu.team).map { it.hp > 0 } else emptyList()
++        menu.mega = now.mega && gamePage == AlizeBattleMenu.MOVES
 +        battlePage(now)
 +        showCards()
 +        when {
@@ -11908,10 +12178,10 @@ index 0000000..11858b0
 +} // namespace AlizeBag6
 diff --git a/src/android/app/src/main/jni/alize_battle6.h b/src/android/app/src/main/jni/alize_battle6.h
 new file mode 100644
-index 0000000..61be773
+index 0000000..b331e1e
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_battle6.h
-@@ -0,0 +1,383 @@
+@@ -0,0 +1,394 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -11947,6 +12217,9 @@ index 0000000..61be773
 +constexpr u32 BlockMagic = 0x5544, BlockSize = 0x234;
 +constexpr u32 StoredPointer = 0x30; // to an object that holds the stored data at +0x40
 +constexpr u32 Species = 0x3C, MaxHp = 0x3E, Hp = 0x40, Level = 0x48;
++// One word for each condition, its kind in the lowest three bits: the first five are the lasting ones
++// (the same record as in Ultra Sun, see plugin/Sources/Battle.cpp of Stars Deluxe)
++constexpr u32 Conditions = 0x58;
 +constexpr u32 Moves = 0x14C, MoveStride = 14; // id (u16), PP, full PP; as shown in the battle
 +
 +// The battle menu's current page is an object rebuilt in place: its first word tells which page
@@ -11969,6 +12242,7 @@ index 0000000..61be773
 +    std::array<u16, 13> name;
 +    u32 exp;
 +    u8 form; // see AlizeProbe::Member
++    u8 status; // 1 paralysed, 2 asleep, 3 frozen, 4 burnt, 5 poisoned
 +    u32 slot; // where the team keeps it: the team's order
 +};
 +
@@ -12110,6 +12384,13 @@ index 0000000..61be773
 +            if (!Read(at, m.id) || !Read(at + 2, m.pp) || !Read(at + 3, m.full) || m.id > 621 ||
 +                m.full > 64 || m.pp > m.full) {
 +                return false;
++            }
++        }
++        f.status = 0;
++        for (u32 k = 0; k < 5 && f.status == 0; k++) {
++            u32 word = 0;
++            if (Read(block + Conditions + k * 4, word) && (word & 7) != 0) {
++                f.status = static_cast<u8>(k + 1);
 +            }
 +        }
 +        f.address = block;
@@ -12403,10 +12684,10 @@ index 0000000..1c6ac44
 +} // namespace AlizeParty6
 diff --git a/src/android/app/src/main/jni/alize_probe.h b/src/android/app/src/main/jni/alize_probe.h
 new file mode 100644
-index 0000000..055a4a8
+index 0000000..8c9ba0d
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_probe.h
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,254 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -12452,6 +12733,7 @@ index 0000000..055a4a8
 +    u32 exp;
 +    u8 form; // bit 0 hatched or not, 1 female, 2 no gender, then the form's number
 +    std::array<u16, 13> name; // as the player wrote it, ends with 0
++    u8 condition; // in the team: 1 paralysed, 2 asleep, 3 frozen, 4 burnt, 5 poisoned
 +};
 +
 +template <typename T>
@@ -12533,6 +12815,7 @@ index 0000000..055a4a8
 +        }
 +    }
 +    m.level = d[0xEC];
++    m.condition = d[0xE8] <= 5 ? d[0xE8] : 0;
 +    m.hp = Read<u16>(&d[0xF0]);
 +    m.max_hp = Read<u16>(&d[0xF2]);
 +    return m.species >= 1 && m.species <= 721 && m.moves[0] != 0;
@@ -13269,7 +13552,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..42af899 100644
+index 7b45154..c622ca8 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -13302,7 +13585,7 @@ index 7b45154..42af899 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +217,331 @@ static bool CheckMicPermission() {
+@@ -208,6 +217,333 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -13402,6 +13685,7 @@ index 7b45154..42af899 100644
 +            for (const auto& m : f.moves) {
 +                numbers.insert(numbers.end(), {m.id, m.pp, m.full});
 +            }
++            numbers.push_back(f.status);
 +            for (const u16 c : f.name) {
 +                if (c == 0) {
 +                    break;
@@ -13425,6 +13709,7 @@ index 7b45154..42af899 100644
 +        for (int i = 0; i < 4; i++) {
 +            party.insert(party.end(), {m.moves[i], m.pp[i], m.pp[i]});
 +        }
++        party.push_back(m.condition);
 +        for (const u16 c : m.name) {
 +            if (c == 0) {
 +                break;
@@ -13634,7 +13919,7 @@ index 7b45154..42af899 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +701,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +703,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -13642,7 +13927,7 @@ index 7b45154..42af899 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1259,254 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1261,254 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -27295,10 +27580,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..ddbca4a
+index 0000000..4e7ae4a
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,137 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -27418,6 +27703,23 @@ index 0000000..ddbca4a
 +    <string name="alize_pc_leave">Quitter</string>
 +    <string name="alize_page_item">Objet</string>
 +    <string name="alize_page_move">Déplacer</string>
++    <string name="alize_page_give">Donner</string>
++    <string name="alize_page_toss">Jeter</string>
++    <string name="alize_page_badges">Voir les Badges</string>
++    <string name="alize_tab_items">Objets</string>
++    <string name="alize_tab_medicine">PV/PP</string>
++    <string name="alize_tab_machines">CT, CS</string>
++    <string name="alize_tab_berries">Baies</string>
++    <string name="alize_tab_key">Rares</string>
++    <string name="alize_mega">R  Méga-Évolution</string>
++    <string name="alize_mega_on">Méga-Évolution prête</string>
++    <string-array name="alize_conditions">
++        <item>PAR</item>
++        <item>SOM</item>
++        <item>GEL</item>
++        <item>BRU</item>
++        <item>PSN</item>
++    </string-array>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -27495,10 +27797,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..2f72bbb
+index 0000000..571bf2f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,137 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -27618,6 +27920,23 @@ index 0000000..2f72bbb
 +    <string name="alize_pc_leave">Exit</string>
 +    <string name="alize_page_item">Item</string>
 +    <string name="alize_page_move">Switch</string>
++    <string name="alize_page_give">Give</string>
++    <string name="alize_page_toss">Toss</string>
++    <string name="alize_page_badges">See the Badges</string>
++    <string name="alize_tab_items">Items</string>
++    <string name="alize_tab_medicine">Medicine</string>
++    <string name="alize_tab_machines">TMs</string>
++    <string name="alize_tab_berries">Berries</string>
++    <string name="alize_tab_key">Key</string>
++    <string name="alize_mega">R  Mega Evolution</string>
++    <string name="alize_mega_on">Mega Evolution on</string>
++    <string-array name="alize_conditions">
++        <item>PAR</item>
++        <item>SLP</item>
++        <item>FRZ</item>
++        <item>BRN</item>
++        <item>PSN</item>
++    </string-array>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
