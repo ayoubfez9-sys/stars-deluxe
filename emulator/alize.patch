@@ -3778,10 +3778,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..834358a 100644
+index 8cb95dd..126f9fa 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,111 @@ object NativeLibrary {
+@@ -241,6 +241,114 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3822,6 +3822,9 @@ index 8cb95dd..834358a 100644
 +
 +    /** Why an option was refused: what is in the game where something else was expected. */
 +    external fun gameOptionInfo(option: Int): String
++
++    /** Takes the options out of the game's code for a moment: a state must not be saved with them. */
++    external fun gameOptionsHold(hold: Boolean)
 +
 +    /** How wide the main screen is for its height; more than 5/3 widens the game's view too. */
 +    external fun pictureShape(ratio: Float)
@@ -7554,10 +7557,10 @@ index 0000000..5c8f695
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..45b4760
+index 0000000..f18feca
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,974 @@
+@@ -0,0 +1,988 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7772,7 +7775,7 @@ index 0000000..45b4760
 +    private var canUse = false
 +
 +    /** The game's cursor moves here, by its own buttons: they are not for us. */
-+    val passes get() = page == FIELD_BAG || page == DEX_LIST || page == SUMMARY || page == OPTIONS || (page == SAVE && items.isEmpty())
++    val passes get() = page == FIELD_BAG || page == DEX_LIST || page == DEX || page == SUMMARY || page == OPTIONS || (page == SAVE && items.isEmpty())
 +
 +    fun holdField(now: AlizeBag.Shown, row: Int, words: List<String>) {
 +        shown = now
@@ -7806,6 +7809,9 @@ index 0000000..45b4760
 +    }
 +
 +    val dexMiddle get() = sheets.middle
++
++    /** What the game calls the first computer: it learns its owner's name. */
++    var pcName = ""
 +
 +    fun forgetDex() = sheets.forget()
 +
@@ -7887,7 +7893,7 @@ index 0000000..45b4760
 +            pressed = -1
 +            page = newPage
 +            if (newPage != FIELD_BAG && newPage != OPTIONS) cursor = 0
-+            if (newPage == DEX_LIST || newPage == SUMMARY) cursor = -1
++            if (newPage == DEX_LIST || newPage == SUMMARY || newPage == DEX) cursor = -1
 +        }
 +        if (newPage == NONE) {
 +            if (!same) {
@@ -7956,6 +7962,14 @@ index 0000000..45b4760
 +                        if (i == 0) GREEN else if (i == 1) BLUE else 0xFFE0485A.toInt(), -1
 +                    )
 +                }
++            }
++            DEX -> list += Item(RectF(180f, 176f, 296f, 198f), 200f, 95f, R.string.alize_dex_open, 0xFFE0485A.toInt(), -1)
++            PC -> for (i in 0..1) {
++                list += Item(
++                    RectF(104f, 70f + i * 44f, 318f, 102f + i * 44f), 160f, 139f + i * 60f,
++                    if (i == 0) R.string.alize_pc_someone else R.string.alize_pc_off, if (i == 0) BLUE else 0xFFE0485A.toInt(), -1,
++                    label = if (i == 0) pcName.ifEmpty { null } else null
++                )
 +            }
 +            DEX_LIST -> {
 +                // A tap on a row of the game's: it goes there, or opens the one in the middle
@@ -8028,16 +8042,17 @@ index 0000000..45b4760
 +                }
 +            }
 +        }
-+        if (newPage != TWO && newPage != FIVE && newPage != SAVE) {
++        if (newPage != TWO && newPage != FIVE && newPage != SAVE && newPage != PC) {
 +            list += Item(when (newPage) {
 +                    TRAINER -> RectF(LEFT, 219f, LEFT + 66f, 237f)
 +                    OPTIONS -> RectF(LEFT, 157f, LEFT + 66f, 174f)
 +                    DEX_LIST -> RectF(290f, 208f, 344f, 226f)
++                    DEX -> RectF(104f, 178f, 170f, 196f)
 +                    SUMMARY -> RectF(LEFT, 219f, LEFT + 66f, 236f)
 +                    else -> RectF(LEFT, 181f, LEFT + 66f, 198f)
 +                },
 +                when (newPage) {
-+                    FIELD, FIELD_BAG, TRAINER, DEX_LIST, SUMMARY -> 294f
++                    FIELD, FIELD_BAG, TRAINER, DEX_LIST, DEX, SUMMARY -> 294f
 +                    FIELD_MENU, FIELD_ITEM -> 275f
 +                    OPTIONS -> 240f
 +                    else -> BACK_X
@@ -8175,6 +8190,7 @@ index 0000000..45b4760
 +            page == FIELD_BAG -> beside(canvas)
 +            page == SAVE -> save(canvas)
 +            page == DEX_LIST -> moving = sheets.drawDex(canvas) || moving
++            page == DEX -> sheets.drawDexHome(canvas)
 +            page == SUMMARY -> who?.let { sheets.drawSummary(canvas, it, holds) }
 +            page == OPTIONS -> settings(canvas)
 +            page == ITEMS -> bagPage?.let {
@@ -8406,7 +8422,7 @@ index 0000000..45b4760
 +        val dark = ColorUtils.blendARGB(item.colour, Color.BLACK, 0.6f)
 +        val name = item.label ?: context.getString(item.name)
 +        if (item.icon < 0) {
-+            menu.write(c, name, b.centerX(), b.centerY() + (if (b.height() < 20f) 3.3f else 4f), if (b.height() < 20f) 9.4f else 10.6f, b.width() - 12f, dark, align = Paint.Align.CENTER)
++            menu.write(c, name, b.centerX(), b.centerY() + (if (b.height() < 20f) 3.3f else if (b.height() < 30f) 4f else 5f), if (b.height() < 20f) 9.4f else if (b.height() < 30f) 10.6f else 14f, b.width() - 12f, dark, align = Paint.Align.CENTER)
 +            return
 +        }
 +        val small = b.height() < 22f
@@ -8490,10 +8506,11 @@ index 0000000..45b4760
 +        const val BOXES = 16
 +        const val DEX_LIST = 17 // its list, ours
 +        const val SUMMARY = 18 // a Pokémon of the team
++        const val PC = 19 // whose computer to use
 +
 +        /** Pages that hide the game's top screen, under the pad's buttons. */
 +        fun covers(page: Int) = page == FIELD || page == FIELD_MENU || page == FIELD_BAG || page == FIELD_ITEM ||
-+            page == DEX_LIST || page == SUMMARY
++            page == DEX_LIST || page == SUMMARY || page == DEX || page == PC || page == FIVE
 +
 +        private val OPTION_NAMES = intArrayOf(
 +            R.string.alize_option_speed, R.string.alize_option_battle, R.string.alize_option_style,
@@ -8534,10 +8551,10 @@ index 0000000..45b4760
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..36cdf82
+index 0000000..8049a9e
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1264 @@
+@@ -0,0 +1,1272 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8900,6 +8917,7 @@ index 0000000..36cdf82
 +            detailPage() -> AlizePages.DETAIL
 +            twoChoices() -> AlizePages.TWO
 +            fiveChoices() -> AlizePages.FIVE
++            computer() -> AlizePages.PC
 +            fieldTeam.isNotEmpty() -> AlizePages.FIELD
 +            fieldMenu() -> AlizePages.FIELD_MENU
 +            fieldBag() -> AlizePages.FIELD_BAG
@@ -8917,6 +8935,9 @@ index 0000000..36cdf82
 +        val names = when (page) {
 +            AlizePages.FIELD_BAG -> fieldRows()
 +            AlizePages.SUMMARY -> summaryNames()
++            AlizePages.PC -> listOf(inkBelow(34, 260, 134, 11), inkBelow(34, 240, 194, 11))
++            // Whether its panel is up, with the two counts
++            AlizePages.DEX -> listOf(if (nearBelow(200, 88, 100, 205, 215, 60) && nearBelow(150, 97, 100, 205, 215, 60)) 1 else 0)
 +            AlizePages.SAVE -> listOf(85, 115).map {
 +                if (greyBelow(300, it)) inkBelow(236, 290, it - 5, 10) else 0
 +            }
@@ -9499,6 +9520,10 @@ index 0000000..36cdf82
 +
 +    private fun dexList() =
 +        greenBar() && nearBelow(300, 5, 224, 60, 27, 40) && nearBelow(150, 4, 67, 67, 67, 26)
++
++    /** Whose computer to use, or none: two bars on the PC's green ground. */
++    private fun computer() = nearBelow(10, 20, 202, 231, 211, 28) && nearBelow(160, 60, 193, 226, 206, 32) &&
++        nearBelow(160, 163, 155, 191, 174, 30) && nearBelow(160, 180, 150, 191, 180, 30) && pale(200, 139) && pale(200, 199)
 +
 +    /** The page before the Pokédex's list. */
 +    private fun dexPage() =
@@ -10647,10 +10672,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..13b6e18
+index 0000000..88079c3
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1301 @@
+@@ -0,0 +1,1321 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -10709,11 +10734,12 @@ index 0000000..13b6e18
 +    private var cover = AlizePages.NONE
 +    private var coverAt = 0L
 +    private var dexAt = 0L
++    private var dexPanel = false // the page before its list has its counts up
 +    private val openLens = Runnable { place() }
 +
 +    /** The part of the game's bottom screen that such a page shows, alive. */
 +    private fun lensOf(page: Int) = when (page) {
-+        AlizePages.DEX_LIST -> AlizeSheets.DEX_LENS
++        AlizePages.DEX_LIST, AlizePages.DEX -> AlizeSheets.DEX_LENS
 +        AlizePages.SUMMARY -> AlizeSheets.SUMMARY_LENS
 +        else -> null
 +    }
@@ -10874,7 +10900,24 @@ index 0000000..13b6e18
 +                pages.tell(pages.fitting(written, now.lines, menu::gameWidth))
 +            }
 +            AlizePages.TRAINER -> if (menu.inBattle) return false
-+            AlizePages.DEX, AlizePages.BOXES -> return false // shown as they are, see [focus]
++            AlizePages.BOXES -> return false // shown as it is, see [focus]
++            AlizePages.DEX -> {
++                if (menu.inBattle || !roomy) return false
++                val up = now.names.firstOrNull() == 1
++                if (up != dexPanel) {
++                    dexPanel = up
++                    frame.postDelayed(openLens, 80L)
++                }
++            }
++            AlizePages.PC -> {
++                if (menu.inBattle || now.names.any { it < 20 }) return false
++                // "PC de ???" until its owner is met
++                val w = now.names[0]
++                val texts = listOf(parent.context.getString(R.string.alize_pc_someone)) +
++                    written.map { it.raw.trim() }.filter { "PC" in it && it.length in 4..24 && '\n' !in it }
++                pages.pcName = texts.minByOrNull { abs(menu.gameWidth(it) - w) }
++                    ?.takeIf { abs(menu.gameWidth(it) - w) <= 6f + w * 0.08f } ?: "PC"
++            }
 +            AlizePages.DEX_LIST -> {
 +                if (menu.inBattle || !roomy) return false
 +                val time = SystemClock.uptimeMillis()
@@ -11539,7 +11582,9 @@ index 0000000..13b6e18
 +            } else {
 +                val round = hole(lens[0] - lens[2], lens[1] - lens[2], lens[0] + lens[2], lens[1] + lens[2])
 +                val count = AlizeSheets.DEX_COUNT
-+                if (cover == AlizePages.DEX_LIST) {
++                if (cover == AlizePages.DEX) {
++                    if (dexPanel) AlizeSheets.DEX_HOME.map { hole(it[0], it[1], it[2], it[3]) } else emptyList()
++                } else if (cover == AlizePages.DEX_LIST) {
 +                    listOf(round, hole(count[0], count[1], count[2], count[3]))
 +                } else {
 +                    listOf(round)
@@ -11954,10 +11999,10 @@ index 0000000..13b6e18
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
 new file mode 100644
-index 0000000..0244f92
+index 0000000..1a2b0e0
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
-@@ -0,0 +1,373 @@
+@@ -0,0 +1,445 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -11999,6 +12044,8 @@ index 0000000..0244f92
 +
 +    private val rows = listOf(
 +        Row(R.string.alize_select_shiny, R.string.alize_select_shiny_note, SHINY),
++        Row(R.string.alize_select_save, R.string.alize_select_save_note, SAVE),
++        Row(R.string.alize_select_load, R.string.alize_select_load_note, LOAD),
 +        Row(R.string.alize_select_wide, R.string.alize_select_wide_note, WIDE),
 +        Row(R.string.alize_select_smooth, R.string.alize_select_smooth_note, SMOOTH),
 +        Row(R.string.alize_select_double, R.string.alize_select_double_note, DOUBLE),
@@ -12028,7 +12075,55 @@ index 0000000..0244f92
 +
 +    val ready get() = visibility == VISIBLE
 +
++    private var savedAt: java.util.Date? = null // the quick save's
++    private var busy = false
++
++    private fun lookSaved() {
++        savedAt = try {
++            NativeLibrary.getSavestateInfo()?.firstOrNull { it.slot == NativeLibrary.QUICKSAVE_SLOT }?.time
++        } catch (e: Exception) {
++            null
++        }
++    }
++
++    /** Saves the whole console as it is, or puts it back; the game's code is its own meanwhile. */
++    private fun quick(saving: Boolean) {
++        if (busy || (!saving && savedAt == null)) return
++        busy = true
++        val row = cursor
++        val twice = doubleOn
++        NativeLibrary.gameOptionsHold(true)
++        if (twice) NativeLibrary.sixtyFps(false)
++        postDelayed({
++            if (saving) NativeLibrary.saveState(NativeLibrary.QUICKSAVE_SLOT)
++            else NativeLibrary.loadState(NativeLibrary.QUICKSAVE_SLOT)
++        }, 260L)
++        val began = System.currentTimeMillis()
++        // Writing it takes a moment, more on a slow card; nothing else can run meanwhile
++        fun finish() {
++            lookSaved()
++            val written = (savedAt?.time ?: 0L) >= began - 1000L
++            val waited = System.currentTimeMillis() - began
++            if (saving && !written && waited < 15000L) {
++                postDelayed({ finish() }, 400L)
++                return
++            }
++            NativeLibrary.gameOptionsHold(false)
++            if (twice) NativeLibrary.sixtyFps(true)
++            busy = false
++            if (saving) {
++                if (written) done = row
++                invalidate()
++            } else {
++                close()
++            }
++        }
++        postDelayed({ finish() }, 1700L)
++        invalidate()
++    }
++
 +    fun open() {
++        lookSaved()
 +        openedAt = SystemClock.uptimeMillis()
 +        armed = false
 +        done = -1
@@ -12072,6 +12167,13 @@ index 0000000..0244f92
 +                NativeLibrary.gameOption(option, 1)
 +                done = cursor
 +            }
++            SAVE -> quick(true)
++            LOAD -> if (armed) {
++                armed = false
++                quick(false)
++            } else {
++                armed = savedAt != null
++            }
 +            RESET -> if (armed) {
 +                armed = false
 +                again()
@@ -12107,6 +12209,7 @@ index 0000000..0244f92
 +
 +    /** Takes everything but the shoulder buttons while it is there. */
 +    fun onButton(button: Int): Boolean {
++        if (busy) return true
 +        when (button) {
 +            NativeLibrary.ButtonType.DPAD_UP -> move(-1)
 +            NativeLibrary.ButtonType.DPAD_DOWN -> move(1)
@@ -12138,7 +12241,18 @@ index 0000000..0244f92
 +                1 -> context.getString(R.string.alize_select_done)
 +                else -> context.getString(R.string.alize_select_refused)
 +            }
-+            RESET -> if (armed) context.getString(R.string.alize_select_sure) else ""
++            SAVE, LOAD -> when {
++                busy && rows[cursor] === row -> "…"
++                row.option == LOAD && armed && rows[cursor] === row -> context.getString(R.string.alize_select_sure)
++                row.option == SAVE && rows.getOrNull(done) === row -> context.getString(R.string.alize_select_done)
++                row.option == LOAD -> savedAt?.let {
++                    android.text.format.DateFormat.format(
++                        if (android.text.format.DateUtils.isToday(it.time)) "HH:mm" else "dd/MM", it
++                    ).toString()
++                } ?: "–"
++                else -> ""
++            }
++            RESET -> if (armed && rows[cursor] === row) context.getString(R.string.alize_select_sure) else ""
 +            SHINY -> {
 +                val n = value(SHINY)
 +                if (n != 0 && refused) context.getString(R.string.alize_select_refused) else "1/${4096 / maxOf(1, n)}"
@@ -12286,6 +12400,8 @@ index 0000000..0244f92
 +
 +        // Ours alone
 +        private const val RESET = 20
++        private const val SAVE = 21
++        private const val LOAD = 22
 +        private const val WIDE = -1
 +        private const val DOUBLE = -2
 +
@@ -12323,6 +12439,7 @@ index 0000000..0244f92
 +
 +        /** What was on the last time. */
 +        fun restore(context: Context) {
++            NativeLibrary.gameOptionsHold(false)
 +            val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
 +            for (option in SHINY..SMOOTH) {
 +                val value = prefs.getInt(key(option), usual(option))
@@ -12333,10 +12450,10 @@ index 0000000..0244f92
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
 new file mode 100644
-index 0000000..7ed81d9
+index 0000000..af802df
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,288 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -12437,6 +12554,41 @@ index 0000000..7ed81d9
 +            )
 +        }
 +        return shown != target
++    }
++
++    /** The page before the list: the two counts are the game's own, through two small windows. */
++    fun drawDexHome(c: Canvas) {
++        glass(c, 84f, 48f, 328f, 160f)
++        // A band across it, as on the machine's lid
++        c.save()
++        c.clipRect(85f, 49f, 327f, 92f)
++        box.set(84.6f, 48.6f, 327.4f, 120f)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(0f, 48f, 0f, 92f, 0xFFF0584A.toInt(), 0xFFB82436.toInt(), Shader.TileMode.CLAMP)
++        c.drawRoundRect(box, 10.6f, 10.6f, paint)
++        paint.shader = null
++        c.restore()
++        menu.round(c, 85f, 91f, 242f, 2.4f, 0f, AlizeBattleMenu.GOLD)
++        menu.oval(c, 108f, 70.5f, 13.6f, 13.6f, Color.WHITE)
++        paint.color = Color.WHITE
++        paint.shader = android.graphics.RadialGradient(
++            104f, 66f, 16f, 0xFFB8F2FF.toInt(), 0xFF1580D8.toInt(), Shader.TileMode.CLAMP
++        )
++        c.drawCircle(108f, 70.5f, 11.4f, paint)
++        paint.shader = null
++        menu.oval(c, 104f, 65.5f, 3f, 2.4f, 0xD8FFFFFF.toInt())
++        for (i in 0..2) menu.oval(c, 288f + i * 13f, 70.5f, 3.6f, 3.6f, LIGHTS[i])
++        menu.write(c, context.getString(R.string.alize_dex_title), 132f, 78f, 21f, 140f, 0xFF5A0F1C.toInt())
++        for (i in 0..1) {
++            val y = 114.5f + i * 20.5f
++            menu.round(c, 94f, y - 9.6f, 180f, 18.4f, 9.2f, 0x38FFFFFF)
++            ball(c, 106f, y, 6.2f, 3 - i)
++            menu.write(
++                c, context.getString(if (i == 0) R.string.alize_dex_count_caught else R.string.alize_dex_count_seen),
++                118f, y + 4.4f, 12f, 150f, DARK
++            )
++        }
 +    }
 +
 +    /** [m] with what the game's page tells of it. */
@@ -12570,6 +12722,10 @@ index 0000000..7ed81d9
 +
 +        /** The game's count of caught and seen, at the top of its list. */
 +        val DEX_COUNT = floatArrayOf(8f, 1.5f, 124f, 17.5f)
++
++        /** The two counts on the page before it. */
++        val DEX_HOME = arrayOf(floatArrayOf(240f, 106.5f, 277f, 122.5f), floatArrayOf(240f, 127f, 277f, 143f))
++        private val LIGHTS = intArrayOf(0xFFFFD257.toInt(), 0xFF7CF29A.toInt(), 0xFF7FD2FF.toInt())
 +
 +        private const val DEX_X = 114f
 +        private const val SUMMARY_X = 120f
@@ -15947,7 +16103,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..c3df620 100644
+index 7b45154..7b52827 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -15982,7 +16138,7 @@ index 7b45154..c3df620 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +219,465 @@ static bool CheckMicPermission() {
+@@ -208,6 +219,468 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -16138,6 +16294,7 @@ index 7b45154..c3df620 100644
 +std::atomic<bool> cheat_active{false};
 +std::array<std::atomic<int>, AlizeCheats::Count> cheat_state{}; // 1 done, -1 not this version
 +std::atomic<bool> cheat_again{false};
++std::atomic<bool> cheat_hold{false}; // the game's code as it was, while a state is saved or loaded
 +bool sixty_on = false; // twice the speed; emulation thread only, as the next
 +int smooth_looks = 0;
 +std::mutex cheat_mutex; // guards the next
@@ -16168,7 +16325,9 @@ index 7b45154..c3df620 100644
 +                   : nullptr;
 +    };
 +    for (int i = 0; i < AlizeCheats::Count; i++) {
-+        const int wish = cheat_wish[i];
++        const int asked = cheat_wish[i];
++        // What is in the game's code; the rest isn't in the way
++        const int wish = cheat_hold && i != AlizeCheats::Smooth ? 0 : asked;
 +        if (i == AlizeCheats::EndlessRepel || i == AlizeCheats::QuickEggs) {
 +            // Kept full; the code also looks whether one is in use, so none begins by itself
 +            u8* p = wish ? data(i == AlizeCheats::EndlessRepel ? 0x08C8546E : 0x08C6F975) : nullptr;
@@ -16448,7 +16607,7 @@ index 7b45154..c3df620 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +837,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +840,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -16456,7 +16615,7 @@ index 7b45154..c3df620 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1395,298 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1398,304 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -16560,6 +16719,12 @@ index 7b45154..c3df620 100644
 +    }
 +    std::scoped_lock lock{cheat_mutex};
 +    return env->NewStringUTF(cheat_info.c_str());
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_gameOptionsHold([[maybe_unused]] JNIEnv* env,
++                                                              [[maybe_unused]] jobject obj,
++                                                              jboolean hold) {
++    cheat_hold = hold == JNI_TRUE;
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_pictureShape([[maybe_unused]] JNIEnv* env,
@@ -37270,10 +37435,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..6153788
+index 0000000..5317403
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,204 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -37467,6 +37632,16 @@ index 0000000..6153788
 +    <string name="alize_stat_guard">Déf. Spé.</string>
 +    <string name="alize_stat_speed">Vitesse</string>
 +    <string name="alize_select_why">Refusé par le jeu. Envoie une capture de ce menu :</string>
++    <string name="alize_dex_open">Ouvrir</string>
++    <string name="alize_dex_title">Pokédex</string>
++    <string name="alize_dex_count_caught">Pokémon capturés</string>
++    <string name="alize_dex_count_seen">Pokémon vus</string>
++    <string name="alize_pc_someone">PC de \?\?\?</string>
++    <string name="alize_pc_off">Éteindre</string>
++    <string name="alize_select_save">Sauvegarde rapide</string>
++    <string name="alize_select_save_note">Garde ta partie à l\'instant, n\'importe où, même en combat.\nRemplace la précédente. Sauvegarde aussi dans le jeu.</string>
++    <string name="alize_select_load">Recharger</string>
++    <string name="alize_select_load_note">Revient à la sauvegarde rapide. Ce que tu as fait\ndepuis est perdu : appuie deux fois.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -37544,10 +37719,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..97a8c74
+index 0000000..4eb316b
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,204 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -37741,6 +37916,16 @@ index 0000000..97a8c74
 +    <string name="alize_stat_guard">Sp. Def</string>
 +    <string name="alize_stat_speed">Speed</string>
 +    <string name="alize_select_why">Refused by the game. Send a picture of this menu:</string>
++    <string name="alize_dex_open">Open</string>
++    <string name="alize_dex_title">Pokédex</string>
++    <string name="alize_dex_count_caught">Pokémon caught</string>
++    <string name="alize_dex_count_seen">Pokémon seen</string>
++    <string name="alize_pc_someone">Someone\'s PC</string>
++    <string name="alize_pc_off">Turn off</string>
++    <string name="alize_select_save">Quick save</string>
++    <string name="alize_select_save_note">Keeps the game as it is right now, even in a battle.\nReplaces the last one. Save in the game too.</string>
++    <string name="alize_select_load">Reload</string>
++    <string name="alize_select_load_note">Back to the quick save. What you did since\nis lost: press twice.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
