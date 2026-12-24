@@ -33833,7 +33833,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
-index abd7cd1..a532066 100644
+index abd7cd1..50cf814 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
 @@ -49,6 +49,13 @@ class CitraApplication : Application() {
@@ -33850,6 +33850,14 @@ index abd7cd1..a532066 100644
          // Stars Deluxe: after a crash or ANR, write Download/StarsDeluxe-crash.txt (once per exit).
          org.citra.citra_emu.utils.StarsCrashReport.recordLastExit(this)
          application = this
+@@ -75,6 +82,7 @@ class CitraApplication : Application() {
+         NativeLibrary.logDeviceInfo()
+         logDeviceInfo()
+         try {
++            org.citra.citra_emu.overlay.AlizeLook.light = GraphicsUtil.isLightGpu
+             NativeLibrary.setStarsDeviceHints(GraphicsUtil.isXclipse, GraphicsUtil.isLightGpu, GraphicsUtil.isRiskyVulkan)
+         } catch (t: Throwable) {
+             Log.warning("[Stars Deluxe] device hints skipped, stock defaults: $t")
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 index 8cb95dd..9090053 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
@@ -39709,10 +39717,10 @@ index 0000000..b1744fa
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..b44d8d2
+index 0000000..d3a6584
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,427 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -39933,6 +39941,7 @@ index 0000000..b44d8d2
 +
 +    private fun poll() {
 +        pollMoves()
++        org.citra.citra_emu.utils.AlizeHealth.look(context)
 +        val status = NativeLibrary.watchStatus()
 +        if (step >= 0) {
 +            if (sampling && status[0] == 0L) {
@@ -40797,10 +40806,10 @@ index 0000000..82494ca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt
 new file mode 100644
-index 0000000..f13d4ca
+index 0000000..20db088
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,214 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -40835,13 +40844,16 @@ index 0000000..f13d4ca
 +    /** Set on a phone that has enough to do: nothing moves that doesn't have to. */
 +    @Volatile var calm = false
 +
++    /** A lighter phone: everything moves, in fewer pictures. */
++    @Volatile var light = false
++
 +    /** Another picture later, once, however many times it is asked. */
 +    class Beat(private val view: View) {
 +        private val again = Runnable { view.invalidate() }
 +        fun next(ms: Long = 40L) {
 +            if (calm) return
 +            view.removeCallbacks(again)
-+            view.postDelayed(again, ms)
++            view.postDelayed(again, if (light) maxOf(ms * 2, 80L) else ms)
 +        }
 +    }
 +
@@ -42620,7 +42632,7 @@ index 0000000..cecee70
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..63132d4
+index 0000000..f726740
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 @@ -0,0 +1,1305 @@
@@ -42728,7 +42740,7 @@ index 0000000..63132d4
 +
 +    // How long a picture is held back: more on a phone that needs more to read one
 +    @Volatile private var wait = DELAY
-+    private var pace = 1
++    private var pace = if (AlizeLook.light) 2 else 1 // the game itself draws every other time there
 +    private var late = 0f // how long after it was drawn a picture is read, in ms
 +    private var measuredAt = 0L
 +
@@ -42743,7 +42755,7 @@ index 0000000..63132d4
 +            pace = 2 // half of them are enough
 +            NativeLibrary.eyesPace(pace)
 +        } else if (wait < MOST_DELAY) {
-+            wait = (late.toInt() + 24).coerceIn(wait + 8, MOST_DELAY)
++            wait = maxOf(late.toInt() + 24, wait + 8).coerceAtMost(MOST_DELAY)
 +            NativeLibrary.eyesOpen(true, wait)
 +        }
 +        AlizeLook.calm = true
@@ -42817,7 +42829,7 @@ index 0000000..63132d4
 +    private fun lookEarly() {
 +        NativeLibrary.eyesPace(pace)
 +        NativeLibrary.eyesOpen(true, wait)
-+        val me = thread(start = false, name = "AlizeEyes", priority = Thread.MAX_PRIORITY) {
++        val me = thread(start = false, name = "AlizeEyes", priority = if (AlizeLook.light) Thread.NORM_PRIORITY else Thread.MAX_PRIORITY) {
 +            val both = IntArray(720 * 240)
 +            var idle = 0
 +            while (worker === Thread.currentThread()) {
@@ -42839,7 +42851,7 @@ index 0000000..63132d4
 +                        arrived.add(Due(time + wait, seen))
 +                        measure((SystemClock.uptimeMillis() - time).toFloat())
 +                    }
-+                } catch (e: Exception) {
++                } catch (e: Throwable) {
 +                    note("reader: $e")
 +                }
 +            }
@@ -46366,10 +46378,10 @@ index 0000000..4432dd6
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
 new file mode 100644
-index 0000000..dec40b0
+index 0000000..1e3416a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
-@@ -0,0 +1,434 @@
+@@ -0,0 +1,438 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -46769,6 +46781,7 @@ index 0000000..dec40b0
 +        // The first versions had another 60 fps under that number
 +        private fun key(option: Int) = PREF + option + if (option == SMOOTH) "_smooth" else ""
 +        private const val PREF_WIDE = "alize_wide"
++        private const val PREF_LIGHT = "alize_light_smooth_off"
 +        private const val SHOWN = 8
 +        private const val STEP = 17.4f
 +        private const val LEFT = 74f
@@ -46790,13 +46803,16 @@ index 0000000..dec40b0
 +            NativeLibrary.gameOption(-1, 0)
 +        }
 +
-+        /** 60 pictures per second unless turned off; the rest only when asked for. */
-+        private fun usual(option: Int) = if (option == SMOOTH) 1 else 0
++        /** 60 pictures per second unless turned off, or too much for the phone; the rest only when asked for. */
++        private fun usual(option: Int) = if (option == SMOOTH && !AlizeLook.light) 1 else 0
 +
 +        /** What was on the last time. */
 +        fun restore(context: Context) {
 +            NativeLibrary.gameOptionsHold(false)
 +            val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
++            if (AlizeLook.light && !prefs.getBoolean(PREF_LIGHT, false)) { // once: it can be put back on
++                prefs.edit().remove(key(SMOOTH)).putBoolean(PREF_LIGHT, true).apply()
++            }
 +            for (option in SHINY..SMOOTH) {
 +                val value = prefs.getInt(key(option), usual(option))
 +                if (value != 0 || option == SMOOTH) NativeLibrary.gameOption(option, value)
@@ -49668,6 +49684,84 @@ index 0000000..31db952
 +        return id.takeIf { it ushr 48 == 4L }
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeHealth.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeHealth.kt
+new file mode 100644
+index 0000000..803d1bb
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeHealth.kt
+@@ -0,0 +1,72 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import android.app.ActivityManager
++import android.content.Context
++import android.os.Debug
++import android.os.SystemClock
++import java.io.File
++import kotlin.concurrent.thread
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.features.settings.model.BooleanSetting
++import org.citra.citra_emu.features.settings.model.IntSetting
++import org.citra.citra_emu.overlay.AlizeLook
++import org.citra.citra_emu.overlay.AlizePlates
++
++/**
++ * How the game runs: its speed and the memory left, every few seconds, kept in a small file of the
++ * app's own. After a crash it goes at the top of the report (StarsCrashReport), which stays on the
++ * phone until the player sends it to someone.
++ */
++object AlizeHealth {
++    private const val EVERY = 5000L
++    private const val FILE = "alize-last.txt"
++    private val speeds = ArrayDeque<String>()
++    private var next = 0L
++
++    /** While a game runs, from the main thread. */
++    fun look(context: Context) {
++        val now = SystemClock.uptimeMillis()
++        if (now < next) return
++        next = now + EVERY
++        try {
++            val stats = NativeLibrary.getPerfStats()
++            val memory = ActivityManager.MemoryInfo()
++            context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
++            val heap = Runtime.getRuntime()
++            if (speeds.size >= 24) speeds.removeFirst()
++            speeds.addLast(
++                "${(stats[2] * 100).toInt()} % ${stats[1].toInt()} fps, gpu ${(stats[6] * 1000).toInt()} ms, " +
++                    "app ${(heap.totalMemory() - heap.freeMemory()) shr 20} MB, " +
++                    "native ${Debug.getNativeHeapAllocatedSize() shr 20} MB, " +
++                    "free ${memory.availMem shr 20} of ${memory.totalMem shr 20} MB${if (memory.lowMemory) " LOW" else ""}"
++            )
++            val text = buildString {
++                append("Alizé, the last two minutes of the game\n")
++                append("light ${AlizeLook.light}, calm ${AlizeLook.calm}, resolution ${IntSetting.RESOLUTION_FACTOR.int}x, ")
++                append("graphics ${IntSetting.GRAPHICS_API.int}, cpu ${IntSetting.CPU_CLOCK_SPEED.int} %, ")
++                append("accurate ${BooleanSetting.SHADERS_ACCURATE_MUL.boolean}\n")
++                speeds.forEach { append(it).append('\n') }
++                append(AlizePlates.notes().lines().takeLast(60).joinToString("\n")).append('\n')
++            }
++            val file = File(context.applicationContext.filesDir, FILE)
++            thread(name = "AlizeHealth") {
++                try {
++                    file.writeText(text)
++                } catch (e: Exception) {
++                    Log.warning("[AlizeHealth] ${e.message}")
++                }
++            }
++        } catch (t: Throwable) {
++            Log.warning("[AlizeHealth] $t")
++        }
++    }
++
++    fun last(context: Context): String = try {
++        File(context.filesDir, FILE).takeIf { it.exists() }?.readText().orEmpty()
++    } catch (t: Throwable) {
++        ""
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
 index 99a33da..8417180 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
@@ -49826,6 +49920,34 @@ index afc7e1b..7361f96 100644
          return games.toList()
      }
  
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
+index a9a506f..1a3cd17 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
+@@ -37,7 +37,12 @@ object StarsCrashReport {
+         try {
+             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+             val info = lastExitInfo(context) ?: return
+-            if (!StarsCrashText.reportable(info.reason)) return
++            // Alizé: also when Android closed it for want of memory, or a signal did
++            if (!StarsCrashText.reportable(info.reason) && info.reason != StarsCrashText.REASON_LOW_MEMORY &&
++                info.reason != StarsCrashText.REASON_SIGNALED
++            ) {
++                return
++            }
+             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+             if (prefs.getLong(PREF_REPORTED_AT, 0L) == info.timestamp) return
+             // Marked first: if writing the report itself took the process down, the next start
+@@ -48,7 +53,8 @@ object StarsCrashReport {
+             } catch (t: Throwable) {
+                 null to false
+             }
+-            val text = StarsCrashText.format(exitOf(info), device(), trace, cut, System.currentTimeMillis())
++            val text = AlizeHealth.last(context) + "\n" +
++                StarsCrashText.format(exitOf(info), device(), trace, cut, System.currentTimeMillis())
+             write(context, text)
+             android.util.Log.w(TAG, "last exit was ${StarsCrashText.reasonName(info.reason)}: wrote Download/${StarsCrashText.FILE_NAME}")
+         } catch (t: Throwable) {
 diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
 index 251788e..de12d0a 100644
 --- a/src/android/app/src/main/jni/CMakeLists.txt
@@ -52524,7 +52646,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..e56fafa 100644
+index 7b45154..aff823f 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -52569,7 +52691,7 @@ index 7b45154..e56fafa 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +222,478 @@ static bool CheckMicPermission() {
+@@ -208,6 +222,485 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -52618,8 +52740,14 @@ index 7b45154..e56fafa 100644
 +std::atomic<int> watch_state{0};
 +std::atomic<s64> watch_count{0};
 +
-+AlizeWatch::PageMap WatchPages(Core::System& system) {
-+    AlizeWatch::PageMap map(AlizeWatch::PageCount, nullptr);
++/// The same list each time: two megabytes not to be made anew at each look
++const AlizeWatch::PageMap& WatchPages(Core::System& system) {
++    static AlizeWatch::PageMap map(AlizeWatch::PageCount, nullptr); // emulation thread only
++    static std::vector<u32> filled;
++    for (const u32 page : filled) {
++        map[page] = nullptr;
++    }
++    filled.clear();
 +    u64 title_id{};
 +    system.GetAppLoader().ReadProgramId(title_id);
 +    for (const auto& process : system.Kernel().GetProcessList()) {
@@ -52644,6 +52772,7 @@ index 7b45154..e56fafa 100644
 +                const std::size_t page = (base + at) / AlizeWatch::PageSize;
 +                if (page < map.size()) {
 +                    map[page] = host + at;
++                    filled.push_back(static_cast<u32>(page));
 +                }
 +            }
 +        }
@@ -52953,7 +53082,7 @@ index 7b45154..e56fafa 100644
 +    if (now < next) {
 +        return;
 +    }
-+    next = now + std::chrono::milliseconds(hud_on ? 45 : 200);
++    next = now + std::chrono::milliseconds(!hud_on ? 200 : StarsDeviceLight() ? 80 : 45);
 +
 +    if (const int wish = sixty_request.exchange(0)) {
 +        std::string info;
@@ -52985,7 +53114,7 @@ index 7b45154..e56fafa 100644
 +        !cheat_active) {
 +        return;
 +    }
-+    const auto map = WatchPages(system);
++    const auto& map = WatchPages(system);
 +    if (cheat_active) {
 +        CheatTick(system, map);
 +    }
@@ -53048,7 +53177,7 @@ index 7b45154..e56fafa 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +853,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +860,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -53056,7 +53185,7 @@ index 7b45154..e56fafa 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1411,369 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1418,369 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -75933,6 +76062,22 @@ index 3773d37..726984d 100644
      std::vector<Frame> swap_chain;
      std::queue<Frame*> free_queue;
      std::queue<Frame*> present_queue;
+diff --git a/src/video_core/shader/generator/glsl_shader_decompiler.cpp b/src/video_core/shader/generator/glsl_shader_decompiler.cpp
+index d2f4ac2..2df6aca 100644
+--- a/src/video_core/shader/generator/glsl_shader_decompiler.cpp
++++ b/src/video_core/shader/generator/glsl_shader_decompiler.cpp
+@@ -830,8 +830,9 @@ private:
+             shader.AddLine("vec4 sanitize_mul(vec4 lhs, vec4 rhs) {{");
+             ++shader.scope;
+             shader.AddLine("vec4 product = lhs * rhs;");
+-            shader.AddLine("return mix(product, mix(mix(vec4(0.0), product, isnan(rhs)), product, "
+-                           "isnan(lhs)), isnan(product));");
++            // Alizé: one test in place of three. What was no number before the product becomes 0
++            // too, which no game counts on, and the lighter GPUs have far less to do
++            shader.AddLine("return mix(product, vec4(0.0), isnan(product));");
+             --shader.scope;
+             shader.AddLine("}}\n");
+         }
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
 index 68b3902..3083602 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp
