@@ -41344,10 +41344,10 @@ index 0000000..cecee70
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..933b18c
+index 0000000..63132d4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1308 @@
+@@ -0,0 +1,1305 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41886,23 +41886,20 @@ index 0000000..933b18c
 +        return if (from < 0) 0 else to - from
 +    }
 +
-+    private fun deep(p: Int) = Color.red(p) < 95 && Color.blue(p) > 112 &&
-+        Color.blue(p) - Color.red(p) > 55 && Color.blue(p) >= Color.green(p) + 22
-+
 +    /**
 +     * The blue band along the bottom that tells what happens in a battle; a lower one asks what to
-+     * do. Both are seen through a little: other colours over another picture.
++     * do. What is behind shows through towards its lower end (bright grass makes it green there), hardly
++     * in its first rows, over the letters: one colour from side to side.
 +     */
 +    private fun message(): TextBox? {
-+        if (intArrayOf(2, 8, 60, 200, 340, 390, 396).any { !deep(at(it, 236)) }) return null
-+        val ends = intArrayOf(2, 8, 390, 396)
-+        if (ends.all { near(at(it, 200), 72, 150, 158, 34) && near(at(it, 216), 64, 130, 165, 34) }) {
++        fun across(y: Int, room: Int) = (4..396 step 8).count { near(at(it, y), 74, 151, 158, room) } >= 43 // of 50
++        if (across(200, 26)) {
 +            return TextBox(
 +                10, 390, 196, 239, mark(340, 398, 205, 238), ink(12, 380, 203, ::light),
 +                ink(12, 380, 222, ::light), null
 +            )
 +        }
-+        if (ends.all { near(at(it, 216), 72, 150, 158, 24) && near(at(it, 226), 64, 140, 164, 26) }) {
++        if (across(216, 22)) {
 +            return TextBox(
 +                10, 390, LOW_BAND, 239, mark(340, 398, 212, 238), ink(12, 380, 219, ::light), 0, null
 +            )
@@ -43592,10 +43589,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..387fe94
+index 0000000..4432dd6
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1491 @@
+@@ -0,0 +1,1495 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -43823,6 +43820,7 @@ index 0000000..387fe94
 +
 +    private val talk = AlizeTalk(menu::asks, menu::names)
 +    private var bandSeenAt = 0L
++    private var lastBand: AlizePlates.TextBox? = null
 +    private var lastSeen: AlizePlates.Seen? = null
 +
 +    /** The battle's message to show, once it is known where they are. */
@@ -43840,6 +43838,7 @@ index 0000000..387fe94
 +        val battleRawAt = talk.since
 +        now?.band?.let {
 +            bandSeenAt = time
++            lastBand = it
 +            // The game is at the next one: what is written there says nothing about ours
 +            return if (menu.inBattle && talk.late) {
 +                AlizePlates.TextBox(it.left, it.right, it.top, it.bottom, false, -1, -1, null)
@@ -43852,10 +43851,12 @@ index 0000000..387fe94
 +        ) {
 +            return null
 +        }
++        // A picture or two without it, in a flash of light: still there
++        if (time - bandSeenAt < 220L && bandSeenAt >= battleRawAt) lastBand?.let { return it }
 +        val since = time - battleRawAt
 +        val seen = bandSeenAt >= battleRawAt - 40L
 +        val long = if (seen) 500L + battleRaw.length * 22L else (1100L + battleRaw.length * 38L).coerceAtMost(6000L)
-+        return if (since in (if (seen) 0L else 130L)..long) UNREAD else null
++        return if (since in 0L..long) UNREAD else null
 +    }
 +
 +    private fun showTexts(now: AlizePlates.Seen?, fresh: Boolean) {
@@ -45965,10 +45966,10 @@ index 0000000..4cbe1e5
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..231cb49
+index 0000000..20af245
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,466 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -46012,6 +46013,8 @@ index 0000000..231cb49
 +    private var drawnAt = 0L
 +    private var firm = false // the message is known from its place
 +    private var doubted = "" // one that wasn't, all the same
++    private var guessed = "" // one that is likely, though it doesn't fit what was read
++    private val told get() = firm || (message != null && message?.raw == guessed)
 +    private val refused = HashSet<String>() // don't fit the box that is up
 +    private val read = HashMap<String, AlizeMessage>()
 +
@@ -46053,6 +46056,7 @@ index 0000000..231cb49
 +            message = null
 +            source = 0L
 +            misfit = 0
++            guessed = ""
 +            lastInk = 0
 +            typedAt = now
 +            lostAt = 0L
@@ -46088,6 +46092,7 @@ index 0000000..231cb49
 +                whose = sideOf(sure.raw)
 +            }
 +            firm = message != null
++            doubted = ""
 +        } else {
 +            firm = false
 +        }
@@ -46098,16 +46103,20 @@ index 0000000..231cb49
 +        }
 +        message?.let {
 +            if (first > 0 && fresh) misfit = if (it.canBe(first, second, ::gameWidth)) 0 else misfit + 1
-+            if (firm && misfit > 90) { // it is another place after all
++            // Something else that was just said fits what is written: it is another place after all
++            val better = firm && misfit > 12 && choose(texts, 0L, first, second, now)
++                ?.let { o -> o.raw != it.raw && o.age < 3000L } == true
++            if (better) {
 +                doubted = it.raw
 +                message = null
 +                misfit = 0
-+            } else if (!firm && (misfit > 2 || it.wrong)) {
++            } else if (!firm && it.raw != guessed && (misfit > 2 || it.wrong)) {
 +                refused.add(it.raw)
 +                message = null
 +                misfit = 0
 +            }
 +        }
++        if (guessed.isNotEmpty() && message?.raw == guessed && choose(texts, likely, first, second, now) != null) message = null
 +        if (message == null && (sure == null || sure.raw == doubted)) choose(texts, likely, first, second, now)?.let {
 +            val again = AlizeMessage(it.raw)
 +            message = again
@@ -46115,6 +46124,16 @@ index 0000000..231cb49
 +            lastRaw = it.raw
 +            shownPage = -1
 +            whose = if (inBattle) sideOf(it.raw) else 0
++        }
++        // Nothing fits, and the game has written: what it said last is the most likely, not its own letters
++        if (inBattle && message == null && lostAt != 0L && now - lostAt > 250L) {
++            texts.firstOrNull { it.age < 3000L && it.raw.length > 8 && it.raw.any { c -> c in ".!?…" } }?.let {
++                message = AlizeMessage(it.raw)
++                source = it.at
++                shownPage = -1
++                whose = sideOf(it.raw)
++                guessed = it.raw
++            }
 +        }
 +        if (fresh && first >= 0) message?.seen(newBox.mark, first, second, ::gameWidth)
 +        message?.let {
@@ -46164,7 +46183,7 @@ index 0000000..231cb49
 +        // Something is written that isn't in memory as we know it: better the game's than nothing
 +        if (m == null && lostAt != 0L && SystemClock.uptimeMillis() - lostAt > 450L) return
 +        if (m == null && b.first < 0 && SystemClock.uptimeMillis() - openedAt > 1500L) return
-+        if (m != null && m.wrong && !firm) return
++        if (m != null && m.wrong && !told) return
 +        val scale = width / 400f
 +        canvas.save()
 +        canvas.scale(scale, scale)
@@ -46183,7 +46202,7 @@ index 0000000..231cb49
 +        val first = if (inBattle) 209f else if (lines.size > 1) area.top + 23.5f else area.centerY() + 4.6f
 +        if (inBattle) {
 +            battleCard(canvas, lines, shown, if (b.top >= AlizePlates.LOW_BAND) 219f else 211f)
-+        } else if (b.first >= 0 || firm) {
++        } else if (b.first >= 0 || told) {
 +            val size = sizeFor(lines, room) // the same for both lines
 +            var before = 0
 +            lines.forEachIndexed { i, line ->
@@ -46222,7 +46241,7 @@ index 0000000..231cb49
 +            }
 +            return low
 +        }
-+        val unread = b.first < 0 || (firm && (m.wrong || misfit > 3))
++        val unread = b.first < 0 || (told && (m.wrong || misfit > 3))
 +        if (unread) { // in our own time
 +            written = minOf(all.toFloat(), written + ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f) * (if (inBattle) 95f else 48f))
 +            drawnAt = now
@@ -46233,7 +46252,7 @@ index 0000000..231cb49
 +            }
 +            return written < all || m.page < m.pages.size - 1
 +        }
-+        if (inBattle && firm) { // known from the game's memory: no need to spell it out of its picture
++        if (inBattle && told) { // known from the game's memory: no need to spell it out of its picture
 +            val dt = ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f)
 +            drawnAt = now
 +            written = minOf(all.toFloat(), written + dt * 95f)
