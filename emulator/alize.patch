@@ -12,7 +12,7 @@ index 194b968..8341e6a 100644
          targetSdk = 37
          versionCode = autoVersion
 diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
-index 3927a80..e1b701a 100644
+index 3927a80..9fafa8e 100644
 --- a/src/android/app/src/main/AndroidManifest.xml
 +++ b/src/android/app/src/main/AndroidManifest.xml
 @@ -27,6 +27,8 @@
@@ -24,6 +24,23 @@ index 3927a80..e1b701a 100644
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+@@ -79,6 +81,16 @@
+ 
+         </activity>
+ 
++        <!-- Alizé: the Bank, away from the emulator: its engine brings a runtime of its own -->
++        <activity
++            android:name="org.citra.citra_emu.bank.BankActivity"
++            android:process=":bank"
++            android:exported="false"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
++            android:launchMode="singleTask"
++            android:theme="@style/Theme.Citra.Main"
++            android:label="@string/alize_bank"/>
++
+         <activity
+             android:name="org.citra.citra_emu.features.cheats.ui.CheatsActivity"
+             android:exported="false"
 diff --git a/src/android/app/src/main/assets/battle/dex6.json b/src/android/app/src/main/assets/battle/dex6.json
 new file mode 100644
 index 0000000..a419b93
@@ -33230,6 +33247,24 @@ Re)RDz-E6f&6*#Ka1#m&*b0+`*
 literal 0
 HcmV?d00001
 
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
+index abd7cd1..a532066 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
+@@ -49,6 +49,13 @@ class CitraApplication : Application() {
+ 
+     override fun onCreate() {
+         super.onCreate()
++        // Alizé: the Bank's own process needs files and pictures, nothing of the emulator
++        if (getProcessName().endsWith(":bank")) {
++            application = this
++            documentsTree = DocumentsTree()
++            System.loadLibrary("citra-android") // for the log
++            return
++        }
+         // Stars Deluxe: after a crash or ANR, write Download/StarsDeluxe-crash.txt (once per exit).
+         org.citra.citra_emu.utils.StarsCrashReport.recordLastExit(this)
+         application = this
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 index 8cb95dd..31d9476 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
@@ -33362,10 +33397,30 @@ index 8cb95dd..31d9476 100644
          hookLibDir: String?,
          customDriverDir: String?,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-index d1f7376..cfe208f 100644
+index d1f7376..30ead3c 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-@@ -510,13 +510,13 @@ class EmulationActivity : AppCompatActivity() {
+@@ -141,6 +141,11 @@ class EmulationActivity : AppCompatActivity() {
+ 
+         super.onCreate(savedInstanceState)
+ 
++        // Alizé: the Bank writes no save while a game has it, nor a game starts while it does
++        if (!org.citra.citra_emu.bank.BankFiles.plays(this)) {
++            android.widget.Toast.makeText(this, R.string.alize_bank_busy, android.widget.Toast.LENGTH_LONG).show()
++        }
++
+         NativeLibrary.initMultiplayer()
+ 
+         secondaryDisplayManager = SecondaryDisplay(this)
+@@ -268,6 +273,7 @@ class EmulationActivity : AppCompatActivity() {
+         secondaryDisplayManager.releaseVD()
+ 
+         super.onDestroy()
++        if (isFinishing) org.citra.citra_emu.bank.BankFiles.stopped()
+     }
+ 
+     override fun onRequestPermissionsResult(
+@@ -510,13 +516,13 @@ class EmulationActivity : AppCompatActivity() {
          }
  
          // Circle-Pad and C-Stick status
@@ -33381,7 +33436,7 @@ index d1f7376..cfe208f 100644
              input.descriptor,
              NativeLibrary.ButtonType.STICK_C,
              axisValuesCStick[0],
-@@ -525,7 +525,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -525,7 +531,7 @@ class EmulationActivity : AppCompatActivity() {
  
          // Triggers L/R and ZL/ZR
          if (isTriggerPressedLMapped) {
@@ -33390,7 +33445,7 @@ index d1f7376..cfe208f 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.TRIGGER_L,
                  if (isTriggerPressedL) {
-@@ -536,7 +536,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -536,7 +542,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedRMapped) {
@@ -33399,7 +33454,7 @@ index d1f7376..cfe208f 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.TRIGGER_R,
                  if (isTriggerPressedR) {
-@@ -547,7 +547,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -547,7 +553,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedZLMapped) {
@@ -33408,7 +33463,7 @@ index d1f7376..cfe208f 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.BUTTON_ZL,
                  if (isTriggerPressedZL) {
-@@ -558,7 +558,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -558,7 +564,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedZRMapped) {
@@ -33417,7 +33472,7 @@ index d1f7376..cfe208f 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.BUTTON_ZR,
                  if (isTriggerPressedZR) {
-@@ -571,72 +571,72 @@ class EmulationActivity : AppCompatActivity() {
+@@ -571,72 +577,72 @@ class EmulationActivity : AppCompatActivity() {
  
          // Work-around to allow D-pad axis to be bound to emulated buttons
          if (axisValuesDPad[0] == 0f) {
@@ -33779,6 +33834,1514 @@ index 0000000..11f90ce
 +        }
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt
+new file mode 100644
+index 0000000..b36f82e
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt
+@@ -0,0 +1,523 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.bank
++
++import android.content.Context
++import android.content.Intent
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.text.Editable
++import android.text.InputType
++import android.text.TextWatcher
++import android.view.View
++import android.view.ViewGroup
++import android.widget.ArrayAdapter
++import android.widget.EditText
++import android.widget.FrameLayout
++import android.widget.LinearLayout
++import android.widget.ListView
++import androidx.activity.OnBackPressedCallback
++import androidx.appcompat.app.AlertDialog
++import androidx.appcompat.app.AppCompatActivity
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.core.view.WindowInsetsControllerCompat
++import com.google.android.material.dialog.MaterialAlertDialogBuilder
++import java.util.Locale
++import java.util.concurrent.Executors
++import org.citra.citra_emu.R
++import org.citra.citra_emu.overlay.AlizeSounds
++import org.json.JSONArray
++import org.json.JSONObject
++
++/**
++ * The Bank, in a process of its own (see the manifest): the engine and a running game never share one.
++ * What is done is only in memory until "Save".
++ */
++class BankActivity : AppCompatActivity(), BankView.Host {
++    private val worker = Executors.newSingleThreadExecutor()
++    private val main = Handler(Looper.getMainLooper())
++    private lateinit var files: BankFiles
++    private lateinit var view: BankView
++    private lateinit var sheet: BankSheet
++    private var games: List<BankGame> = emptyList() // those with a save
++    private val read = HashMap<BankGame, ByteArray>() // as they were when opened
++    private val touched = HashSet<String>()
++    private var shown: Spot? = null
++    private var one: JSONObject? = null
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        setTheme(R.style.Theme_Citra_Main)
++        super.onCreate(null)
++        WindowCompat.setDecorFitsSystemWindows(window, false)
++        WindowInsetsControllerCompat(window, window.decorView).apply {
++            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
++            hide(WindowInsetsCompat.Type.systemBars())
++        }
++        BankEngine.language = Locale.getDefault().language.takeIf { it in setOf("fr", "de", "es", "it", "ja", "ko") } ?: "en"
++        files = BankFiles(this)
++        view = BankView(this, this)
++        sheet = BankSheet(this, ::change) { hideSheet() }
++        sheet.visibility = View.GONE
++        setContentView(FrameLayout(this).apply {
++            val all = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
++            addView(view, all)
++            addView(sheet, FrameLayout.LayoutParams(all))
++            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
++                val c = insets.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.systemBars())
++                view.clearOf(c.left, c.top, c.right, c.bottom)
++                sheet.clearOf(c.left, c.top, c.right, c.bottom)
++                insets
++            }
++        })
++        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
++            override fun handleOnBackPressed() {
++                when {
++                    sheet.visibility == View.VISIBLE -> hideSheet()
++                    view.chosen != null -> view.choose(null)
++                    else -> leave()
++                }
++            }
++        })
++        AlizeSounds.prepare()
++        open()
++    }
++
++    override fun onDestroy() {
++        worker.shutdown()
++        super.onDestroy()
++    }
++
++    // Work off the main thread, one thing after the other
++
++    private fun <T> work(wait: Int = 0, job: () -> T, done: (T) -> Unit) {
++        if (wait != 0) view.waiting = getString(wait)
++        if (worker.isShutdown) return
++        worker.execute {
++            val result = runCatching(job)
++            main.post {
++                if (isDestroyed) return@post
++                view.waiting = ""
++                result.onSuccess(done).onFailure(::refused)
++            }
++        }
++    }
++
++    private fun words(why: String) = when (why) {
++        "egg" -> R.string.alize_bank_no_egg
++        "back" -> R.string.alize_bank_no_back
++        "species" -> R.string.alize_bank_no_species
++        "move" -> R.string.alize_bank_no_move
++        "item" -> R.string.alize_bank_no_item
++        "last" -> R.string.alize_bank_no_last
++        "full" -> R.string.alize_bank_no_room
++        "locked" -> R.string.alize_bank_no_locked
++        "evs" -> R.string.alize_bank_no_evs_sum
++        "playing" -> R.string.alize_bank_playing
++        "changed" -> R.string.alize_bank_changed
++        "write" -> R.string.alize_bank_no_write
++        "damaged" -> R.string.alize_bank_damaged
++        "check" -> R.string.alize_bank_no_check
++        else -> R.string.alize_bank_bug
++    }
++
++    private fun refused(e: Throwable) {
++        val why = (e as? BankEngine.Refused)?.why ?: "bug"
++        val text = getString(words(why))
++        AlizeSounds.play(AlizeSounds.BACK)
++        if (why in setOf("playing", "changed", "write", "damaged", "check") || words(why) == R.string.alize_bank_bug) {
++            val more = (e as? BankEngine.Refused)?.detail?.lineSequence()?.take(4)?.joinToString("\n") ?: e.toString()
++            tell(R.string.alize_bank, if (words(why) == R.string.alize_bank_bug || why == "write") "$text\n\n$more" else text)
++        } else {
++            view.say(text)
++        }
++    }
++
++    private fun dialog() = MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++
++    private fun tell(title: Int, text: String, then: () -> Unit = {}) {
++        dialog().setTitle(title).setMessage(text).setPositiveButton(android.R.string.ok, null).setOnDismissListener { then() }.show()
++    }
++
++    private fun sure(title: Int, text: String, yes: Int, go: () -> Unit) {
++        dialog().setTitle(title).setMessage(text).setNegativeButton(android.R.string.cancel, null)
++            .setPositiveButton(yes) { _, _ -> go() }.show()
++    }
++
++    // Opening
++
++    private class Opened(val games: List<BankGame>, val broken: List<BankGame>, val putBack: Boolean)
++
++    private fun open(now: String? = null, box: Int = 0) {
++        read.clear()
++        touched.clear()
++        view.changed = false
++        view.choose(null)
++        work(R.string.alize_bank_opening, {
++            if (!BankEngine.ready) throw BankEngine.Refused("bug", "libalizebank.so")
++            val back = files.putBack(ALL)
++            BankEngine.load(BankEngine.BANK, files.readBank())
++            val good = ArrayList<BankGame>()
++            val broken = ArrayList<BankGame>()
++            for (g in ALL) {
++                val data = files.read(g) ?: continue
++                try {
++                    BankEngine.load(g.id, data)
++                    read[g] = data
++                    good += g
++                } catch (e: BankEngine.Refused) {
++                    broken += g
++                }
++            }
++            Opened(good, broken, back)
++        }) { o ->
++            games = o.games
++            val first = o.games.firstOrNull { it.id == now } ?: o.games.firstOrNull()
++            val boxes = BankEngine.ask("about", "name" to BankEngine.BANK).getInt("boxes")
++            view.bank = Side(BankEngine.BANK, getString(R.string.alize_bank), boxes, view.bank?.box ?: 0)
++            if (first != null) take(first, box) else view.game = null
++            refresh()
++            when {
++                o.putBack -> tell(R.string.alize_bank, getString(R.string.alize_bank_was_put_back))
++                first == null -> tell(R.string.alize_bank, getString(R.string.alize_bank_no_save))
++                o.broken.isNotEmpty() -> tell(R.string.alize_bank, getString(R.string.alize_bank_skipped, o.broken.joinToString { getString(it.title) }))
++            }
++        }
++    }
++
++    private fun take(g: BankGame, box: Int) {
++        val about = BankEngine.ask("about", "name" to g.id)
++        view.game = Side(g.id, getString(g.title), about.getInt("boxes"), box.coerceIn(-1, about.getInt("boxes") - 1))
++    }
++
++    private fun fill(side: Side) {
++        val json = BankEngine.ask("box", "name" to side.name, "box" to side.box)
++        side.title = if (side.box < 0) getString(R.string.alize_cmd_team)
++        else json.getString("title").ifEmpty { getString(R.string.alize_bank_box, side.box + 1) }
++        val all = json.getJSONArray("slots")
++        side.slots = List(all.length()) { all.optJSONObject(it)?.let(::Resident) }
++    }
++
++    /** Quick enough for the main thread: a box is read in a few milliseconds. */
++    private fun refresh() {
++        try {
++            view.game?.let(::fill)
++            view.bank?.let(::fill)
++        } catch (e: Exception) {
++            refused(e)
++        }
++        view.invalidate()
++    }
++
++    // The view's requests
++
++    override fun turn(side: Side, by: Int) {
++        val n = side.boxes - side.least
++        side.box = side.least + (side.box - side.least + by + n) % n
++        AlizeSounds.play(AlizeSounds.MOVE)
++        refresh()
++    }
++
++    override fun chooseBox(side: Side) {
++        val names = (side.least until side.boxes).map { b ->
++            if (b < 0) getString(R.string.alize_cmd_team)
++            else BankEngine.ask("box", "name" to side.name, "box" to b).let { j ->
++                val all = j.getJSONArray("slots")
++                val n = (0 until all.length()).count { !all.isNull(it) }
++                j.getString("title").ifEmpty { getString(R.string.alize_bank_box, b + 1) } + "  ·  $n/30"
++            }
++        }.toTypedArray()
++        val d = dialog().setTitle(R.string.alize_bank_which_box).setItems(names) { _, i ->
++            side.box = side.least + i
++            refresh()
++        }
++        if (side.name == BankEngine.BANK) d.setNeutralButton(R.string.alize_bank_rename) { _, _ ->
++            type(R.string.alize_bank_rename, side.title, false) {
++                BankEngine.ask("rename", "box" to side.box, "text" to it.trim())
++                touched += BankEngine.BANK
++                view.changed = true
++                refresh()
++            }
++        }
++        d.show()
++    }
++
++    override fun chooseGame() {
++        if (games.size < 2) return
++        dialog().setTitle(R.string.alize_bank_which_game).setItems(games.map { getString(it.title) }.toTypedArray()) { _, i ->
++            take(games[i], 0)
++            view.choose(null)
++            refresh()
++        }.show()
++    }
++
++    private fun json(s: Spot) = JSONObject().put("name", s.name).put("box", s.box).put("slot", s.slot)
++
++    private fun done(names: Collection<String>, where: Spot?) {
++        touched += names
++        view.changed = true
++        AlizeSounds.play(AlizeSounds.OK)
++        if (where != null) view.arrived(where) else view.choose(null)
++        refresh()
++    }
++
++    /** One that has been in the seventh generation can only come back as it was: that is asked first. */
++    private fun orAsBefore(e: Throwable, again: () -> Unit) {
++        if ((e as? BankEngine.Refused)?.why == "before") sure(R.string.alize_bank_before_title, getString(R.string.alize_bank_before), R.string.alize_bank_before_yes, again)
++        else refused(e)
++    }
++
++    override fun move(from: Spot, to: Spot) = move(from, to, false)
++
++    private fun move(from: Spot, to: Spot, before: Boolean) {
++        try {
++            BankEngine.ask("move", "from" to json(from), "to" to json(to), "before" to before)
++            done(setOf(from.name, to.name, BankEngine.BANK), to)
++        } catch (e: Exception) {
++            orAsBefore(e) { move(from, to, true) }
++        }
++    }
++
++    override fun send(from: Spot) = send(from, false)
++
++    private fun send(from: Spot, before: Boolean) {
++        val to = (if (from.name == BankEngine.BANK) view.game else view.bank) ?: return
++        try {
++            val at = BankEngine.ask("send", "from" to json(from), "to" to to.name, "box" to to.box.coerceAtLeast(0), "before" to before)
++            to.box = at.getInt("box")
++            done(setOf(from.name, to.name, BankEngine.BANK), Spot(to.name, to.box, at.getInt("slot")))
++        } catch (e: Exception) {
++            orAsBefore(e) { send(from, true) }
++        }
++    }
++
++    override fun sendAll() {
++        val from = view.game ?: return
++        val to = view.bank ?: return
++        if (from.box < 0) return view.say(getString(R.string.alize_bank_not_team))
++        val n = from.slots.count { it != null }
++        if (n == 0) return view.say(getString(R.string.alize_bank_empty))
++        sure(R.string.alize_bank_send_box, getString(R.string.alize_bank_send_sure, n, from.title), R.string.alize_bank_send) {
++            var stayed = 0
++            var why = ""
++            from.slots.forEachIndexed { i, r ->
++                if (r == null) return@forEachIndexed
++                try {
++                    val at = BankEngine.ask("send", "from" to json(Spot(from.name, from.box, i)), "to" to to.name, "box" to to.box)
++                    to.box = at.getInt("box")
++                } catch (e: BankEngine.Refused) {
++                    stayed++
++                    why = getString(words(e.why))
++                }
++            }
++            if (stayed < n) done(setOf(from.name, to.name), null)
++            if (stayed > 0) view.say(getString(R.string.alize_bank_stayed, stayed, why))
++        }
++    }
++
++    override fun save() {
++        val saves = games.filter { it.id in touched }
++        sure(
++            R.string.alize_bank_save, getString(R.string.alize_bank_save_sure, saves.joinToString("\n") { "• " + getString(it.title) }.ifEmpty { "• " + getString(R.string.alize_bank) }),
++            R.string.alize_bank_save
++        ) {
++            work(R.string.alize_bank_saving, {
++                val out = saves.associateWith { BankEngine.export(it.id) }
++                files.commit(out, read.filterKeys { it in out.keys }, BankEngine.export(BankEngine.BANK))
++                out
++            }) { out ->
++                read.putAll(out)
++                touched.clear()
++                view.changed = false
++                AlizeSounds.play(AlizeSounds.OPEN)
++                view.say(getString(R.string.alize_bank_saved))
++            }
++        }
++    }
++
++    override fun more() {
++        dialog().setTitle(R.string.alize_bank).setItems(
++            arrayOf(getString(R.string.alize_bank_copies), getString(R.string.alize_bank_help), getString(R.string.alize_bank_about))
++        ) { _, i ->
++            when (i) {
++                0 -> copies()
++                1 -> tell(R.string.alize_bank_help, getString(R.string.alize_bank_help_text))
++                else -> tell(R.string.alize_bank_about, getString(R.string.alize_bank_about_text))
++            }
++        }.show()
++    }
++
++    private fun copies() {
++        val all = files.copies().groupBy { it.at }.toList()
++        if (all.isEmpty()) return view.say(getString(R.string.alize_bank_no_copies))
++        val names = all.map { (at, list) ->
++            val who = list.mapNotNull { c -> ALL.firstOrNull { it.id == c.id } }.joinToString { getString(it.title) }
++            BankFiles.dateOf(at) + "\n" + who.ifEmpty { getString(R.string.alize_bank) }
++        }.toTypedArray()
++        dialog().setTitle(R.string.alize_bank_copies).setItems(names) { _, i ->
++            sure(R.string.alize_bank_copies, getString(R.string.alize_bank_restore_sure, BankFiles.dateOf(all[i].first)), R.string.alize_bank_restore) {
++                val game = view.game
++                work(R.string.alize_bank_saving, { files.restore(all[i].second.first(), ALL) }) {
++                    open(game?.name, game?.box ?: 0)
++                    view.say(getString(R.string.alize_bank_restored))
++                }
++            }
++        }.show()
++    }
++
++    override fun leave() {
++        if (!view.changed) return finish()
++        dialog().setTitle(R.string.alize_bank_leave_title).setMessage(R.string.alize_bank_leave)
++            .setNegativeButton(R.string.alize_bank_stay, null)
++            .setPositiveButton(R.string.alize_bank_leave_yes) { _, _ -> finish() }.show()
++    }
++
++    // One Pokémon
++
++    override fun show(spot: Spot) {
++        work(0, { BankEngine.ask("one", *spot.parts()) }) {
++            AlizeSounds.play(AlizeSounds.OPEN)
++            shown = spot
++            one = it
++            sheet.show(it)
++        }
++    }
++
++    private fun Spot.parts() = arrayOf<Pair<String, Any>>("name" to name, "box" to box, "slot" to slot)
++
++    private fun hideSheet() {
++        AlizeSounds.play(AlizeSounds.BACK)
++        sheet.visibility = View.GONE
++        refresh()
++    }
++
++    private fun edit(key: String, value: Any) {
++        val spot = shown ?: return
++        work(0, { BankEngine.ask("edit", *spot.parts(), "set" to JSONObject().put(key, value)) }) {
++            touched += spot.name
++            view.changed = true
++            AlizeSounds.play(AlizeSounds.OK)
++            one = it
++            sheet.show(it)
++        }
++    }
++
++    private fun change(what: String) {
++        val m = one ?: return
++        val spot = shown ?: return
++        when {
++            what == "why" -> tell(R.string.alize_bank_not_legal, m.getString("why"))
++            m.getBoolean("egg") -> view.say(getString(R.string.alize_bank_no_egg))
++            what == "nickname" -> type(R.string.alize_bank_nickname, m.getString("name"), false) { edit("nickname", it.trim()) }
++            what == "level" -> type(R.string.alize_bank_level, m.getInt("level").toString(), true) { t -> t.toIntOrNull()?.let { edit("level", it.coerceIn(1, 100)) } }
++            what == "friendship" -> type(R.string.alize_bank_friendship, m.getInt("friendship").toString(), true) { t -> t.toIntOrNull()?.let { edit("friendship", it.coerceIn(0, 255)) } }
++            what == "shiny" -> edit("shiny", !m.getBoolean("shiny"))
++            what == "nature" -> pick(R.string.alize_bank_nature, "natures", spot, false) { edit("nature", it) }
++            what == "item" -> pick(R.string.alize_bank_item, "items", spot, true) { edit("item", it) }
++            what == "ability" -> {
++                val names = m.getJSONArray("abilities")
++                val all = List(names.length()) { names.getString(it) }
++                dialog().setTitle(R.string.alize_bank_ability).setItems(all.toTypedArray()) { _, i -> edit("ability", i) }.show()
++            }
++            what == "ivs" -> edit("ivs", JSONArray(List(6) { 31 }))
++            what == "evs" -> edit("evs", JSONArray(List(6) { 0 }))
++            what.startsWith("move") -> {
++                val i = what.last() - '0'
++                pick(R.string.alize_bank_moves, "moves", spot, true) { id ->
++                    val moves = m.getJSONArray("moves")
++                    edit("moves", JSONArray(List(4) { if (it == i) id else moves.getJSONObject(it).getInt("id") }.let { l -> l.filter { it != 0 } + l.filter { it == 0 } }))
++                }
++            }
++            what.startsWith("stat") -> {
++                val i = what.last() - '0'
++                val names = arrayOf("IV", "EV")
++                dialog().setTitle(R.string.alize_bank_stats).setItems(names) { _, k ->
++                    val key = if (k == 0) "ivs" else "evs"
++                    val all = m.getJSONArray(key)
++                    type(R.string.alize_bank_stats, all.getInt(i).toString(), true) { t ->
++                        t.toIntOrNull()?.let { v -> edit(key, JSONArray(List(6) { if (it == i) v.coerceIn(0, if (k == 0) 31 else 252) else all.getInt(it) })) }
++                    }
++                }.show()
++            }
++        }
++    }
++
++    // Dialogs
++
++    private fun margin(v: View) = FrameLayout(this).apply {
++        val d = (20 * resources.displayMetrics.density).toInt()
++        setPadding(d, d / 3, d, 0)
++        addView(v)
++    }
++
++    private fun type(title: Int, now: String, number: Boolean, then: (String) -> Unit) {
++        val text = EditText(this).apply {
++            setText(now)
++            selectAll()
++            setTextColor(0xFFFFFFFF.toInt())
++            isSingleLine = true
++            inputType = if (number) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
++        }
++        dialog().setTitle(title).setView(margin(text)).setNegativeButton(android.R.string.cancel, null)
++            .setPositiveButton(android.R.string.ok) { _, _ ->
++                try {
++                    then(text.text.toString())
++                } catch (e: Exception) {
++                    refused(e)
++                }
++            }.show()
++        text.requestFocus()
++    }
++
++    /** One of a long list, narrowed by what is typed. */
++    private fun pick(title: Int, of: String, spot: Spot, none: Boolean, then: (Int) -> Unit) {
++        work(0, { BankEngine.ask("names", "of" to of, *spot.parts()) }) { json ->
++            val list = json.getJSONArray("names")
++            val all = List(list.length()) { list.getJSONObject(it).let { e -> e.getInt("id") to e.getString("name") } }
++                .let { if (none) listOf(0 to "–") + it else it }
++            var some = all
++            val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, some.map { it.second }.toMutableList())
++            val view = ListView(this).apply { this.adapter = adapter }
++            val search = EditText(this).apply {
++                hint = getString(R.string.alize_bank_search)
++                setTextColor(0xFFFFFFFF.toInt())
++                setHintTextColor(0x90FFFFFF.toInt())
++                isSingleLine = true
++            }
++            fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
++            search.addTextChangedListener(object : TextWatcher {
++                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
++                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
++                override fun afterTextChanged(s: Editable?) {
++                    val wanted = plain(s.toString().trim())
++                    some = all.filter { wanted in plain(it.second) }
++                    adapter.clear()
++                    adapter.addAll(some.map { it.second })
++                }
++            })
++            val d: AlertDialog = dialog().setTitle(title).setView(margin(LinearLayout(this).apply {
++                orientation = LinearLayout.VERTICAL
++                addView(search)
++                addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (320 * resources.displayMetrics.density).toInt()))
++            })).setNegativeButton(android.R.string.cancel, null).show()
++            view.setOnItemClickListener { _, _, i, _ ->
++                d.dismiss()
++                some.getOrNull(i)?.let { then(it.first) }
++            }
++        }
++    }
++
++    companion object {
++        val ALL = listOf(
++            BankGame("us", R.string.alize_game_us, 0x1B5000L), BankGame("um", R.string.alize_game_um, 0x1B5100L),
++            BankGame("as", R.string.alize_game_as, 0x11C500L), BankGame("or", R.string.alize_game_or, 0x11C400L),
++            BankGame("sn", R.string.alize_game_sn, 0x164800L), BankGame("mn", R.string.alize_game_mn, 0x175E00L),
++            BankGame("x", R.string.alize_game_x, 0x055D00L), BankGame("y", R.string.alize_game_y, 0x055E00L)
++        )
++
++        fun launch(context: Context) = context.startActivity(Intent(context, BankActivity::class.java))
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankEngine.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankEngine.kt
+new file mode 100644
+index 0000000..80b2130
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankEngine.kt
+@@ -0,0 +1,58 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.bank
++
++import org.json.JSONObject
++
++/** PKHeX's engine (bank/ in the repository), as questions and answers in JSON. Not on the main thread. */
++object BankEngine {
++    const val BANK = "bank"
++
++    /** [why] is a word of the engine's, see BankActivity.words. */
++    class Refused(val why: String, val detail: String = "") : Exception(why)
++
++    private external fun open(): Boolean
++    private external fun ask(question: ByteArray): ByteArray
++    private external fun load(name: ByteArray, data: ByteArray): ByteArray
++    private external fun export(name: ByteArray): ByteArray
++    private external fun why(): ByteArray
++
++    var language = "en"
++
++    /** False on a build without the engine. */
++    val ready: Boolean by lazy {
++        try {
++            System.loadLibrary("alizebankdoor")
++            open()
++        } catch (e: UnsatisfiedLinkError) {
++            false
++        }
++    }
++
++    private fun answer(bytes: ByteArray): JSONObject {
++        val json = JSONObject(String(bytes, Charsets.UTF_8))
++        if (json.has("error")) throw Refused(json.getString("error"), json.optString("detail"))
++        return json
++    }
++
++    @Synchronized
++    fun ask(what: String, vararg more: Pair<String, Any>): JSONObject {
++        val q = JSONObject().put("do", what).put("language", language)
++        for ((k, v) in more) q.put(k, v)
++        return answer(ask(q.toString().toByteArray(Charsets.UTF_8)))
++    }
++
++    @Synchronized
++    fun load(name: String, data: ByteArray) {
++        answer(load(name.toByteArray(), data))
++    }
++
++    /** The file as it should be written; the engine has read it again and compared. */
++    @Synchronized
++    fun export(name: String): ByteArray {
++        val data = export(name.toByteArray())
++        if (data.isEmpty()) answer(why())
++        return data
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankFiles.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankFiles.kt
+new file mode 100644
+index 0000000..62527e9
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankFiles.kt
+@@ -0,0 +1,217 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.bank
++
++import android.content.Context
++import android.os.ParcelFileDescriptor
++import java.io.File
++import java.io.FileOutputStream
++import java.io.IOException
++import java.io.RandomAccessFile
++import java.nio.channels.FileLock
++import java.text.SimpleDateFormat
++import java.util.Date
++import java.util.Locale
++import org.citra.citra_emu.CitraApplication
++import org.citra.citra_emu.utils.PermissionsHandler
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** One of the games the bank knows, and where its save is. */
++class BankGame(val id: String, val title: Int, val low: Long) {
++    val path get() =
++        "/sdmc/Nintendo 3DS/$ZEROS/$ZEROS/title/00040000/%08x/data/00000001/main".format(low)
++
++    private companion object {
++        const val ZEROS = "00000000000000000000000000000000"
++    }
++}
++
++/**
++ * The saves on the phone and the bank's own file. What is changed is written all together: each file is
++ * copied first, and if anything stops half-way the copies are put back the next time.
++ */
++class BankFiles(private val context: Context) {
++    private val home = File(context.filesDir, "alize-bank").apply { mkdirs() }
++    private val copies = File(home, "copies").apply { mkdirs() }
++    private val bank = File(home, "bank.dat")
++    private val pending = File(home, "pending.json")
++
++    init {
++        CitraApplication.documentsTree.setRoot(PermissionsHandler.citraDirectory)
++    }
++
++    private fun descriptor(path: String, mode: String): ParcelFileDescriptor? {
++        val fd = CitraApplication.documentsTree.openContentUri(path, mode)
++        return if (fd < 0) null else ParcelFileDescriptor.adoptFd(fd)
++    }
++
++    fun read(game: BankGame): ByteArray? = try {
++        if (!CitraApplication.documentsTree.exists(game.path)) null
++        else descriptor(game.path, "r")?.use { ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
++    } catch (e: IOException) {
++        null
++    }
++
++    fun readBank(): ByteArray = if (bank.exists()) bank.readBytes() else ByteArray(0)
++
++    private fun write(game: BankGame, data: ByteArray) {
++        // Over what is there, whose size is the same: never an empty file in between
++        val out = descriptor(game.path, "rw") ?: throw IOException("not opened")
++        ParcelFileDescriptor.AutoCloseOutputStream(out).use {
++            it.channel.position(0L)
++            it.write(data)
++            it.channel.truncate(data.size.toLong())
++            it.fd.sync()
++        }
++        if (read(game)?.contentEquals(data) != true) throw IOException("not the same once written")
++    }
++
++    private fun writeBank(data: ByteArray) {
++        val new = File(home, "bank.new")
++        FileOutputStream(new).use {
++            it.write(data)
++            it.fd.sync()
++        }
++        if (!new.readBytes().contentEquals(data) || !new.renameTo(bank)) throw IOException("the bank was not written")
++    }
++
++    class Copy(val id: String, val file: File, val at: Long)
++
++    /** The copies made before each change, the last first. */
++    fun copies(): List<Copy> = copies.listFiles().orEmpty().mapNotNull { f ->
++        val parts = f.name.removeSuffix(".sav").split('-')
++        val at = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
++        Copy(parts.getOrNull(1) ?: return@mapNotNull null, f, at)
++    }.sortedByDescending { it.at }
++
++    private fun copy(id: String, data: ByteArray, at: Long): File {
++        val f = File(copies, "$at-$id.sav")
++        FileOutputStream(f).use {
++            it.write(data)
++            it.fd.sync()
++        }
++        if (!f.readBytes().contentEquals(data)) throw IOException("the copy is not right")
++        return f
++    }
++
++    /**
++     * Writes [saves] (and [newBank]) in place of [before], what was read when the bank was opened. Throws
++     * without having changed anything, or after having put everything back.
++     */
++    fun commit(saves: Map<BankGame, ByteArray>, before: Map<BankGame, ByteArray>, newBank: ByteArray) {
++        val lock = lock(context) ?: throw BankEngine.Refused("playing")
++        try {
++            for ((game, _) in saves) {
++                if (read(game)?.contentEquals(before[game]) != true) throw BankEngine.Refused("changed")
++            }
++            val now = System.currentTimeMillis()
++            val list = JSONArray()
++            for ((game, _) in saves) {
++                list.put(JSONObject().put("id", game.id).put("file", copy(game.id, before.getValue(game), now).name))
++            }
++            list.put(JSONObject().put("id", BankEngine.BANK).put("file", copy(BankEngine.BANK, readBank(), now).name))
++            FileOutputStream(pending).use {
++                it.write(list.toString().toByteArray())
++                it.fd.sync()
++            }
++            try {
++                for ((game, data) in saves) write(game, data)
++                writeBank(newBank)
++            } catch (e: Exception) {
++                putBack(saves.keys.toList())
++                throw BankEngine.Refused("write", e.message.orEmpty())
++            }
++            pending.delete()
++            tidy()
++        } finally {
++            lock.release()
++        }
++    }
++
++    /** What was stopped half-way goes back as it was. True when there was something. */
++    fun putBack(games: List<BankGame>): Boolean {
++        if (!pending.exists()) return false
++        val list = JSONArray(pending.readText())
++        for (i in 0 until list.length()) {
++            val e = list.getJSONObject(i)
++            val data = File(copies, e.getString("file")).readBytes()
++            val id = e.getString("id")
++            if (id == BankEngine.BANK) {
++                if (data.isEmpty()) bank.delete() else writeBank(data)
++            } else {
++                write(games.firstOrNull { it.id == id } ?: throw IOException("which game? $id"), data)
++            }
++        }
++        pending.delete()
++        return true
++    }
++
++    /** All that was changed at the same time as [copy] goes back together: nobody lost, nobody twice. */
++    fun restore(copy: Copy, games: List<BankGame>) {
++        val lock = lock(context) ?: throw BankEngine.Refused("playing")
++        try {
++            val same = copies().filter { it.at == copy.at }
++            val now = System.currentTimeMillis()
++            val list = JSONArray()
++            for (c in same) {
++                val data = if (c.id == BankEngine.BANK) readBank() else read(games.first { it.id == c.id }) ?: throw IOException("no save")
++                list.put(JSONObject().put("id", c.id).put("file", copy(c.id, data, now).name))
++            }
++            pending.writeText(list.toString())
++            try {
++                for (c in same) {
++                    val data = c.file.readBytes()
++                    if (c.id != BankEngine.BANK) write(games.first { it.id == c.id }, data)
++                    else if (data.isEmpty()) bank.delete()
++                    else writeBank(data)
++                }
++            } catch (e: Exception) {
++                putBack(games)
++                throw BankEngine.Refused("write", e.message.orEmpty())
++            }
++            pending.delete()
++        } finally {
++            lock.release()
++        }
++    }
++
++    private fun tidy() {
++        val times = copies().map { it.at }.distinct()
++        for (c in copies()) if (times.indexOf(c.at) >= KEPT) c.file.delete()
++    }
++
++    companion object {
++        private const val KEPT = 20
++
++        fun dateOf(at: Long): String = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(at))
++
++        /**
++         * Held by a game while it runs, and by the bank while it writes: one never changes a save under the
++         * other. The system lets it go when a process ends, however it does.
++         */
++        private var playing: FileLock? = null
++
++        /** For the game's side: true once it is held, until [stopped]. */
++        fun plays(context: Context): Boolean {
++            if (playing?.isValid != true) playing = lock(context)
++            return playing != null
++        }
++
++        fun stopped() {
++            try {
++                playing?.release()
++            } catch (e: IOException) {
++                // the system does it with the process
++            }
++            playing = null
++        }
++
++        fun lock(context: Context): FileLock? = try {
++            RandomAccessFile(File(context.filesDir, "alize-saves.lock"), "rw").channel.tryLock()
++        } catch (e: Exception) {
++            null
++        }
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankSheet.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankSheet.kt
+new file mode 100644
+index 0000000..3f4b1e4
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankSheet.kt
+@@ -0,0 +1,238 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.bank
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.RectF
++import android.view.MotionEvent
++import android.view.View
++import androidx.core.graphics.ColorUtils
++import kotlin.math.max
++import kotlin.math.min
++import org.citra.citra_emu.R
++import org.citra.citra_emu.overlay.AlizeBattleMenu
++import org.citra.citra_emu.overlay.AlizeLook
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** All there is to know of one Pokémon, and what can be changed: a touch on a line. */
++@SuppressLint("ViewConstructor")
++class BankSheet(context: Context, private val change: (String) -> Unit, private val close: () -> Unit) : View(context) {
++    private val menu = AlizeBattleMenu(context, { _, _ -> }, {})
++    private val zones = ArrayList<Pair<RectF, String>>()
++    private val box = RectF()
++    private var one: JSONObject? = null
++    private var insets = intArrayOf(0, 0, 0, 0)
++    private var scroll = 0f
++    private var tall = 0f
++    private var downY = 0f
++    private var from = 0f
++    private var dragged = false
++
++    fun show(json: JSONObject) {
++        if (visibility != VISIBLE) scroll = 0f
++        one = json
++        visibility = VISIBLE
++        invalidate()
++    }
++
++    fun clearOf(l: Int, t: Int, r: Int, b: Int) {
++        insets = intArrayOf(l, t, r, b)
++        invalidate()
++    }
++
++    private val unit get() = min(width - insets[0] - insets[2], height - insets[1] - insets[3]) / 240f
++
++    private fun JSONArray.ints() = List(length()) { getInt(it) }
++
++    override fun onDraw(canvas: Canvas) {
++        val m = one ?: return
++        val u = unit
++        val w = (width - insets[0] - insets[2]) / u
++        val h = (height - insets[1] - insets[3]) / u
++        val wide = w > h
++        canvas.drawColor(0xC0030E2A.toInt())
++        zones.clear()
++        canvas.save()
++        canvas.translate(insets[0].toFloat(), insets[1].toFloat())
++        canvas.scale(u, u)
++        AlizeLook.panel(canvas, 6f, 4f, w - 6f, h - 4f, 15f, true)
++        canvas.clipRect(8f, 6f, w - 8f, h - 6f)
++        canvas.translate(0f, -scroll)
++        val first = RectF(16f, 12f, if (wide) w * 0.5f - 5f else w - 16f, 0f)
++        val end = left(canvas, m, first)
++        val second = RectF(if (wide) w * 0.5f + 5f else 16f, if (wide) 12f else end + 8f, w - 16f, 0f)
++        val last = right(canvas, m, second)
++        tall = max(0f, max(end, last) + 12f - h)
++        canvas.restore()
++        // Always at hand
++        canvas.save()
++        canvas.translate(insets[0].toFloat(), insets[1].toFloat())
++        canvas.scale(u, u)
++        val x = w - 20f
++        menu.oval(canvas, x, 18f, 9.4f, 9.4f, Color.WHITE)
++        menu.oval(canvas, x, 18f, 8.2f, 8.2f, 0xFFC83C3C.toInt())
++        menu.write(canvas, "×", x, 22.6f, 14f, 14f, 0, align = Paint.Align.CENTER)
++        canvas.restore()
++    }
++
++    private fun zone(r: RectF, what: String) {
++        zones += RectF(r) to what
++    }
++
++    private fun line(c: Canvas, r: RectF, name: Int, value: String, what: String, tint: Int = Color.WHITE) {
++        menu.round(c, r.left, r.top, r.width(), r.height(), 6f, 0x24FFFFFF)
++        menu.write(c, context.getString(name), r.left + 8f, r.centerY() + 3.5f, 9.4f, r.width() * 0.42f, DARK, 0xFFBFE6FF.toInt())
++        menu.write(c, value, r.right - 16f, r.centerY() + 3.7f, 10.2f, r.width() * 0.5f, DARK, tint, Paint.Align.RIGHT)
++        menu.write(c, "›", r.right - 7f, r.centerY() + 4.2f, 12f, 8f, DARK, AlizeBattleMenu.GOLD, Paint.Align.CENTER)
++        zone(r, what)
++    }
++
++    private fun left(c: Canvas, m: JSONObject, p: RectF): Float {
++        val types = listOf(m.getInt("type1"), m.getInt("type2")).distinct()
++        val tint = AlizeBattleMenu.typeColour(types.first())
++        val x = p.left + 19f
++        val y = p.top + 21f
++        menu.oval(c, x, y, 18f, 18f, Color.WHITE)
++        menu.oval(c, x, y, 16.4f, 16.4f, tint)
++        menu.typeIcon(c, types.first() - 1, x, y, 9f, Color.WHITE)
++        val at = p.left + 44f
++        val sex = when (m.getInt("gender")) {
++            0 -> " ♂"
++            1 -> " ♀"
++            else -> ""
++        }
++        menu.write(c, m.getString("name") + sex, at, p.top + 13f, 14.5f, p.right - at - 26f, DARK, AlizeBattleMenu.GOLD)
++        menu.write(c, m.getString("kind") + "  ·  " + menu.levelText(m.getInt("level")), at, p.top + 25.5f, 9.6f, p.right - at, DARK)
++        var tx = at
++        for (t in types) {
++            box.set(tx, p.top + 29f, tx + 44f, p.top + 41f)
++            menu.pill(c, RectF(box), AlizeBattleMenu.typeColour(t), false)
++            menu.write(c, menu.typeName(t), tx + 22f, p.top + 38f, 8f, 36f, ColorUtils.blendARGB(AlizeBattleMenu.typeColour(t), Color.BLACK, 0.6f), align = Paint.Align.CENTER)
++            tx += 47f
++        }
++        var top = p.top + 48f
++        menu.write(c, context.getString(R.string.alize_bank_trainer, m.getString("trainer"), m.getInt("id")), p.left, top + 6f, 8.8f, p.width(), DARK, 0xFFCFEAFF.toInt())
++        menu.write(c, context.getString(R.string.alize_bank_met, m.getString("met"), m.getInt("metLevel")), p.left, top + 17f, 8.8f, p.width(), DARK, 0xFFCFEAFF.toInt())
++        top += 23f
++        val legal = m.getBoolean("legal")
++        val chip = RectF(p.left, top, p.right, top + 15f)
++        menu.pill(c, chip, if (legal) 0xFF22B05C.toInt() else 0xFFE0485A.toInt(), false)
++        menu.write(
++            c, context.getString(if (legal) R.string.alize_bank_legal else R.string.alize_bank_not_legal), chip.centerX(), chip.centerY() + 3.3f, 9f,
++            chip.width() - 14f, 0xFF10202F.toInt(), align = Paint.Align.CENTER
++        )
++        if (!legal) zone(chip, "why")
++        top += 20f
++        val step = 18.4f
++        fun row() = RectF(p.left, top, p.right, top + step - 2.2f).also { top += step }
++        line(c, row(), R.string.alize_bank_nickname, m.getString("name"), "nickname")
++        line(c, row(), R.string.alize_bank_level, m.getInt("level").toString(), "level")
++        line(c, row(), R.string.alize_bank_shiny, context.getString(if (m.getBoolean("shiny")) R.string.alize_yes else R.string.alize_no), "shiny", if (m.getBoolean("shiny")) AlizeBattleMenu.GOLD else Color.WHITE)
++        line(c, row(), R.string.alize_bank_nature, m.getString("nature"), "nature")
++        line(c, row(), R.string.alize_bank_ability, m.getString("ability"), "ability")
++        line(c, row(), R.string.alize_bank_item, m.getString("itemName").ifEmpty { "–" }, "item")
++        line(c, row(), R.string.alize_bank_friendship, m.getInt("friendship").toString(), "friendship")
++        return top
++    }
++
++    private fun right(c: Canvas, m: JSONObject, p: RectF): Float {
++        var top = p.top
++        menu.write(c, context.getString(R.string.alize_bank_moves), p.left, top + 9f, 10.6f, p.width() - 30f, DARK, AlizeBattleMenu.GOLD)
++        top += 14f
++        val moves = m.getJSONArray("moves")
++        val half = (p.width() - 5f) / 2
++        for (i in 0 until 4) {
++            val move = moves.getJSONObject(i)
++            val l = p.left + i % 2 * (half + 5f)
++            val r = RectF(l, top + i / 2 * 21f, l + half, top + i / 2 * 21f + 18f)
++            val type = move.getInt("type")
++            val tint = if (type == 0) 0xFF3B5B86.toInt() else AlizeBattleMenu.typeColour(type)
++            menu.pill(c, r, tint, false)
++            menu.write(c, move.getString("name").ifEmpty { "–" }, r.centerX(), r.centerY() + 3.6f, 9.8f, r.width() - 14f, ColorUtils.blendARGB(tint, Color.BLACK, 0.6f), align = Paint.Align.CENTER)
++            zone(r, "move$i")
++        }
++        top += 48f
++        val stats = m.getJSONArray("stats").ints()
++        val ivs = m.getJSONArray("ivs").ints()
++        val evs = m.getJSONArray("evs").ints()
++        val iv = p.right - 42f
++        val ev = p.right - 6f
++        menu.write(c, context.getString(R.string.alize_bank_stats), p.left, top + 8f, 10.6f, 90f, DARK, AlizeBattleMenu.GOLD)
++        menu.write(c, "IV", iv, top + 8f, 8.6f, 20f, DARK, 0xFFBFE6FF.toInt(), Paint.Align.CENTER)
++        menu.write(c, "EV", ev, top + 8f, 8.6f, 20f, DARK, 0xFFBFE6FF.toInt(), Paint.Align.RIGHT)
++        top += 12.5f
++        for (i in 0 until 6) {
++            val r = RectF(p.left, top, p.right, top + 14f)
++            menu.round(c, r.left, r.top, r.width(), r.height(), 5f, if (i % 2 == 0) 0x24FFFFFF else 0x12FFFFFF)
++            menu.write(c, context.getString(STATS[i]), r.left + 6f, r.centerY() + 3.3f, 9f, 52f, DARK, 0xFFCFEAFF.toInt())
++            val from = r.left + 62f
++            val to = iv - 44f
++            if (to > from + 10f) {
++                menu.round(c, from, r.centerY() - 1.7f, to - from, 3.4f, 1.7f, 0x90041630.toInt())
++                menu.round(c, from, r.centerY() - 1.7f, (to - from) * (stats[i] / 400f).coerceIn(0.03f, 1f), 3.4f, 1.7f, COLOURS[i])
++            }
++            menu.write(c, stats[i].toString(), iv - 15f, r.centerY() + 3.5f, 9.8f, 26f, DARK, align = Paint.Align.RIGHT)
++            menu.write(c, ivs[i].toString(), iv, r.centerY() + 3.5f, 9.4f, 20f, DARK, if (ivs[i] == 31) AlizeBattleMenu.GOLD else Color.WHITE, Paint.Align.CENTER)
++            menu.write(c, evs[i].toString(), ev, r.centerY() + 3.5f, 9.4f, 24f, DARK, align = Paint.Align.RIGHT)
++            zone(r, "stat$i")
++            top += 15f
++        }
++        top += 5f
++        for (i in 0..1) {
++            val l = p.left + i * (half + 5f)
++            val r = RectF(l, top, l + half, top + 18f)
++            val tint = if (i == 0) 0xFFF2A018.toInt() else 0xFF2A86E6.toInt()
++            menu.pill(c, r, tint, false)
++            menu.write(
++                c, context.getString(if (i == 0) R.string.alize_bank_best_ivs else R.string.alize_bank_no_evs), r.centerX(), r.centerY() + 3.5f, 9.4f,
++                r.width() - 12f, ColorUtils.blendARGB(tint, Color.BLACK, 0.6f), align = Paint.Align.CENTER
++            )
++            zone(r, if (i == 0) "ivs" else "evs")
++        }
++        return top + 20f
++    }
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: MotionEvent): Boolean {
++        val u = unit
++        val x = (e.x - insets[0]) / u
++        val y = (e.y - insets[1]) / u
++        when (e.actionMasked) {
++            MotionEvent.ACTION_DOWN -> {
++                downY = y
++                from = scroll
++                dragged = false
++            }
++            MotionEvent.ACTION_MOVE -> {
++                if (kotlin.math.abs(y - downY) > 6f) dragged = true
++                if (dragged) {
++                    scroll = (from + downY - y).coerceIn(0f, tall)
++                    invalidate()
++                }
++            }
++            MotionEvent.ACTION_UP -> if (!dragged) {
++                val w = (width - insets[0] - insets[2]) / u
++                if (x > w - 34f && y < 32f) close()
++                else zones.lastOrNull { it.first.contains(x, y + scroll) }?.let { change(it.second) }
++            }
++        }
++        return true
++    }
++
++    private companion object {
++        const val DARK = 0xFF081828.toInt()
++        val STATS = intArrayOf(
++            R.string.alize_stat_hp, R.string.alize_stat_attack, R.string.alize_stat_defence, R.string.alize_stat_special,
++            R.string.alize_stat_guard, R.string.alize_stat_speed
++        )
++        val COLOURS = intArrayOf(
++            0xFF4BE08A.toInt(), 0xFFFF8A5A.toInt(), 0xFFFFD257.toInt(), 0xFF7FA8FF.toInt(), 0xFF8CE0C8.toInt(), 0xFFFF8AC0.toInt()
++        )
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
+new file mode 100644
+index 0000000..6103ccd
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
+@@ -0,0 +1,442 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.bank
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.RadialGradient
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.SystemClock
++import android.view.MotionEvent
++import android.view.View
++import androidx.core.graphics.ColorUtils
++import java.io.File
++import java.nio.ByteBuffer
++import kotlin.math.abs
++import kotlin.math.min
++import org.citra.citra_emu.R
++import org.citra.citra_emu.overlay.AlizeBattleMenu
++import org.citra.citra_emu.overlay.AlizeLook
++import org.citra.citra_emu.overlay.AlizePlates
++import org.citra.citra_emu.overlay.AlizeScenery
++import org.citra.citra_emu.overlay.AlizeSounds
++import org.json.JSONObject
++
++/** Where one Pokémon is; box -1 is the team. */
++data class Spot(val name: String, val box: Int, val slot: Int)
++
++/** One of a box, as the engine tells it. */
++class Resident(json: JSONObject) {
++    val species = json.getInt("species")
++    val form = json.getInt("form")
++    val name: String = json.getString("name")
++    val kind: String = json.getString("kind")
++    val level = json.getInt("level")
++    val gender = json.getInt("gender")
++    val shiny = json.getBoolean("shiny")
++    val egg = json.getBoolean("egg")
++    val types = listOf(json.getInt("type1"), json.getInt("type2")).distinct()
++    val item = json.getBoolean("item")
++}
++
++/** One side: a game, or the bank, and the box that is open. */
++class Side(var name: String, var heading: String, var boxes: Int, var box: Int) {
++    var title = ""
++    var slots: List<Resident?> = emptyList()
++    val least get() = if (name == BankEngine.BANK) 0 else -1
++}
++
++/**
++ * The Bank: a game's box and one of the bank's, side by side or one above the other. A touch chooses, a
++ * second one elsewhere moves there. In units of 1/240 of the shorter side.
++ */
++@SuppressLint("ViewConstructor")
++class BankView(context: Context, private val host: Host) : View(context) {
++    interface Host {
++        fun turn(side: Side, by: Int)
++        fun chooseBox(side: Side)
++        fun chooseGame()
++        fun move(from: Spot, to: Spot)
++        fun send(from: Spot)
++        fun sendAll()
++        fun show(spot: Spot)
++        fun save()
++        fun more()
++        fun leave()
++    }
++
++    private val menu = AlizeBattleMenu(context, { _, _ -> }, {})
++    private val scenery = AlizeScenery(false)
++    private var ground: Bitmap? = null
++    private val beat = AlizeLook.Beat(this)
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
++    private val box = RectF()
++    private val pictures = HashMap<String, Bitmap?>()
++
++    var game: Side? = null
++    var bank: Side? = null
++    var changed = false
++    var chosen: Spot? = null
++        private set
++
++    /** What is said at the bottom, and since when. */
++    private var words = ""
++    private var saidAt = 0L
++    var waiting = context.getString(R.string.alize_bank_opening)
++        set(value) {
++            field = value
++            invalidate()
++        }
++    private var landed: Spot? = null // the last that arrived, to show where
++    private var landedAt = 0L
++
++    // The room there is, clear of the camera and the bars
++    private var insetLeft = 0
++    private var insetTop = 0
++    private var insetRight = 0
++    private var insetBottom = 0
++
++    fun clearOf(l: Int, t: Int, r: Int, b: Int) {
++        insetLeft = l
++        insetTop = t
++        insetRight = r
++        insetBottom = b
++        invalidate()
++    }
++
++    fun say(text: String) {
++        words = text
++        saidAt = SystemClock.uptimeMillis()
++        invalidate()
++    }
++
++    fun choose(spot: Spot?) {
++        chosen = spot
++        invalidate()
++    }
++
++    fun arrived(spot: Spot) {
++        landed = spot
++        landedAt = SystemClock.uptimeMillis()
++        chosen = null
++        invalidate()
++    }
++
++    fun residentAt(s: Spot): Resident? =
++        listOfNotNull(game, bank).firstOrNull { it.name == s.name && it.box == s.box }?.slots?.getOrNull(s.slot)
++
++    // Places
++
++    private val unit get() = min(width - insetLeft - insetRight, height - insetTop - insetBottom) / 240f
++    private val w get() = (width - insetLeft - insetRight) / unit
++    private val h get() = (height - insetTop - insetBottom) / unit
++    private val wide get() = w > h
++
++    private fun placeOf(side: Int, out: RectF) {
++        if (wide) {
++            val half = (w - 18f) / 2f
++            val left = 6f + side * (half + 6f)
++            out.set(left, 27f, left + half, h - 31f)
++        } else {
++            val tall = (h - 30f - 38f - 6f) / 2f
++            val top = 30f + side * (tall + 6f)
++            out.set(6f, top, w - 6f, top + tall)
++        }
++    }
++
++    private fun slotPlace(panel: RectF, team: Boolean, i: Int, out: RectF) {
++        val left = panel.left + 6f
++        val top = panel.top + 24f
++        val cw = (panel.width() - 12f) / if (team) 3 else 6
++        val ch = (panel.bottom - 5f - top) / if (team) 2 else 5
++        val x = left + i % (if (team) 3 else 6) * cw
++        val y = top + i / (if (team) 3 else 6) * ch
++        out.set(x + 1.2f, y + 1.2f, x + cw - 1.2f, y + ch - 1.2f)
++    }
++
++    private fun button(id: Int, out: RectF) {
++        val low = h - (if (wide) 27f else 33f)
++        val high = if (wide) 21f else 26f
++        when (id) {
++            LEAVE -> out.set(6f, 4f, 28f, 23f)
++            MORE -> out.set(w - 28f, 4f, w - 6f, 23f)
++            SAVE -> out.set(w - 116f, 4f, w - 32f, 23f)
++            SHEET -> out.set(w - 158f, low, w - 98f, low + high)
++            else -> out.set(w - 94f, low, w - 6f, low + high)
++        }
++    }
++
++    // Drawing
++
++    private fun pictureOf(r: Resident): Bitmap? = pictures.getOrPut("${r.species}-${r.form}") {
++        try { // cut out of the game's own screen in a battle, see AlizePages
++            val bytes = File(File(context.filesDir, "alize-pictures"), "${r.species}-${r.form}").takeIf { it.exists() }?.readBytes()
++            val size = AlizePlates.PICTURE_W * AlizePlates.PICTURE_H
++            if (bytes == null || bytes.size != size * 4) return@getOrPut null
++            val pixels = IntArray(size)
++            ByteBuffer.wrap(bytes).asIntBuffer().get(pixels)
++            Bitmap.createBitmap(pixels, AlizePlates.PICTURE_W, AlizePlates.PICTURE_H, Bitmap.Config.ARGB_8888)
++        } catch (e: Exception) {
++            null
++        }
++    }
++
++    private fun sea(canvas: Canvas) {
++        val there = ground?.takeIf { it.width == width / 2 && it.height == height / 2 } ?: Bitmap.createBitmap(
++            (width / 2).coerceAtLeast(1), (height / 2).coerceAtLeast(1), Bitmap.Config.ARGB_8888
++        ).also {
++            val c = Canvas(it)
++            scenery.draw(c, it.width.toFloat(), it.height.toFloat(), 7.3f)
++            c.drawPaint(Paint().apply {
++                shader = LinearGradient(0f, 0f, 0f, it.height.toFloat(), 0x5004163A, 0xA0030E2A.toInt(), Shader.TileMode.CLAMP)
++            })
++            ground = it
++        }
++        box.set(0f, 0f, width.toFloat(), height.toFloat())
++        canvas.drawBitmap(there, null, box, picture)
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        if (width == 0 || height == 0) return
++        sea(canvas)
++        val u = unit
++        canvas.save()
++        canvas.scale(width / 400f, height / 240f)
++        AlizeLook.water(canvas)
++        canvas.restore()
++        canvas.save()
++        canvas.translate(insetLeft.toFloat(), insetTop.toFloat())
++        canvas.scale(u, u)
++
++        key(canvas, LEAVE, "‹")
++        AlizeLook.title(canvas, menu, context.getString(R.string.alize_bank), 34f, 18.5f)
++        key(canvas, MORE, "⋯")
++        button(SAVE, box)
++        menu.pill(canvas, RectF(box), if (changed) GOLDEN else QUIET, changed)
++        menu.write(
++            canvas, context.getString(R.string.alize_bank_save), box.centerX(), box.centerY() + 3.6f, 10.4f, box.width() - 12f,
++            ColorUtils.blendARGB(if (changed) GOLDEN else QUIET, Color.BLACK, 0.6f), if (changed) Color.WHITE else 0xA0FFFFFF.toInt(), Paint.Align.CENTER
++        )
++        if (changed) {
++            button(SAVE, box)
++            box.inset(-1.6f, -1.6f)
++            AlizeLook.cursor(canvas, RectF(box), box.height() / 2)
++        }
++
++        game?.let { panel(canvas, it, 0) }
++        bank?.let { panel(canvas, it, 1) }
++        foot(canvas)
++        if (waiting.isNotEmpty()) {
++            menu.round(canvas, -400f, -400f, 1400f, 1400f, 0f, 0x90030E2A.toInt())
++            AlizeLook.panel(canvas, w / 2 - 84f, h / 2 - 20f, w / 2 + 84f, h / 2 + 20f, 14f, true)
++            menu.write(canvas, waiting, w / 2, h / 2 + 4.6f, 12.4f, 150f, DARK, align = Paint.Align.CENTER)
++        }
++        canvas.restore()
++        beat.next(33L)
++    }
++
++    private fun key(c: Canvas, id: Int, sign: String) {
++        button(id, box)
++        val b = RectF(box)
++        AlizeLook.panel(c, b.left, b.top, b.right, b.bottom, 9f)
++        menu.write(c, sign, b.centerX(), b.centerY() + 5f, 15f, 20f, DARK, align = Paint.Align.CENTER)
++    }
++
++    private fun panel(c: Canvas, side: Side, at: Int) {
++        val p = RectF()
++        placeOf(at, p)
++        AlizeLook.panel(c, p.left, p.top, p.right, p.bottom, 13f, side.name == BankEngine.BANK)
++        // Its box, between two arrows, and whose it is
++        val y = p.top + 12.5f
++        for (i in 0..1) {
++            val x = if (i == 0) p.left + 15f else p.right - 15f
++            menu.oval(c, x, y, 7.6f, 7.6f, 0x50FFFFFF)
++            menu.write(c, if (i == 0) "‹" else "›", x, y + 4.4f, 13f, 10f, DARK, AlizeBattleMenu.GOLD, Paint.Align.CENTER)
++        }
++        val half = p.width() / 2 - 28f
++        menu.write(c, side.heading, p.left + 28f, y + 3.6f, 9.6f, half, DARK, if (at == 0) 0xFF9FE0FF.toInt() else AlizeBattleMenu.GOLD)
++        val count = side.slots.count { it != null }
++        menu.write(c, "${side.title}  $count/${if (side.box < 0) 6 else 30}", p.right - 28f, y + 3.6f, 9.6f, half, DARK, align = Paint.Align.RIGHT)
++
++        val b = RectF()
++        val now = SystemClock.uptimeMillis()
++        side.slots.forEachIndexed { i, r ->
++            slotPlace(p, side.box < 0, i, b)
++            val spot = Spot(side.name, side.box, i)
++            val here = chosen == spot
++            menu.round(c, b.left, b.top, b.width(), b.height(), 6f, if (here) 0x50FFFFFF else if (r != null) 0x26FFFFFF else 0x30041630)
++            if (r != null) resident(c, r, b)
++            if (landed == spot && now - landedAt < 700L) { // where it went
++                val go = (now - landedAt) / 700f
++                paint.color = Color.WHITE
++                paint.shader = RadialGradient(
++                    b.centerX(), b.centerY(), 6f + 34f * go, ColorUtils.setAlphaComponent(Color.WHITE, (200 * (1f - go)).toInt()), 0x00FFFFFF, Shader.TileMode.CLAMP
++                )
++                c.drawCircle(b.centerX(), b.centerY(), 6f + 34f * go, paint)
++                paint.shader = null
++                postInvalidateOnAnimation()
++            }
++            if (here) AlizeLook.cursor(c, b, 6f)
++        }
++    }
++
++    private fun resident(c: Canvas, r: Resident, b: RectF) {
++        val size = min(b.width() * 0.62f, b.height() - 8.5f)
++        val x = b.centerX()
++        val y = b.top + 1.5f + size / 2
++        val art = pictureOf(r)
++        val tint = AlizeBattleMenu.typeColour(r.types.first())
++        if (art != null) {
++            paint.color = Color.WHITE
++            paint.shader = RadialGradient(x, y, size * 0.6f, ColorUtils.setAlphaComponent(tint, 0x90), 0x00FFFFFF and tint, Shader.TileMode.CLAMP)
++            c.drawCircle(x, y, size * 0.6f, paint)
++            paint.shader = null
++            val s = size / maxOf(art.width, art.height) * 1.12f
++            box.set(x - art.width * s / 2, y - art.height * s / 2, x + art.width * s / 2, y + art.height * s / 2)
++            c.drawBitmap(art, null, box, picture)
++        } else {
++            menu.oval(c, x, y, size / 2, size / 2, Color.WHITE)
++            paint.color = Color.WHITE
++            paint.shader = LinearGradient(
++                0f, y - size / 2, 0f, y + size / 2, ColorUtils.blendARGB(tint, Color.WHITE, 0.3f), ColorUtils.blendARGB(tint, Color.BLACK, 0.28f), Shader.TileMode.CLAMP
++            )
++            c.drawCircle(x, y, size / 2 - 0.8f, paint)
++            paint.shader = null
++            if (r.egg) menu.oval(c, x, y, size * 0.17f, size * 0.22f, 0xFFFFF4DC.toInt())
++            else menu.typeIcon(c, r.types.first() - 1, x, y, size * 0.27f, Color.WHITE)
++        }
++        if (!r.egg) menu.write(c, "${r.level}", b.left + 2.5f, b.top + 6.6f, 6f, 14f, DARK, 0xFFFFE2A6.toInt())
++        if (r.shiny) menu.write(c, "★", b.right - 2.5f, b.top + 7f, 7f, 9f, DARK, AlizeBattleMenu.GOLD, Paint.Align.RIGHT)
++        if (r.item) menu.oval(c, b.right - 4.4f, b.bottom - 9.6f, 1.6f, 1.6f, 0xFF9BF0B4.toInt())
++        menu.write(c, r.name, x, b.bottom - 2.2f, 6.6f, b.width() - 3f, DARK, align = Paint.Align.CENTER)
++    }
++
++    private fun foot(c: Canvas) {
++        val low = h - (if (wide) 27f else 33f)
++        val high = if (wide) 21f else 26f
++        val spot = chosen
++        val r = spot?.let { residentAt(it) }
++        val fresh = words.isNotEmpty() && SystemClock.uptimeMillis() - saidAt < 4200L
++        AlizeLook.panel(c, 6f, low, if (r != null) w - 162f else w - 98f, low + high, 9f)
++        val room = (if (r != null) w - 162f else w - 98f) - 20f
++        val y = low + high / 2 + 3.4f
++        when {
++            fresh -> menu.write(c, words, 13f, y, 9f, room, DARK, 0xFFFFE9A8.toInt())
++            r != null -> {
++                val sex = if (r.gender == 0) " ♂" else if (r.gender == 1) " ♀" else ""
++                menu.write(c, "${r.name}$sex  ${if (r.egg) "" else menu.levelText(r.level)}", 13f, y, 10f, room, DARK)
++            }
++            else -> menu.write(c, context.getString(R.string.alize_bank_hint), 13f, y, 8.6f, room, DARK, 0xFFCFEAFF.toInt())
++        }
++        if (r != null) {
++            button(SHEET, box)
++            menu.pill(c, RectF(box), 0xFF8A5BE0.toInt(), false)
++            menu.write(c, context.getString(R.string.alize_bank_sheet), box.centerX(), box.centerY() + 3.6f, 10f, box.width() - 10f, 0xFF2C1A58.toInt(), align = Paint.Align.CENTER)
++        }
++        button(SEND, box)
++        val toBank = spot == null || spot.name != BankEngine.BANK
++        val tint = if (toBank) GREEN else BLUE
++        menu.pill(c, RectF(box), tint, false)
++        val text = if (r == null) R.string.alize_bank_send_box else if (toBank) R.string.alize_bank_send else R.string.alize_bank_take
++        menu.write(c, context.getString(text), box.centerX(), box.centerY() + 3.6f, 10f, box.width() - 10f, ColorUtils.blendARGB(tint, Color.BLACK, 0.6f), align = Paint.Align.CENTER)
++    }
++
++    // Touch
++
++    private var downX = 0f
++    private var downY = 0f
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: MotionEvent): Boolean {
++        if (waiting.isNotEmpty()) return true
++        val x = (e.x - insetLeft) / unit
++        val y = (e.y - insetTop) / unit
++        when (e.actionMasked) {
++            MotionEvent.ACTION_DOWN -> {
++                downX = x
++                downY = y
++            }
++            MotionEvent.ACTION_UP -> {
++                val p = RectF()
++                if (abs(x - downX) > 34f && abs(y - downY) < 24f) { // a box turned with the finger
++                    listOf(game, bank).forEachIndexed { i, side ->
++                        placeOf(i, p)
++                        if (side != null && p.contains(downX, downY)) host.turn(side, if (x < downX) 1 else -1)
++                    }
++                    return true
++                }
++                if (abs(x - downX) < 14f && abs(y - downY) < 14f) tap(x, y)
++            }
++        }
++        return true
++    }
++
++    private fun hit(id: Int, x: Float, y: Float): Boolean {
++        button(id, box)
++        return box.contains(x, y)
++    }
++
++    private fun tap(x: Float, y: Float) {
++        val spot = chosen
++        when {
++            hit(LEAVE, x, y) -> return host.leave()
++            hit(MORE, x, y) -> return host.more()
++            hit(SAVE, x, y) -> {
++                if (changed) host.save()
++                return
++            }
++            hit(SEND, x, y) -> return if (spot == null) host.sendAll() else host.send(spot)
++            spot != null && hit(SHEET, x, y) -> return host.show(spot)
++        }
++        val p = RectF()
++        listOf(game, bank).forEachIndexed { i, side ->
++            placeOf(i, p)
++            if (side == null || !p.contains(x, y)) return@forEachIndexed
++            if (y < p.top + 24f) {
++                when {
++                    x < p.left + 27f -> host.turn(side, -1)
++                    x > p.right - 27f -> host.turn(side, 1)
++                    i == 0 && x < p.centerX() -> host.chooseGame()
++                    else -> host.chooseBox(side)
++                }
++                return
++            }
++            for (k in side.slots.indices) {
++                slotPlace(p, side.box < 0, k, box)
++                if (!box.contains(x, y)) continue
++                val here = Spot(side.name, side.box, k)
++                when {
++                    spot == here -> host.show(here)
++                    spot != null -> host.move(spot, here)
++                    side.slots[k] != null -> {
++                        AlizeSounds.play(AlizeSounds.MOVE)
++                        choose(here)
++                    }
++                }
++                return
++            }
++        }
++        if (spot != null) choose(null)
++    }
++
++    private companion object {
++        const val LEAVE = 0
++        const val MORE = 1
++        const val SAVE = 2
++        const val SHEET = 3
++        const val SEND = 4
++        const val DARK = 0xFF081828.toInt()
++        const val GOLDEN = 0xFFF2A018.toInt()
++        const val QUIET = 0xFF3B5B86.toInt()
++        const val GREEN = 0xFF22B05C.toInt()
++        const val BLUE = 0xFF2A86E6.toInt()
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt b/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt
 index 380e5cf..2f1c763 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/contracts/OpenFileResultContract.kt
@@ -33846,7 +35409,7 @@ index a0ff063..31e19dd 100644
      STEREOSCOPIC_3D_DEPTH(SettingKeys.factor_3d(), Settings.SECTION_RENDERER, 0),
      STEPS_PER_HOUR(SettingKeys.steps_per_hour(), Settings.SECTION_SYSTEM, 0),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..5dba787 100644
+index 273a6eb..7e47718 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -111,6 +111,73 @@ class EmulationFragment :
@@ -33932,7 +35495,19 @@ index 273a6eb..5dba787 100644
          screenAdjustmentUtil =
              ScreenAdjustmentUtil(requireContext(), requireActivity().windowManager, settings)
          EmulationLifecycleUtil.addPauseResumeHook(onPause)
-@@ -227,6 +294,14 @@ class EmulationFragment :
+@@ -218,15 +285,22 @@ class EmulationFragment :
+             CitraApplication.appContext.resources.configuration.orientation ==
+             Configuration.ORIENTATION_PORTRAIT
+         // Stars Deluxe: the game is laid out for one 16:9 screen. Screen layout, swapping,
+-        // a second display and rotation would undo that, and Amiibo and multiplayer have no
+-        // use here, so the pause menu leaves them out.
++        // a second display and rotation would undo that, and Amiibo has no use here, so the
++        // pause menu leaves them out.
+         for (id in intArrayOf(
+             R.id.menu_amiibo, R.id.menu_landscape_screen_layout, R.id.menu_portrait_screen_layout,
+-            R.id.menu_secondary_screen_layout, R.id.menu_swap_screens, R.id.menu_rotate_upright,
+-            R.id.menu_multiplayer
++            R.id.menu_secondary_screen_layout, R.id.menu_swap_screens, R.id.menu_rotate_upright
          )) {
              binding.inGameMenu.menu.findItem(id)?.isVisible = false
          }
@@ -33947,7 +35522,7 @@ index 273a6eb..5dba787 100644
          return binding.root
      }
  
-@@ -239,6 +314,32 @@ class EmulationFragment :
+@@ -239,6 +313,32 @@ class EmulationFragment :
          }
  
          binding.surfaceEmulation.holder.addCallback(this)
@@ -33980,7 +35555,7 @@ index 273a6eb..5dba787 100644
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -315,6 +416,19 @@ class EmulationFragment :
+@@ -315,6 +415,19 @@ class EmulationFragment :
              GameIconUtils.loadGameIcon(requireActivity(), game, iconView)
          }
  
@@ -34000,7 +35575,7 @@ index 273a6eb..5dba787 100644
          binding.inGameMenu.setNavigationItemSelectedListener {
              when (it.itemId) {
                  R.id.menu_emulation_pause -> {
-@@ -348,6 +462,49 @@ class EmulationFragment :
+@@ -348,6 +461,49 @@ class EmulationFragment :
                      true
                  }
  
@@ -34050,7 +35625,7 @@ index 273a6eb..5dba787 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -491,12 +648,15 @@ class EmulationFragment :
+@@ -491,12 +647,15 @@ class EmulationFragment :
                                  emulationViewModel.totalShaders.value
                              )
  
@@ -34066,7 +35641,7 @@ index 273a6eb..5dba787 100644
                              binding.loadingText.setText(R.string.loading)
                              binding.loadingProgressIndicator.isIndeterminate = true
                              binding.loadingProgressText.visibility = View.GONE
-@@ -525,6 +685,8 @@ class EmulationFragment :
+@@ -525,6 +684,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
@@ -34075,7 +35650,7 @@ index 273a6eb..5dba787 100644
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -585,10 +747,21 @@ class EmulationFragment :
+@@ -585,10 +746,21 @@ class EmulationFragment :
              emulationState.pause()
          }
          _binding?.starsOverlay?.setMusicPaused(true)   // Stars Deluxe title theme
@@ -34097,7 +35672,7 @@ index 273a6eb..5dba787 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +802,24 @@ class EmulationFragment :
+@@ -629,6 +801,24 @@ class EmulationFragment :
          }
      }
  
@@ -34122,7 +35697,7 @@ index 273a6eb..5dba787 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -801,6 +992,10 @@ class EmulationFragment :
+@@ -801,6 +991,10 @@ class EmulationFragment :
  
                  R.id.menu_haptic_feedback -> {
                      EmulationMenuSettings.hapticFeedback = !EmulationMenuSettings.hapticFeedback
@@ -34133,7 +35708,7 @@ index 273a6eb..5dba787 100644
                      true
                  }
  
-@@ -1680,6 +1875,7 @@ class EmulationFragment :
+@@ -1680,6 +1874,7 @@ class EmulationFragment :
          NativeLibrary.doFrame()
          _binding?.starsOverlay?.setMusicPaused(::emulationState.isInitialized && emulationState.isPaused)
          _binding?.starsOverlay?.poll()
@@ -34141,7 +35716,7 @@ index 273a6eb..5dba787 100644
      }
  
      private val applyCutoutInsets: (View, WindowInsetsCompat) -> WindowInsetsCompat = {
-@@ -1718,7 +1914,7 @@ class EmulationFragment :
+@@ -1718,7 +1913,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -34150,7 +35725,7 @@ index 273a6eb..5dba787 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +2030,8 @@ class EmulationFragment :
+@@ -1834,6 +2029,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -34232,6 +35807,29 @@ index de6d436..f9a1833 100644
          }
      }
  
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt
+index 17c3bcb..6d54a68 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/HomeSettingsFragment.kt
+@@ -77,6 +77,18 @@ class HomeSettingsFragment : Fragment() {
+         mainActivity = requireActivity() as MainActivity
+ 
+         val optionsList = listOf(
++            HomeSetting(
++                R.string.alize_bank_home,
++                R.string.alize_bank_home_note,
++                R.drawable.ic_alize_bank,
++                { org.citra.citra_emu.bank.BankActivity.launch(requireContext()) }
++            ),
++            HomeSetting(
++                R.string.multiplayer,
++                R.string.alize_multiplayer_note,
++                R.drawable.ic_alize_together,
++                { mainActivity.displayMultiplayerDialog() }
++            ),
+             HomeSetting(
+                 R.string.grid_menu_core_settings,
+                 R.string.settings_description,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
 index f028f7c..17c3fd5 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/SetupFragment.kt
@@ -45529,6 +47127,21 @@ index 99a33da..8417180 100644
 +        const val TITLES = "TITLES"
 +    }
  }
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt
+index 0850b79..003c92e 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/DocumentsTree.kt
+@@ -383,7 +383,9 @@ class DocumentsTree {
+             // Stars Deluxe: "Export logs" (overlay/StarsLogs.kt) writes its zip here.
+             "/reports",
+             // Stars Deluxe: the auto-start checks the v1.2 update is installed (MainActivity).
+-            "/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/0004000e"
++            "/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/0004000e",
++            // Alizé: the Bank reads and writes the saved games (bank/BankFiles.kt)
++            "/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000"
+         )
+     }
+ }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
 index 959a72f..b7cfdeb 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/EmulationMenuSettings.kt
@@ -45561,7 +47174,7 @@ index 4235071..1110bbc 100644
                          filePaths.add(file?.uri.toString())
                      }
 diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
-index 251788e..0268ac9 100644
+index 251788e..34039e7 100644
 --- a/src/android/app/src/main/jni/CMakeLists.txt
 +++ b/src/android/app/src/main/jni/CMakeLists.txt
 @@ -1,4 +1,11 @@
@@ -45576,6 +47189,14 @@ index 251788e..0268ac9 100644
      android_common/android_common.cpp
      android_common/android_common.h
      applets/mii_selector.cpp
+@@ -53,3 +60,7 @@ if (ENABLE_VULKAN)
+ endif()
+ 
+ set(CPACK_PACKAGE_EXECUTABLES ${CPACK_PACKAGE_EXECUTABLES} citra-android)
++
++# Alizé: the door to the Bank's engine, on its own so that its process needs nothing else
++add_library(alizebankdoor SHARED alize_bank.cpp)
++target_link_libraries(alizebankdoor PRIVATE dl)
 diff --git a/src/android/app/src/main/jni/alize_bag6.h b/src/android/app/src/main/jni/alize_bag6.h
 new file mode 100644
 index 0000000..4d8709f
@@ -45776,6 +47397,112 @@ index 0000000..4d8709f
 +};
 +
 +} // namespace AlizeBag6
+diff --git a/src/android/app/src/main/jni/alize_bank.cpp b/src/android/app/src/main/jni/alize_bank.cpp
+new file mode 100644
+index 0000000..a0e36ad
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_bank.cpp
+@@ -0,0 +1,100 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++// Between the app and libalizebank.so (bank/, PKHeX's engine), which is only opened by the Bank's own process.
++
++#include <dlfcn.h>
++#include <jni.h>
++#include <mutex>
++
++namespace {
++
++using Bytes = unsigned char*;
++Bytes (*ask)(const jbyte*, int, int*);
++Bytes (*load)(const jbyte*, int, const jbyte*, int, int*);
++Bytes (*give)(const jbyte*, int, int*);
++Bytes (*why)(int*);
++void (*release)(Bytes);
++
++bool Open() {
++    static std::once_flag once;
++    static bool there = false;
++    std::call_once(once, [] {
++        void* lib = dlopen("libalizebank.so", RTLD_NOW | RTLD_LOCAL);
++        if (!lib) {
++            return;
++        }
++        ask = reinterpret_cast<decltype(ask)>(dlsym(lib, "alize_bank_ask"));
++        load = reinterpret_cast<decltype(load)>(dlsym(lib, "alize_bank_load"));
++        give = reinterpret_cast<decltype(give)>(dlsym(lib, "alize_bank_export"));
++        why = reinterpret_cast<decltype(why)>(dlsym(lib, "alize_bank_why"));
++        release = reinterpret_cast<decltype(release)>(dlsym(lib, "alize_bank_free"));
++        there = ask && load && give && why && release;
++    });
++    return there;
++}
++
++jbyteArray Result(JNIEnv* env, Bytes data, int length) {
++    jbyteArray out = env->NewByteArray(length);
++    if (out && length > 0) {
++        env->SetByteArrayRegion(out, 0, length, reinterpret_cast<const jbyte*>(data));
++    }
++    if (data) {
++        release(data);
++    }
++    return out;
++}
++
++class Held {
++public:
++    Held(JNIEnv* env_, jbyteArray array_)
++        : env{env_}, array{array_}, data{env->GetByteArrayElements(array, nullptr)},
++          length{env->GetArrayLength(array)} {}
++    ~Held() {
++        env->ReleaseByteArrayElements(array, data, JNI_ABORT);
++    }
++    JNIEnv* env;
++    jbyteArray array;
++    jbyte* data;
++    int length;
++};
++
++} // namespace
++
++extern "C" {
++
++JNIEXPORT jboolean JNICALL Java_org_citra_citra_1emu_bank_BankEngine_open(JNIEnv*, jobject) {
++    return Open();
++}
++
++JNIEXPORT jbyteArray JNICALL Java_org_citra_citra_1emu_bank_BankEngine_ask(JNIEnv* env, jobject,
++                                                                           jbyteArray question) {
++    Held q{env, question};
++    int length = 0;
++    Bytes out = ask(q.data, q.length, &length);
++    return Result(env, out, length);
++}
++
++JNIEXPORT jbyteArray JNICALL Java_org_citra_citra_1emu_bank_BankEngine_load(JNIEnv* env, jobject,
++                                                                            jbyteArray name,
++                                                                            jbyteArray data) {
++    Held n{env, name}, d{env, data};
++    int length = 0;
++    Bytes out = load(n.data, n.length, d.data, d.length, &length);
++    return Result(env, out, length);
++}
++
++JNIEXPORT jbyteArray JNICALL Java_org_citra_citra_1emu_bank_BankEngine_export(JNIEnv* env, jobject,
++                                                                              jbyteArray name) {
++    Held n{env, name};
++    int length = 0;
++    Bytes out = give(n.data, n.length, &length);
++    return Result(env, out, length);
++}
++
++JNIEXPORT jbyteArray JNICALL Java_org_citra_citra_1emu_bank_BankEngine_why(JNIEnv* env, jobject) {
++    int length = 0;
++    Bytes out = why(&length);
++    return Result(env, out, length);
++}
++}
 diff --git a/src/android/app/src/main/jni/alize_battle6.h b/src/android/app/src/main/jni/alize_battle6.h
 new file mode 100644
 index 0000000..b331e1e
@@ -68190,6 +69917,21 @@ index 0000000..279f69f
 +<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
 +    android:gravity="fill"
 +    android:src="@drawable/alize_icon_front" />
+diff --git a/src/android/app/src/main/res/drawable/ic_alize_bank.xml b/src/android/app/src/main/res/drawable/ic_alize_bank.xml
+new file mode 100644
+index 0000000..2d72e39
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/ic_alize_bank.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?attr/colorControlNormal"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path android:fillColor="@android:color/white" android:pathData="M4,5h16a1.5,1.5 0,0 1,1.5 1.5v3a1.5,1.5 0,0 1,-1 1.4V18a2,2 0,0 1,-2 2h-13a2,2 0,0 1,-2 -2v-7.1a1.5,1.5 0,0 1,-1 -1.4v-3A1.5,1.5 0,0 1,4 5zM4.5,7v2h15V7zM9,12.5v2h6v-2z" />
++</vector>
 diff --git a/src/android/app/src/main/res/drawable/ic_alize_play.xml b/src/android/app/src/main/res/drawable/ic_alize_play.xml
 new file mode 100644
 index 0000000..487911b
@@ -68232,6 +69974,21 @@ index 0000000..92842f1
 +    android:viewportWidth="24"
 +    android:viewportHeight="24">
 +    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2.5l2.9,6.1 6.7,0.9 -4.9,4.6 1.2,6.6L12,17.5l-5.9,3.2 1.2,-6.6L2.4,9.5l6.7,-0.9z" />
++</vector>
+diff --git a/src/android/app/src/main/res/drawable/ic_alize_together.xml b/src/android/app/src/main/res/drawable/ic_alize_together.xml
+new file mode 100644
+index 0000000..79b7058
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/ic_alize_together.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?attr/colorControlNormal"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path android:fillColor="@android:color/white" android:pathData="M8,5a3.2,3.2 0,1 1,0 6.4a3.2,3.2 0,0 1,0 -6.4zM16.6,6.4a2.6,2.6 0,1 1,0 5.2a2.6,2.6 0,0 1,0 -5.2zM8,13c3.6,0 6.5,1.8 6.5,4.2V19h-13v-1.8C1.5,14.8 4.4,13 8,13zM16.6,13.2c3,0 5.4,1.5 5.4,3.7V19h-5.6v-1.8c0,-1.5 -0.7,-2.8 -1.8,-3.8c0.6,-0.1 1.3,-0.2 2,-0.2z" />
 +</vector>
 diff --git a/src/android/app/src/main/res/drawable/ic_alize_vibration.xml b/src/android/app/src/main/res/drawable/ic_alize_vibration.xml
 new file mode 100644
@@ -69119,10 +70876,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..45df264
+index 0000000..1bdc011
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,305 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -69346,6 +71103,87 @@ index 0000000..45df264
 +    <string name="alize_sounds_off">Sons des menus : non</string>
 +    <string name="alize_vibration_on">Vibrations des touches : oui</string>
 +    <string name="alize_vibration_off">Vibrations des touches : non</string>
++    <string name="alize_bank">Banque</string>
++    <string name="alize_bank_home">Banque Pokémon</string>
++    <string name="alize_bank_home_note">Garde tes Pokémon, modifie-les et passe-les d’un jeu à l’autre</string>
++    <string name="alize_multiplayer_note">Échange et combats avec quelqu’un sur le même Wi-Fi : l’un crée un salon, l’autre le rejoint</string>
++    <string name="alize_bank_opening">Ouverture de la Banque…</string>
++    <string name="alize_bank_saving">Enregistrement…</string>
++    <string name="alize_bank_save">Enregistrer</string>
++    <string name="alize_bank_save_sure">Ces sauvegardes vont être modifiées :\n%1$s\n\nUne copie de chacune est faite avant.</string>
++    <string name="alize_bank_saved">Enregistré ! Une copie des anciennes sauvegardes est dans ⋯</string>
++    <string name="alize_bank_hint">Touche un Pokémon, puis la case où l’envoyer</string>
++    <string name="alize_bank_sheet">Fiche</string>
++    <string name="alize_bank_send">Vers la Banque</string>
++    <string name="alize_bank_take">Vers le jeu</string>
++    <string name="alize_bank_send_box">Toute la boîte</string>
++    <string name="alize_bank_send_sure">Envoyer les %1$d Pokémon de « %2$s » dans la Banque ?</string>
++    <string name="alize_bank_stayed">%1$d restent : %2$s</string>
++    <string name="alize_bank_not_team">L’équipe s’envoie un par un</string>
++    <string name="alize_bank_empty">Cette boîte est vide</string>
++    <string name="alize_bank_box">Boîte %1$d</string>
++    <string name="alize_bank_which_box">Quelle boîte ?</string>
++    <string name="alize_bank_which_game">Quel jeu ?</string>
++    <string name="alize_bank_rename">Renommer</string>
++    <string name="alize_bank_search">Rechercher</string>
++    <string name="alize_bank_nickname">Nom</string>
++    <string name="alize_bank_level">Niveau</string>
++    <string name="alize_bank_shiny">Chromatique</string>
++    <string name="alize_bank_nature">Nature</string>
++    <string name="alize_bank_ability">Talent</string>
++    <string name="alize_bank_item">Objet</string>
++    <string name="alize_bank_friendship">Bonheur</string>
++    <string name="alize_bank_moves">Capacités</string>
++    <string name="alize_bank_stats">Statistiques</string>
++    <string name="alize_bank_best_ivs">IV parfaits</string>
++    <string name="alize_bank_no_evs">EV à zéro</string>
++    <string name="alize_bank_trainer">Dresseur : %1$s   N° %2$05d</string>
++    <string name="alize_bank_met">Rencontré : %1$s, N. %2$d</string>
++    <string name="alize_bank_legal">Légal pour PKHeX</string>
++    <string name="alize_bank_not_legal">Pas légal pour PKHeX : voir pourquoi</string>
++    <string name="alize_bank_no_egg">Un œuf doit d’abord éclore</string>
++    <string name="alize_bank_no_back">Un Pokémon de Soleil ou Lune ne peut pas aller dans un jeu plus ancien</string>
++    <string name="alize_bank_no_species">Il n’existe pas dans ce jeu</string>
++    <string name="alize_bank_no_move">Une de ses capacités n’existe pas dans ce jeu</string>
++    <string name="alize_bank_no_item">Son objet n’existe pas dans ce jeu : retire-le d’abord</string>
++    <string name="alize_bank_no_last">Il faut garder au moins un Pokémon dans l’équipe</string>
++    <string name="alize_bank_no_room">Il n’y a plus de place</string>
++    <string name="alize_bank_no_locked">Cette place est bloquée par une équipe de combat</string>
++    <string name="alize_bank_no_evs_sum">Les EV ne peuvent pas dépasser 510 en tout</string>
++    <string name="alize_bank_no_write">La sauvegarde n’a pas pu être écrite. Tout a été remis comme avant.</string>
++    <string name="alize_bank_no_check">La nouvelle sauvegarde n’a pas passé la vérification : rien n’a été écrit.</string>
++    <string name="alize_bank_playing">Un jeu est ouvert. Ferme-le d’abord (Retour, puis quitter le jeu).</string>
++    <string name="alize_bank_changed">La sauvegarde a changé depuis l’ouverture de la Banque. Ferme la Banque et rouvre-la.</string>
++    <string name="alize_bank_damaged">Cette sauvegarde est abîmée.</string>
++    <string name="alize_bank_bug">Quelque chose n’a pas marché. Rien n’a été écrit.</string>
++    <string name="alize_bank_busy">La Banque enregistre : attends un instant avant de jouer</string>
++    <string name="alize_bank_no_save">Aucune sauvegarde trouvée. Sauvegarde une fois dans un jeu (Saphir Alpha, Ultra Soleil…), puis reviens.</string>
++    <string name="alize_bank_skipped">Cette sauvegarde n’a pas pu être lue : %1$s</string>
++    <string name="alize_bank_was_put_back">La dernière fois, l’enregistrement a été interrompu. Tout a été remis comme avant.</string>
++    <string name="alize_bank_copies">Copies des sauvegardes</string>
++    <string name="alize_bank_no_copies">Pas encore de copie : il s’en fait une à chaque modification</string>
++    <string name="alize_bank_restore">Restaurer</string>
++    <string name="alize_bank_restore_sure">Remettre les sauvegardes et la Banque comme elles étaient le %1$s ? Ce que tu as joué depuis dans ces jeux sera perdu.</string>
++    <string name="alize_bank_restored">C’est remis</string>
++    <string name="alize_bank_help">Comment ça marche</string>
++    <string name="alize_bank_help_text">• Touche un Pokémon, puis une case pour l’y mettre. Touche-le deux fois pour ouvrir sa fiche.\n• Glisse une boîte, ou touche les flèches, pour changer. L’équipe est avant la première boîte.\n• Touche le nom du jeu pour en choisir un autre.\n• Rien n’est écrit tant que tu ne touches pas Enregistrer, et une copie est faite à chaque fois.\n• De Saphir Alpha à Ultra Soleil, un Pokémon est converti. La Banque garde ce qu’il était, pour qu’il puisse revenir, comme il était alors.\n• Ferme le jeu avant d’enregistrer ici.</string>
++    <string name="alize_bank_about">À propos de PKHeX</string>
++    <string name="alize_bank_about_text">La Banque fonctionne avec le moteur de PKHeX, de Kaphotics et ses contributeurs, un logiciel libre sous GPLv3 : github.com/kwsch/PKHeX. Alizé n’y est pas affilié. Le code de la Banque est dans le dossier bank du dépôt d’Alizé.</string>
++    <string name="alize_bank_before_title">Revenir comme avant ?</string>
++    <string name="alize_bank_before">Il est passé par Soleil ou Lune. Il peut revenir dans son ancien jeu, mais comme il était à son départ : ce qu’il a gagné depuis sera perdu.</string>
++    <string name="alize_bank_before_yes">Le ramener</string>
++    <string name="alize_bank_leave_title">Quitter sans enregistrer ?</string>
++    <string name="alize_bank_leave">Ce que tu as déplacé ou modifié sera oublié.</string>
++    <string name="alize_bank_leave_yes">Quitter</string>
++    <string name="alize_bank_stay">Rester</string>
++    <string name="alize_game_us">Ultra-Soleil</string>
++    <string name="alize_game_um">Ultra-Lune</string>
++    <string name="alize_game_as">Saphir Alpha</string>
++    <string name="alize_game_or">Rubis Oméga</string>
++    <string name="alize_game_sn">Soleil</string>
++    <string name="alize_game_mn">Lune</string>
++    <string name="alize_game_x">Pokémon X</string>
++    <string name="alize_game_y">Pokémon Y</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -69432,10 +71270,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..a86311f
+index 0000000..062b2cd
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,305 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -69659,6 +71497,87 @@ index 0000000..a86311f
 +    <string name="alize_sounds_off">Menu sounds: off</string>
 +    <string name="alize_vibration_on">Button vibration: on</string>
 +    <string name="alize_vibration_off">Button vibration: off</string>
++    <string name="alize_bank">Bank</string>
++    <string name="alize_bank_home">Pokémon Bank</string>
++    <string name="alize_bank_home_note">Keep your Pokémon, change them, and move them from one game to another</string>
++    <string name="alize_multiplayer_note">Trade and battle with someone on the same Wi-Fi: one creates a room, the other joins</string>
++    <string name="alize_bank_opening">Opening the Bank…</string>
++    <string name="alize_bank_saving">Saving…</string>
++    <string name="alize_bank_save">Save</string>
++    <string name="alize_bank_save_sure">These saves will be changed:\n%1$s\n\nA copy of each is made first.</string>
++    <string name="alize_bank_saved">Saved! A copy of the old saves is in ⋯</string>
++    <string name="alize_bank_hint">Touch a Pokémon, then where it should go</string>
++    <string name="alize_bank_sheet">Summary</string>
++    <string name="alize_bank_send">To the Bank</string>
++    <string name="alize_bank_take">To the game</string>
++    <string name="alize_bank_send_box">Whole box</string>
++    <string name="alize_bank_send_sure">Send the %1$d Pokémon of “%2$s” to the Bank?</string>
++    <string name="alize_bank_stayed">%1$d stayed: %2$s</string>
++    <string name="alize_bank_not_team">The team goes one by one</string>
++    <string name="alize_bank_empty">This box is empty</string>
++    <string name="alize_bank_box">Box %1$d</string>
++    <string name="alize_bank_which_box">Which box?</string>
++    <string name="alize_bank_which_game">Which game?</string>
++    <string name="alize_bank_rename">Rename</string>
++    <string name="alize_bank_search">Search</string>
++    <string name="alize_bank_nickname">Name</string>
++    <string name="alize_bank_level">Level</string>
++    <string name="alize_bank_shiny">Shiny</string>
++    <string name="alize_bank_nature">Nature</string>
++    <string name="alize_bank_ability">Ability</string>
++    <string name="alize_bank_item">Item</string>
++    <string name="alize_bank_friendship">Friendship</string>
++    <string name="alize_bank_moves">Moves</string>
++    <string name="alize_bank_stats">Stats</string>
++    <string name="alize_bank_best_ivs">Perfect IVs</string>
++    <string name="alize_bank_no_evs">EVs to zero</string>
++    <string name="alize_bank_trainer">Trainer: %1$s   ID %2$05d</string>
++    <string name="alize_bank_met">Met: %1$s, Lv. %2$d</string>
++    <string name="alize_bank_legal">Legal for PKHeX</string>
++    <string name="alize_bank_not_legal">Not legal for PKHeX: see why</string>
++    <string name="alize_bank_no_egg">An egg has to hatch first</string>
++    <string name="alize_bank_no_back">One from Sun or Moon can’t go to an older game</string>
++    <string name="alize_bank_no_species">It doesn’t exist in that game</string>
++    <string name="alize_bank_no_move">One of its moves doesn’t exist in that game</string>
++    <string name="alize_bank_no_item">Its item doesn’t exist in that game: take it off first</string>
++    <string name="alize_bank_no_last">The team needs at least one Pokémon</string>
++    <string name="alize_bank_no_room">There is no room left</string>
++    <string name="alize_bank_no_locked">That place is locked by a battle team</string>
++    <string name="alize_bank_no_evs_sum">EVs can’t go over 510 in all</string>
++    <string name="alize_bank_no_write">The save could not be written. Everything was put back as it was.</string>
++    <string name="alize_bank_no_check">The new save did not pass its check: nothing was written.</string>
++    <string name="alize_bank_playing">A game is running. Close it first (Back, then leave the game).</string>
++    <string name="alize_bank_changed">The save has changed since the Bank was opened. Close the Bank and open it again.</string>
++    <string name="alize_bank_damaged">This save is damaged.</string>
++    <string name="alize_bank_bug">Something went wrong. Nothing was written.</string>
++    <string name="alize_bank_busy">The Bank is saving: wait a moment before you play</string>
++    <string name="alize_bank_no_save">No save was found. Save once in a game (Alpha Sapphire, Ultra Sun…), then come back.</string>
++    <string name="alize_bank_skipped">This save could not be read: %1$s</string>
++    <string name="alize_bank_was_put_back">The last time, saving was interrupted. Everything was put back as before.</string>
++    <string name="alize_bank_copies">Copies of the saves</string>
++    <string name="alize_bank_no_copies">No copy yet: one is made at each change</string>
++    <string name="alize_bank_restore">Restore</string>
++    <string name="alize_bank_restore_sure">Put the saves and the Bank back as they were on %1$s? What you have played since then in those games is lost.</string>
++    <string name="alize_bank_restored">Put back</string>
++    <string name="alize_bank_help">How it works</string>
++    <string name="alize_bank_help_text">• Touch a Pokémon, then a place to move it there. Touch it twice to open its summary.\n• Slide a box, or touch the arrows, to go to the next one. The team comes before the first box.\n• Touch the name of the game to choose another.\n• Nothing is written until you touch Save, and a copy is made each time.\n• From Alpha Sapphire to Ultra Sun, a Pokémon is converted. The Bank keeps what it was, so that it can come back, as it was then.\n• Close the game before you save here.</string>
++    <string name="alize_bank_about">About PKHeX</string>
++    <string name="alize_bank_about_text">The Bank works with the engine of PKHeX, by Kaphotics and its contributors, free software under the GPLv3: github.com/kwsch/PKHeX. Alizé is not affiliated with it. The source of the Bank is in the bank folder of Alizé’s repository.</string>
++    <string name="alize_bank_before_title">Go back as before?</string>
++    <string name="alize_bank_before">It has been in Sun or Moon. It can go back to its old game, but as it was when it left: what it gained since then is lost.</string>
++    <string name="alize_bank_before_yes">Bring it back</string>
++    <string name="alize_bank_leave_title">Leave without saving?</string>
++    <string name="alize_bank_leave">What you moved or changed will be forgotten.</string>
++    <string name="alize_bank_leave_yes">Leave</string>
++    <string name="alize_bank_stay">Stay</string>
++    <string name="alize_game_us">Ultra Sun</string>
++    <string name="alize_game_um">Ultra Moon</string>
++    <string name="alize_game_as">Alpha Sapphire</string>
++    <string name="alize_game_or">Omega Ruby</string>
++    <string name="alize_game_sn">Sun</string>
++    <string name="alize_game_mn">Moon</string>
++    <string name="alize_game_x">Pokémon X</string>
++    <string name="alize_game_y">Pokémon Y</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
