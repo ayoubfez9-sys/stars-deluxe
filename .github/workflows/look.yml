@@ -38,7 +38,7 @@ jobs:
           script: sh .github/look/look.sh
       - if: always()
         run: |
-          grep -E "FATAL|AndroidRuntime" log.txt | head -30
+          grep -E "FATAL|AndroidRuntime|ResourcesCompat|TypefaceCompat|Typeface" log.txt | head -30
           pip install -q pillow
           python3 - <<'P'
           import glob, base64, io, os

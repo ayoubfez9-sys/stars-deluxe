@@ -43,6 +43,7 @@ public class Look {
     static void run() throws Exception {
         Looper.prepareMainLooper();
         Locale.setDefault(Locale.FRANCE);
+        try { Typeface.class.getDeclaredMethod("loadPreinstalledSystemFontMap").invoke(null); } catch (Exception e) { System.out.println("fonts: " + e); }
         Class<?> at = Class.forName("android.app.ActivityThread");
         Object thread = at.getMethod("systemMain").invoke(null);
         Context sys = (Context) at.getMethod("getSystemContext").invoke(thread);
