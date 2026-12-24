@@ -147,6 +147,27 @@ public sealed partial class Desk
         Welcome([pk], w);
     }
 
+    /// <summary> Several files at once: those that can be read. </summary>
+    private void BringAll(JsonElement q, Utf8JsonWriter w)
+    {
+        var all = new List<PKM>();
+        Refused? why = null;
+        foreach (var f in q.GetProperty("files").EnumerateArray())
+        {
+            try
+            {
+                all.Add(Read(f.GetProperty("data").GetBytesFromBase64(), (f.GetProperty("kind").GetString() ?? "").ToLowerInvariant()));
+            }
+            catch (Refused e)
+            {
+                why = e;
+            }
+        }
+        if (all.Count == 0)
+            throw why ?? new Refused("file");
+        Welcome(all, w);
+    }
+
     /// <summary> A team as text, the way Showdown writes it, in any language it knows. </summary>
     private void Paste(JsonElement q, Utf8JsonWriter w)
     {

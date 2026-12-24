@@ -276,6 +276,7 @@ public sealed partial class Desk
             case "event": Event(q, w); break;
             case "make": Make(q, w); break;
             case "bring": Bring(q, w); break;
+            case "bringall": BringAll(q, w); break;
             case "paste": Paste(q, w); break;
             case "close": saves.Remove(q.GetProperty("name").GetString()!); break;
             default: throw new Refused("what");

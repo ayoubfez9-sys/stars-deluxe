@@ -105,6 +105,8 @@ jobs:
           mkdir -p $assets/plugin $assets/lang
           cp ../../plugin/usum-onescreen.3gx $assets/plugin/
           cp ../../plugin/lang/*.json $assets/lang/
+          mkdir -p $assets/bank
+          cp ../../bank/world/world.bin $assets/bank/
           mkdir -p src/android/app/src/main/jniLibs
           cp -r ../../bank/out/libs/arm64-v8a src/android/app/src/main/jniLibs/
       - name: Build the APK
