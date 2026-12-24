@@ -6309,10 +6309,10 @@ index 0000000..67fb4ab
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
 new file mode 100644
-index 0000000..b415176
+index 0000000..baebff2
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,273 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6336,7 +6336,8 @@ index 0000000..b415176
 +import org.citra.citra_emu.utils.EmulationMenuSettings
 +
 +/**
-+ * The X menu on the game's main screen: the entries that the game's own menu has at this point of
++ * The X menu on the game's main screen, along its right side, and a bar over the game's own at the
++ * bottom: the entries that the game's own menu has at this point of
 + * the adventure, told by the colour of their icons, each a tap on the same button of the game's.
 + * The panel is opaque: the game's bottom screen is behind it while it is read.
 + */
@@ -6344,7 +6345,8 @@ index 0000000..b415176
 +class AlizeDock(
 +    context: Context,
 +    private val menu: AlizeBattleMenu,
-+    private val choose: (Float, Float) -> Unit
++    private val choose: (Float, Float) -> Unit,
++    private val close: () -> Unit
 +) : View(context) {
 +    private class Entry(val cell: Int, val name: Int, val colour: Int, val icon: Int)
 +
@@ -6426,15 +6428,43 @@ index 0000000..b415176
 +    }
 +
 +    private fun place(i: Int, out: RectF) {
-+        val y = 9f + i * 35f
-+        out.set(9f, y, WIDTH - 9f, y + 29f)
++        val y = 7.5f + i * 32f
++        out.set(8f, y, WIDTH - 8f, y + 26.5f)
++    }
++
++    private fun bar(canvas: Canvas) {
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, BAR, 0f, 240f, 0xFF17669A.toInt(), 0xFF0C2B57.toInt(), Shader.TileMode.CLAMP
++        )
++        canvas.drawRect(0f, BAR, 400f, 240f, paint)
++        paint.shader = null
++        paint.color = AlizeBattleMenu.GOLD
++        canvas.drawRect(0f, BAR, 400f, BAR + 1.8f, paint)
++        hint(canvas, CHOOSE_X, "A", 0xFF2FA866.toInt(), R.string.alize_menu_choose, false)
++        hint(canvas, CLOSE_X, "B", 0xFFC83C3C.toInt(), R.string.alize_menu_close, pressed == CLOSE)
++    }
++
++    private fun hint(c: Canvas, x: Float, letter: String, colour: Int, name: Int, down: Boolean) {
++        box.set(x, BAR + 8f, x + HINT, BAR + 29f)
++        paint.color = if (down) 0xFF2A9AC0.toInt() else 0x5C000F24
++        c.drawRoundRect(box, 10.5f, 10.5f, paint)
++        paint.color = Color.WHITE
++        c.drawCircle(x + 11f, box.centerY(), 7.4f, paint)
++        paint.color = colour
++        c.drawCircle(x + 11f, box.centerY(), 6.4f, paint)
++        menu.write(c, letter, x + 11f, box.centerY() + 3.5f, 9.6f, 10f, 0, align = Paint.Align.CENTER)
++        menu.write(c, context.getString(name), x + 22f, box.centerY() + 4f, 11f, HINT - 28f, 0xFF081828.toInt())
 +    }
 +
 +    override fun onDraw(canvas: Canvas) {
 +        if (width == 0) return
-+        val s = width / WIDTH
++        val s = width / 400f
 +        canvas.save()
 +        canvas.scale(s, s)
++        bar(canvas)
++        canvas.translate(LEFT, TOP)
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
 +        paint.shader = LinearGradient(
@@ -6442,7 +6472,9 @@ index 0000000..b415176
 +            intArrayOf(0xFF1D7FA6.toInt(), 0xFF14598E.toInt(), 0xFF0C2B57.toInt()), null,
 +            Shader.TileMode.CLAMP
 +        )
-+        box.set(1f, 1f, WIDTH - 1f, HEIGHT - 1f)
++        // As tall as its entries, and always enough to hide the game's screen behind it
++        val tall = if (entries.isEmpty()) HEIGHT else (10f + entries.size * 32f).coerceIn(140f, HEIGHT)
++        box.set(1f, 1f, WIDTH - 1f, tall - 1f)
 +        canvas.drawRoundRect(box, 16f, 16f, paint)
 +        paint.shader = null
 +        paint.style = Paint.Style.STROKE
@@ -6511,14 +6543,17 @@ index 0000000..b415176
 +
 +    @SuppressLint("ClickableViewAccessibility")
 +    override fun onTouchEvent(e: MotionEvent): Boolean {
-+        val x = e.x / width * WIDTH
-+        val y = e.y / width * WIDTH
++        val x = e.x / width * 400f - LEFT
++        val y = e.y / width * 400f - TOP
 +        val at = entries.indices.firstOrNull {
 +            place(it, box)
 +            box.contains(x, y)
-+        } ?: -1
++        } ?: if (y > BAR - TOP && x + LEFT in CLOSE_X..CLOSE_X + HINT) CLOSE else -1
 +        when (e.actionMasked) {
 +            MotionEvent.ACTION_DOWN -> {
++                // The panel keeps its touches; the rest of the screen goes to the pad
++                val panel = x > 0f && y in 0f..HEIGHT
++                if (!panel && at < 0) return false
 +                pressed = at
 +                if (at >= 0) feel()
 +            }
@@ -6527,7 +6562,7 @@ index 0000000..b415176
 +            MotionEvent.ACTION_UP -> {
 +                val i = pressed
 +                pressed = -1
-+                if (i >= 0) pick(i)
++                if (i == CLOSE) close() else if (i >= 0) pick(i)
 +            }
 +        }
 +        invalidate()
@@ -6535,11 +6570,16 @@ index 0000000..b415176
 +    }
 +
 +    companion object {
-+        // In the top screen's pixels: left of the pad's buttons
-+        const val LEFT = 208f
-+        const val TOP = 8f
++        // In the top screen's pixels: the right side, down to the bar
++        const val LEFT = 262f
++        const val TOP = 4f
 +        const val WIDTH = 134f
-+        const val HEIGHT = 222f
++        const val HEIGHT = 197f
++        private const val BAR = 205f
++        private const val HINT = 78f
++        private const val CHOOSE_X = 14f
++        private const val CLOSE_X = 98f
++        private const val CLOSE = 99
 +
 +        // The middle of the game's own buttons on its 320x240 bottom screen
 +        private val CELL_X = floatArrayOf(80f, 240f)
@@ -6663,10 +6703,10 @@ index 0000000..ace5657
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..7024394
+index 0000000..ac5b99c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,440 @@
+@@ -0,0 +1,460 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6684,6 +6724,7 @@ index 0000000..7024394
 +import kotlin.math.abs
 +import kotlin.math.atan2
 +import kotlin.math.cos
++import kotlin.math.hypot
 +import kotlin.math.sin
 +import org.citra.citra_emu.utils.Log
 +
@@ -6923,33 +6964,52 @@ index 0000000..7024394
 +
 +    private fun pale(p: Int) = minOf(Color.red(p), Color.green(p), Color.blue(p)) > 195
 +
-+    private fun tail(left: Int, right: Int, y: Int, way: Int): Tail? {
-+        // A narrow white piece just out of the box: the one that goes furthest is the point
-+        var best: Tail? = null
-+        var reach = 4
-+        var x = left + 4
-+        while (x < right - 4) {
++    /** The white pieces of a row, as their first and last places. */
++    private fun pieces(y: Int): List<IntRange> {
++        val found = ArrayList<IntRange>()
++        var x = 0
++        while (x < 400) {
 +            if (!pale(at(x, y))) {
 +                x++
 +                continue
 +            }
 +            val from = x
-+            while (x < right && pale(at(x, y))) x++
-+            if (x - from !in 3..24) continue
-+            var a = from
-+            var b = x - 1
++            while (x < 400 && pale(at(x, y))) x++
++            found.add(from until x)
++        }
++        return found
++    }
++
++    /**
++     * The bubble's point: a white piece just out of the box that narrows to nothing. Ours goes on
++     * in the same direction, up to the one who speaks.
++     */
++    private fun tail(left: Int, right: Int, y: Int, way: Int): Tail? {
++        var best: Tail? = null
++        var longest = 2
++        for (start in pieces(y)) {
++            if (start.first < left + 4 || start.last > right - 4 || start.count() !in 3..26) continue
++            var now = start
 +            var row = y
 +            while (row + way in 1..238 && abs(row - y) < 34) {
-+                val piece = (a - 4..b + 4).filter { it in 0..399 && pale(at(it, row + way)) }
-+                if (piece.isEmpty() || piece.last() - piece.first() > b - a + 3) break
-+                a = piece.first()
-+                b = piece.last()
++                val next = pieces(row + way).firstOrNull {
++                    it.first <= now.last + 1 && it.last >= now.first - 1 && it.count() <= now.count() + 1
++                } ?: break
++                now = next
 +                row += way
 +            }
-+            if (abs(row - y) > reach) {
-+                reach = abs(row - y)
-+                best = Tail(from, x - 1, (a + b) / 2, row + way * 2)
-+            }
++            val rows = abs(row - y) + 1
++            if (rows <= longest || now.count() > 7 || start.count() - now.count() < 2) continue
++            longest = rows
++            val fromX = (start.first + start.last) / 2f
++            val dx = (now.first + now.last) / 2f - fromX
++            val dy = (row - y).toFloat()
++            val length = hypot(dx, dy)
++            val more = (length + 15f) / length
++            best = Tail(
++                start.first, start.last, (fromX + dx * more).toInt().coerceIn(4, 396),
++                (y + dy * more).toInt().coerceIn(3, 237)
++            )
 +        }
 +        return best
 +    }
@@ -7519,10 +7579,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..9dc132b
+index 0000000..54ad656
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,722 @@
+@@ -0,0 +1,732 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7567,7 +7627,7 @@ index 0000000..9dc132b
 +    private var foePlate: AlizePlates.Plate? = null
 +    private val plates = AlizePlates(surface, ::seen)
 +    private val texts = AlizeTextView(parent.context)
-+    private val dock = AlizeDock(parent.context, menu, ::openEntry)
++    private val dock = AlizeDock(parent.context, menu, ::openEntry, ::closeMenu)
 +    private var fieldText = ""
 +    private var battleText = ""
 +
@@ -7632,6 +7692,16 @@ index 0000000..9dc132b
 +                }
 +            }
 +        }
++    }
++
++    /** The game's own way out of its menu. */
++    private fun closeMenu() {
++        val pad = NativeLibrary.TOUCHSCREEN_DEVICE
++        val b = NativeLibrary.ButtonType.BUTTON_B
++        NativeLibrary.onGamePadEvent(pad, b, NativeLibrary.ButtonState.PRESSED)
++        dock.postDelayed({
++            NativeLibrary.onGamePadEvent(pad, b, NativeLibrary.ButtonState.RELEASED)
++        }, 110L)
 +    }
 +
 +    private fun openEntry(x: Float, y: Float) {
@@ -7934,9 +8004,9 @@ index 0000000..9dc132b
 +        val menuTop = (h - 240f * unit) / 2 + AlizeBattleMenu.TOP * unit
 +        menu.visibility = if (hdBattle && usable && !open && !pagesOpen) View.VISIBLE else View.GONE
 +        dock.visibility = if (dockOpen && usable) View.VISIBLE else View.GONE
-+        resize(dock, (AlizeDock.WIDTH * unit).toInt(), (AlizeDock.HEIGHT * unit).toInt())
-+        dock.x = surface.left + (w - 400f * unit) / 2 + AlizeDock.LEFT * unit
-+        dock.y = surface.top + (h - 240f * unit) / 2 + AlizeDock.TOP * unit
++        resize(dock, (400f * unit).toInt(), (240f * unit).toInt())
++        dock.x = surface.left + (w - 400f * unit) / 2
++        dock.y = surface.top + (h - 240f * unit) / 2
 +        resize(
 +            menu,
 +            ((AlizeBattleMenu.RIGHT - AlizeBattleMenu.LEFT) * unit).toInt(),
@@ -8247,10 +8317,10 @@ index 0000000..9dc132b
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..6582a38
+index 0000000..cbf1c40
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,190 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8412,9 +8482,13 @@ index 0000000..6582a38
 +            val base = if (above) area.bottom - 2f else area.top + 2f
 +            val point = Path()
 +            val lean = (t.from + t.to) / 2f
-+            point.moveTo(lean - 11f, base)
-+            point.lineTo(lean + 11f, base)
-+            point.lineTo(t.x.toFloat() + (t.x - lean) * 0.15f, t.y + (if (above) 3f else -3f))
++            // Curved a little, thin where it reaches the speaker
++            val x = t.x.toFloat()
++            val y = t.y.toFloat()
++            val half = (base + y) / 2f
++            point.moveTo(lean - 12f, base)
++            point.quadTo((lean + x) / 2f - 4f, half, x, y)
++            point.quadTo((lean + x) / 2f + 5f, half, lean + 12f, base)
 +            point.close()
 +            path.op(point, Path.Op.UNION)
 +        }
@@ -24322,10 +24396,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..3153d13
+index 0000000..9439daf
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,91 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -24414,6 +24488,8 @@ index 0000000..3153d13
 +    <string name="alize_menu_save">Sauvegarder</string>
 +    <string name="alize_menu_options">Options</string>
 +    <string name="alize_menu_dex">Pokédex</string>
++    <string name="alize_menu_choose">Choisir</string>
++    <string name="alize_menu_close">Fermer</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -24491,10 +24567,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..9b01926
+index 0000000..dcb1e7d
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,91 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -24583,6 +24659,8 @@ index 0000000..9b01926
 +    <string name="alize_menu_save">Save</string>
 +    <string name="alize_menu_options">Options</string>
 +    <string name="alize_menu_dex">Pokédex</string>
++    <string name="alize_menu_choose">Choose</string>
++    <string name="alize_menu_close">Close</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
