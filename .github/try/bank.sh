@@ -22,7 +22,7 @@ for s in "as 0011c500" "us 001b5000"; do
   a shell "mkdir -p '$TITLES/$2/data/00000001'"
   a push "saves/$1" "$TITLES/$2/data/00000001/main" > /dev/null
 done
-a shell mkdir -p /sdcard/Alize/roms
+a shell "mkdir -p /sdcard/Alize/roms /sdcard/Alize/config; echo '[Core]' > /sdcard/Alize/config/config.ini"
 for g in us um; do a push $g.cxi /sdcard/Alize/roms/$g.cxi; done
 cat > prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
