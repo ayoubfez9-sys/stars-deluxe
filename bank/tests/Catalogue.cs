@@ -75,6 +75,7 @@ public static class Catalogue
             var flags = (z.Pk.IsShiny ? 1 : 0) | (z.Legal ? 2 : 0) | (z.Event ? 4 : 0);
             text.Append($"{z.From}\t{z.Pk.Species}\t{z.Pk.Form}\t{z.Pk.Gender}\t{z.Pk.CurrentLevel}\t{z.Pk.Format}\t{flags}\t{z.Name.Replace('\t', ' ')}\t{z.Path}\n");
         }
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         using (var file = File.Create(to))
         using (var zip = new GZipStream(file, CompressionLevel.SmallestSize))
             zip.Write(Encoding.UTF8.GetBytes(text.ToString()));

@@ -242,6 +242,9 @@ public sealed partial class Desk
                 }
             }
         }
+        // Some are only what they are from a level on
+        if (wish.Level < 100 && Build(wish with { Level = (byte)Math.Min(100, wish.Level + 10) }) is { } later && later.IsShiny == wish.Shiny && new LegalityAnalysis(later).Valid)
+            return later;
         if (near is not null && near.IsShiny != wish.Shiny)
         {
             near.SetIsShiny(wish.Shiny);
@@ -290,7 +293,7 @@ public sealed partial class Desk
         {
             Span<ushort> relearn = stackalloc ushort[4];
             la.GetSuggestedRelearnMovesFromEncounter(relearn);
-            if (!MoveResult.AllValid(la.Info.Relearn))
+            if (way is IEncounterEgg || !MoveResult.AllValid(la.Info.Relearn)) // what an egg was born with
                 pk.SetRelearnMoves(relearn);
             if (set is null || set.Moves[0] == 0)
             {

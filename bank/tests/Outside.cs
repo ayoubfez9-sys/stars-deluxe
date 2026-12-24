@@ -35,7 +35,7 @@ public static class Outside
             {
                 var from = clock.ElapsedMilliseconds;
                 PKM? pk = null;
-                try { pk = desk.Build(new Desk.Wish(s, 0, 50, false, six)); }
+                try { pk = desk.Build(new Desk.Wish(s, (byte)(s == 774 ? 7 : 0), 50, false, six)); }
                 catch (Exception e) { wrong.Add($"{s} {e.GetType().Name} {e.StackTrace?.Split('\n')[0].Trim()}"); continue; }
                 if (clock.ElapsedMilliseconds - from is var ms && ms > longest.Item1)
                     longest = (ms, s);
