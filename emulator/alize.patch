@@ -3778,10 +3778,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..126f9fa 100644
+index 8cb95dd..58fa513 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,114 @@ object NativeLibrary {
+@@ -241,6 +241,117 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3825,6 +3825,9 @@ index 8cb95dd..126f9fa 100644
 +
 +    /** Takes the options out of the game's code for a moment: a state must not be saved with them. */
 +    external fun gameOptionsHold(hold: Boolean)
++
++    /** Whether the game may write in other letters than the Latin ones. */
++    external fun gameAllScripts(all: Boolean)
 +
 +    /** How wide the main screen is for its height; more than 5/3 widens the game's view too. */
 +    external fun pictureShape(ratio: Float)
@@ -5181,10 +5184,10 @@ index 0000000..3f310f5
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..5234777
+index 0000000..88118e1
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1145 @@
+@@ -0,0 +1,1148 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -5291,6 +5294,9 @@ index 0000000..5234777
 +    var said = ""
 +
 +    /** Whom a battle's message is about: 1 the player's side, 2 the other one, 0 neither. */
++    /** Everyone in this battle, longest name first. */
++    fun names() = (members + foes).map { it.name }.distinct().sortedByDescending { it.length }
++
 +    fun sideOf(text: String): Int {
 +        fun first(list: List<Member>) = list.filter { it.name.isNotEmpty() }
 +            .map { text.indexOf(it.name) }.filter { it >= 0 }.minOrNull()
@@ -7393,10 +7399,10 @@ index 0000000..33f4617
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 new file mode 100644
-index 0000000..5c8f695
+index 0000000..682b87c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,210 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7409,16 +7415,33 @@ index 0000000..5c8f695
 + * on screen. The game types a page, shows a red mark, and goes on at the next press.
 + */
 +class AlizeMessage(val raw: String) {
-+    val pages: List<List<String>> = pagesOf(raw)
++    /** From a letter of a line on, a colour of the game's: 0 its usual one, 1 red, 2 blue... */
++    class Ink(val from: Int, val colour: Int)
++
++    private val marked = pagesOf(raw)
++
++    /** The lines of each page, two at most. */
++    val pages: List<List<String>> = marked.map { p -> p.map { line -> line.filter { it !in COLOURS } } }
++    private val inks: List<List<List<Ink>>> = marked.map { p -> p.map { coloursIn(it) } }
++
++    fun inksOf(page: Int, line: Int) = inks.getOrNull(page)?.getOrNull(line).orEmpty()
++
 +    var page = 0
 +        private set
 +
 +    /** What is in the game's box doesn't fit this text: it is left to the game. */
 +    var wrong = pages.isEmpty()
 +        private set
-+    private var marked = false
++    private var arrow = false
 +    private var unmarked = 0
 +    private var steady = 0
++
++    /** The game has written the page to its end. */
++    var whole = false
++        private set
++
++    /** Nothing more has come for a moment. */
++    val rests get() = steady > 5
 +    private var lastInk = -1 to -1
 +
 +    /**
@@ -7428,20 +7451,21 @@ index 0000000..5c8f695
 +    fun seen(mark: Boolean, first: Int, second: Int, width: (String) -> Float) {
 +        if (wrong) return
 +        if (mark) {
-+            marked = true
++            arrow = true
 +            unmarked = 0
-+        } else if (marked && ++unmarked > 3) {
-+            marked = false
++        } else if (arrow && ++unmarked > 3) {
++            arrow = false
 +            if (page < pages.size - 1) page++
 +        }
 +        val ink = first to second
 +        steady = if (ink == lastInk && first > 0) steady + 1 else 0
++        whole = first > 0 && fits(pages[page], first, second, width)
 +        lastInk = ink
 +        // The page is written out: does it look like ours, or like a later one?
 +        if (steady < 4) return
 +        if (fits(pages[page], first, second, width)) return
 +        val next = (page + 1 until pages.size).firstOrNull { fits(pages[it], first, second, width) }
-+        if (next != null) page = next else if (steady > (if (mark) 20 else 90)) wrong = true
++        if (next != null) page = next else if (steady > (if (mark) 14 else 50)) wrong = true
 +    }
 +
 +    /** What is written so far, [first] and [second], can be the start of one of the pages. */
@@ -7457,6 +7481,12 @@ index 0000000..5c8f695
 +    /** One of the pages is exactly this. */
 +    fun isWhole(first: Int, second: Int, width: (String) -> Float) =
 +        pages.any { fits(it, first, second, width) }
++
++    /** How far from what is written the nearest page is, in pixels. */
++    fun distance(first: Int, second: Int, width: (String) -> Float): Float = pages.minOfOrNull { p ->
++        fun one(i: Int, ink: Int) = abs((p.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }?.let(width) ?: 0f) - ink)
++        one(0, first) + one(1, second.coerceAtLeast(0))
++    } ?: Float.MAX_VALUE
 +
 +    /** A message box's text in the game's memory: where it is, and how long it has been the same. */
 +    class Source(address: Long, val age: Long, val raw: String) {
@@ -7501,7 +7531,8 @@ index 0000000..5c8f695
 +                    i += 2 + raw[i + 1].code.coerceIn(1, 16)
 +                    continue
 +                }
-+                if (c == '\n' || c.code >= 0x20) out.append(SYMBOLS[c.code] ?: c)
++                if (c.code in 0xE000..0xF8FF) out.append(SYMBOLS[c.code] ?: "")
++                else if (c == '\n' || c.code >= 0x20) out.append(c)
 +                i++
 +            }
 +            return out.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
@@ -7513,13 +7544,15 @@ index 0000000..5c8f695
 +            var lines = ArrayList<String>()
 +            val line = StringBuilder()
 +            var fresh = false // the line break right after a page's end belongs to it
++            var colour = 0
 +            fun endLine() {
 +                lines.add(line.toString())
 +                line.clear()
++                if (colour != 0) line.append(COLOURS.first + colour) // goes on in the next one
 +            }
 +            fun endPage(keep: Boolean) {
 +                endLine()
-+                if (lines.any { it.isNotBlank() }) pages.add(lines)
++                if (lines.any { l -> l.any { !it.isWhitespace() && it !in COLOURS } }) pages.add(lines)
 +                lines = if (keep) arrayListOf(lines.last()) else ArrayList()
 +                fresh = true
 +            }
@@ -7531,6 +7564,11 @@ index 0000000..5c8f695
 +                    when (raw[i + 2].code) {
 +                        SCROLL -> endPage(true)
 +                        CLEAR -> endPage(false)
++                        COLOUR -> {
++                            // The reader gives them one more than they are; without one: the usual
++                            colour = if (raw[i + 1].code >= 2) ((raw.getOrNull(i + 3)?.code ?: 1) - 1).coerceIn(0, 8) else 0
++                            line.append(COLOURS.first + colour)
++                        }
 +                    }
 +                    i += 2 + raw[i + 1].code.coerceIn(1, 16)
 +                    continue
@@ -7545,14 +7583,34 @@ index 0000000..5c8f695
 +                fresh = false
 +                i++
 +            }
-+            if (line.isNotEmpty() || (lines.isNotEmpty() && !fresh)) endPage(false)
++            if (line.any { it !in COLOURS } || (lines.isNotEmpty() && !fresh)) endPage(false)
 +            // The box has two lines: a third one scrolls the first away
 +            return pages.flatMap { p ->
 +                if (p.size <= 2) listOf(p) else (0..p.size - 2).map { p.subList(it, it + 2) }
 +            }
 +        }
 +
-+        private val SYMBOLS = mapOf<Int, Any>(0xE08E to "♂", 0xE08F to "♀", 0xE07F to "\u202F", 0xE08D to "…")
++        /** Where a line changes colour. */
++        private fun coloursIn(line: String): List<Ink> {
++            val out = ArrayList<Ink>()
++            var at = 0
++            for (c in line) if (c in COLOURS) out.add(Ink(at, c - COLOURS.first)) else at++
++            return out
++        }
++
++        private const val COLOUR = 0xFF00
++
++        /** Ours, in the lines while they are cut: nothing the game writes. */
++        private val COLOURS = '\uF8D0'..'\uF8D8'
++
++        /** The game's own symbols; one that isn't here is left out rather than shown as nonsense. */
++        private val SYMBOLS = mapOf(
++            0xE000 to "A", 0xE001 to "B", 0xE002 to "X", 0xE003 to "Y", 0xE004 to "L", 0xE005 to "R",
++            0xE07F to "\u202F", 0xE08B to "re", 0xE08D to "…", 0xE08E to "♂", 0xE08F to "♀",
++            0xE090 to "♠", 0xE091 to "♣", 0xE092 to "♥", 0xE093 to "♦", 0xE094 to "★", 0xE095 to "◎",
++            0xE096 to "○", 0xE097 to "□", 0xE098 to "△", 0xE099 to "◇", 0xE09A to "♪", 0xE09B to "☀",
++            0xE09C to "☁", 0xE09D to "☂"
++        )
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
@@ -10672,10 +10730,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..88079c3
+index 0000000..ab08a09
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1321 @@
+@@ -0,0 +1,1323 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -11082,6 +11140,7 @@ index 0000000..88079c3
 +        ownPlate = now.own
 +        foePlate = now.foe
 +        menu.platesSeen(now.own, now.foe)
++        texts.names = if (menu.inBattle) menu.names() else emptyList()
 +        cards.caught = now.caught
 +        pages.floor = (now.frame ?: now.bubble)?.let { (it.top - 9f).coerceAtLeast(100f) } ?: 240f
 +        if (now.mark != null) {
@@ -11293,6 +11352,7 @@ index 0000000..88079c3
 +            AlizeSelect.forget()
 +        }
 +        AlizeDex.load(parent.context)
++        NativeLibrary.gameAllScripts(java.util.Locale.getDefault().language in setOf("ja", "ko", "zh"))
 +        frame.visibility = View.GONE
 +        val controls = parent.findViewById<View>(R.id.surface_input_overlay) ?: surface
 +        parent.addView(frame, parent.indexOfChild(controls) + 1, ViewGroup.LayoutParams(1, 1))
@@ -12744,10 +12804,10 @@ index 0000000..af802df
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..28cab4c
+index 0000000..52fed74
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,417 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -12785,6 +12845,10 @@ index 0000000..28cab4c
 +    private var lastRaw = ""
 +    private var misfit = 0
 +    private var lastInk = 0
++    private var typedAt = 0L // when the page being written was begun
++    private var lostAt = 0L // since when something is written that no text fits
++    private var written = 0f // letters shown of the page, following the game's
++    private var drawnAt = 0L
 +    private val refused = HashSet<String>() // don't fit the box that is up
 +    private val read = HashMap<String, AlizeMessage>()
 +
@@ -12826,6 +12890,9 @@ index 0000000..28cab4c
 +            source = 0L
 +            misfit = 0
 +            lastInk = 0
++            typedAt = now
++            lostAt = 0L
++            written = 0f
 +            refused.clear()
 +        }
 +        box = newBox
@@ -12834,7 +12901,10 @@ index 0000000..28cab4c
 +        val second = newBox.second
 +        if (first >= 0 && fresh) {
 +            val ink = first + second.coerceAtLeast(0)
-+            if (ink < lastInk - 12) refused.clear() // another page or message
++            if (ink < lastInk - 12) { // another page or message
++                refused.clear()
++                typedAt = now
++            }
 +            // A text that came after this one, as this one's letters went: the next message
 +            val mine = texts.firstOrNull { it.at == source }
 +            if (ink < lastInk - 12 && mine != null && texts.any { it.age < 700L && it.age < mine.age }) {
@@ -12866,30 +12936,36 @@ index 0000000..28cab4c
 +        if (fresh && first >= 0) message?.seen(newBox.mark, first, second, ::gameWidth)
 +        message?.let {
 +            if (it.page != shownPage) {
++                // The line that moved up is there already
++                val kept = it.pages.getOrNull(shownPage)?.lastOrNull()
++                val top = it.pages.getOrNull(it.page)?.firstOrNull()
++                written = if (shownPage >= 0 && kept != null && kept == top) top.length.toFloat() else 0f
 +                shownPage = it.page
 +                changedAt = now
 +            }
 +        }
++        lostAt = if (message != null || first <= 0) 0L else if (lostAt == 0L) now else lostAt
 +        invalidate()
 +    }
 +
 +    private fun choose(
 +        texts: List<AlizeMessage.Source>, likely: Long, first: Int, second: Int, now: Long
 +    ): AlizeMessage.Source? {
-+        val open = texts.filter { it.raw !in refused }
-+        val order = open.filter { it.at == likely } + open.filter { it.at != likely }
++        // Nothing is said before the game writes: what is newest in memory may be another box's
++        if (first <= 0) return null
 +        if (read.size > 100) read.clear()
 +        fun parsed(raw: String) = read.getOrPut(raw) { AlizeMessage(raw) }
-+        if (first <= 0) {
-+            // Nothing written yet: the newest, unless it is the last box's still
-+            return order.firstOrNull {
-+                (it.age < 900L || it.at == likely) && !parsed(it.raw).wrong &&
-+                    (it.raw != lastRaw || now - openedAt > 130L)
-+            }
++        val can = texts.filter {
++            it.raw !in refused && !parsed(it.raw).wrong && parsed(it.raw).canBe(first, second, ::gameWidth)
 +        }
-+        val can = order.filter { parsed(it.raw).canBe(first, second, ::gameWidth) }
-+        return can.firstOrNull { it.at == likely || it.age < 1500L }
-+            ?: can.firstOrNull { parsed(it.raw).isWhole(first, second, ::gameWidth) }
++        // The game puts a message in its place as it begins to write it
++        val since = now - typedAt + 700L
++        return can.firstOrNull { it.at == likely && it.age < since }
++            ?: can.firstOrNull { it.age < since }
++            // Or it was there before, and what is written is one of its pages to the end
++            ?: can.filter { parsed(it.raw).isWhole(first, second, ::gameWidth) }
++                .minByOrNull { parsed(it.raw).distance(first, second, ::gameWidth) }
++            ?: can.firstOrNull { it.at == likely }
 +    }
 +
 +    /** How wide the game's own letters make it, in the top screen's pixels. */
@@ -12902,7 +12978,9 @@ index 0000000..28cab4c
 +        val b = box ?: return
 +        val m = message
 +        if (width == 0) return
-+        if (m == null && SystemClock.uptimeMillis() - openedAt > 700L) return
++        // Something is written that isn't in memory as we know it: better the game's than nothing
++        if (m == null && lostAt != 0L && SystemClock.uptimeMillis() - lostAt > 450L) return
++        if (m == null && b.first < 0 && SystemClock.uptimeMillis() - openedAt > 1500L) return
 +        if (m != null && m.wrong) return
 +        val scale = width / 400f
 +        canvas.save()
@@ -12916,15 +12994,21 @@ index 0000000..28cab4c
 +        val now = SystemClock.uptimeMillis()
 +        val lines = m?.pages?.getOrNull(m.page).orEmpty()
 +        val shown = ((now - changedAt) / 130f).coerceIn(0f, 1f)
++        val writing = m != null && follow(m, lines, b, now)
 +        val left = if (inBattle) 26f else area.left + 15f
 +        val room = (if (inBattle) 374f else minOf(area.right - 14f, 392f)) - left
 +        val first = if (inBattle) 209f else if (lines.size > 1) area.top + 23.5f else area.centerY() + 4.6f
 +        if (inBattle) {
-+            battleCard(canvas, lines.map { it.trimEnd() }, shown, if (b.top >= AlizePlates.LOW_BAND) 219f else 211f)
-+        } else if (b.first >= 0) lines.forEachIndexed { i, line ->
-+            write(canvas, line.trimEnd(), left, first + i * 19f, room, shown)
++            battleCard(canvas, lines, shown, if (b.top >= AlizePlates.LOW_BAND) 219f else 211f)
++        } else if (b.first >= 0) {
++            val size = sizeFor(lines, room) // the same for both lines
++            var before = 0
++            lines.forEachIndexed { i, line ->
++                write(canvas, i, line, left, first + i * 19f, size, (written - before).toInt())
++                before += line.length
++            }
 +        }
-+        if (b.mark) { // press to go on
++        if (b.mark && !writing) { // press to go on
 +            val x = if (inBattle) 386f else minOf(area.right - 14f, 388f)
 +            val y = (if (inBattle) 229f else area.bottom - 11f) + sin(now / 140.0).toFloat() * 1.3f
 +            path.rewind()
@@ -12937,19 +13021,75 @@ index 0000000..28cab4c
 +            canvas.drawPath(path, paint)
 +        }
 +        canvas.restore()
-+        if (b.mark || shown < 1f) postInvalidateOnAnimation()
++        if (b.mark || shown < 1f || writing) postInvalidateOnAnimation()
 +    }
 +
-+    private fun write(c: Canvas, s: String, x: Float, y: Float, room: Float, shown: Float) {
-+        text.textSize = 13.4f
-+        val w = text.measureText(s)
-+        if (w > room) text.textSize = 13.4f * room / w
-+        text.color = 0x90041628.toInt()
-+        text.alpha = (0x90 * shown).toInt()
-+        c.drawText(s, x, y + 1f, text)
-+        text.color = Color.WHITE
-+        text.alpha = (255 * shown).toInt()
-+        c.drawText(s, x, y, text)
++    /** Letters come as the game writes them, smoothly in between. True while some are to come. */
++    private fun follow(m: AlizeMessage, lines: List<String>, b: AlizePlates.TextBox, now: Long): Boolean {
++        val all = lines.sumOf { it.length }
++        // How many of a line's letters the game has reached
++        fun reached(line: String, ink: Int): Int {
++            if (ink <= 0) return 0
++            if (gameWidth(line.trimEnd()) <= ink + 4f) return line.length
++            var low = 0
++            var high = line.length
++            while (low < high) {
++                val mid = (low + high + 1) / 2
++                if (gameWidth(line.substring(0, mid)) <= ink + 2f) low = mid else high = mid - 1
++            }
++            return low
++        }
++        val target = when {
++            m.whole || m.rests || b.mark -> all
++            lines.size > 1 && b.second > 0 -> lines[0].length + reached(lines[1], b.second)
++            else -> reached(lines.getOrElse(0) { "" }, b.first)
++        }.toFloat()
++        val dt = ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f)
++        drawnAt = now
++        if (written < target) written = minOf(target, written + dt * maxOf(45f, (target - written) * 14f))
++        return written < all
++    }
++
++    private fun sizeFor(lines: List<String>, room: Float): Float {
++        text.textSize = SIZE
++        val w = lines.maxOfOrNull { text.measureText(it.trimEnd()) } ?: 0f
++        return if (w > room) SIZE * room / w else SIZE
++    }
++
++    /** Names of the Pokémon there are, to stand out. */
++    var names: List<String> = emptyList()
++
++    /** The first [count] letters of [line], number [row] of the page, in the game's colours. */
++    private fun write(c: Canvas, row: Int, line: String, x: Float, y: Float, size: Float, count: Int) {
++        val end = count.coerceIn(0, line.trimEnd().length)
++        if (end == 0) return
++        text.textSize = size
++        val colours = IntArray(line.length) { Color.WHITE }
++        val inks = message?.let { it.inksOf(it.page, row) }.orEmpty()
++        inks.forEachIndexed { i, ink ->
++            for (k in ink.from until (inks.getOrNull(i + 1)?.from ?: line.length)) {
++                colours[k] = INKS.getOrElse(ink.colour) { Color.WHITE }
++            }
++        }
++        if (inks.isEmpty()) for (name in names) {
++            if (name.length < 3) continue
++            var at = line.indexOf(name)
++            while (at >= 0) {
++                for (k in at until at + name.length) colours[k] = NAME
++                at = line.indexOf(name, at + name.length)
++            }
++        }
++        // A shadow all around, for any ground
++        text.color = 0xB0041628.toInt()
++        c.drawText(line, 0, end, x, y + 1.1f, text)
++        var from = 0
++        while (from < end) {
++            var to = from
++            while (to < end && colours[to] == colours[from]) to++
++            text.color = colours[from]
++            c.drawText(line, from, to, x + text.measureText(line, 0, from), y, text)
++            from = to
++        }
 +    }
 +
 +    private fun glass(top: Float, bottom: Float) = LinearGradient(
@@ -12999,8 +13139,9 @@ index 0000000..28cab4c
 +    /** One card as wide as its words, its edge in the colour of the side it is about. */
 +    private fun battleCard(c: Canvas, lines: List<String>, shown: Float, middle: Float) {
 +        if (lines.isEmpty()) return
-+        text.textSize = 13.4f
-+        val wide = lines.maxOf { text.measureText(it) }.coerceIn(40f, 330f)
++        val size = sizeFor(lines, 330f)
++        text.textSize = size
++        val wide = lines.maxOf { text.measureText(it.trimEnd()) }.coerceIn(40f, 330f)
 +        val tall = 15f + lines.size * 17f
 +        val y = middle - tall / 2f
 +        val slide = (1f - shown) * 10f
@@ -13026,8 +13167,10 @@ index 0000000..28cab4c
 +        paint.color = 0xC8FFFFFF.toInt()
 +        c.drawRoundRect(left, y, right, y + tall, 11f, 11f, paint)
 +        paint.style = Paint.Style.FILL
++        var before = 0
 +        lines.forEachIndexed { i, line ->
-+            write(c, line, left + 20f, y + 19.6f + i * 17f, wide + 8f, shown)
++            write(c, i, line, left + 20f, y + 19.6f + i * 17f, size, (written - before).toInt())
++            before += line.length
 +        }
 +    }
 +
@@ -13073,6 +13216,13 @@ index 0000000..28cab4c
 +        const val BUBBLE = 0
 +        const val BAND = 1
 +        const val FRAME = 2
++        private const val SIZE = 13.4f
++        private const val NAME = 0xFFFFE08A.toInt()
++
++        /** The game's colours, light enough for our ground. */
++        private val INKS = intArrayOf(
++            Color.WHITE, 0xFFFF9D8C.toInt(), 0xFF8FD8FF.toInt(), 0xFFFFE08A.toInt(), 0xFF9BF0B4.toInt()
++        )
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
@@ -15693,16 +15843,17 @@ index 0000000..467043e
 +} // namespace AlizeRecord
 diff --git a/src/android/app/src/main/jni/alize_texts.h b/src/android/app/src/main/jni/alize_texts.h
 new file mode 100644
-index 0000000..4eacb48
+index 0000000..7257904
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_texts.h
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,218 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
 +#pragma once
 +
 +#include <algorithm>
++#include <atomic>
 +#include <cstdint>
 +#include <cstring>
 +#include <map>
@@ -15724,6 +15875,22 @@ index 0000000..4eacb48
 +constexpr u32 TextBlock = 0x420, TextAt = 0x30, MostLetters = 500;
 +constexpr u32 Other = 0x80000000; // added to the address of a text that is no message box's
 +constexpr u32 PagesPerLook = 0x400; // the whole heap in four looks
++
++/// What the game writes in the languages of the Latin alphabet, with its own symbols. A block that is
++/// used for something else, or used again, holds numbers: read as letters they are Chinese, Arabic
++/// or anything, and never only these.
++inline bool Latin(u16 c) {
++    return (c >= 0x20 && c < 0x7F) || (c >= 0xA0 && c < 0x180) || (c >= 0x2010 && c < 0x2060) ||
++           c == 0x20AC || c == 0x2122 || (c >= 0x2190 && c < 0x2194) || (c >= 0x25A0 && c < 0x2670) ||
++           (c >= 0xE000 && c < 0xE0B0);
++}
++
++inline bool Letter(u16 c) {
++    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0xC0 && c < 0x180);
++}
++
++/// For a phone, and so most likely a game, in Japanese, Korean or Chinese
++inline std::atomic<bool> g_all_scripts{false};
 +
 +class Finder {
 +public:
@@ -15836,7 +16003,8 @@ index 0000000..4eacb48
 +        block.other = size != TextBlock;
 +        const u32 room = std::min(MostLetters, (size - TextAt) / 2);
 +        std::u16string text;
-+        int letters = 0;
++        int letters = 0, dots = 0;
++        const bool all = g_all_scripts;
 +        for (u32 i = 0; i < room; i++) {
 +            u16 c = 0;
 +            if (!Read16(address + TextAt + i * 2, c)) {
@@ -15849,28 +16017,39 @@ index 0000000..4eacb48
 +                u16 count = 0;
 +                if (!Read16(address + TextAt + i * 2 + 2, count) || count == 0 || count > 16 ||
 +                    i + 1 + count >= room) {
-+                    letters = 0;
++                    letters = dots = 0;
 +                    break;
 +                }
++                bool colour = false;
 +                for (u32 k = 0; k < 2u + count; k++) {
 +                    u16 value = 0;
 +                    if (!Read16(address + TextAt + (i + k) * 2, value)) {
 +                        return false;
 +                    }
-+                    // A zero would end the list the app is given; none of the codes needs it
++                    colour = colour || (k == 2 && value == 0xFF00);
++                    if (colour && k == 3) {
++                        value = static_cast<u16>(value + 1); // 0 is a colour too: all are one more
++                    }
++                    // A zero would end the list the app is given; none of the other codes needs it
 +                    text += static_cast<char16_t>(value ? value : 1);
 +                }
 +                i += 1 + count;
 +                continue;
 +            }
 +            if ((c < 0x20 && c != '\n') || (c >= 0xD800 && c < 0xE000) || c >= 0xFFF0) {
-+                letters = 0; // not a text
++                letters = dots = 0; // not a text
 +                break;
 +            }
-+            letters += c >= 0x41;
++            if (!all && c != '\n' && !Latin(c)) {
++                letters = dots = 0; // numbers, not words
++                break;
++            }
++            letters += all ? c >= 0x41 : Letter(c);
++            dots += c == '.' || c == '!' || c == '?' || c == 0x2026 || (c >= '0' && c <= '9');
 +            text += static_cast<char16_t>(c);
 +        }
-+        if (letters == 0) {
++        // A silence ("...!") is a message too, in a message box
++        if (letters == 0 && (block.other || dots == 0)) {
 +            text.clear();
 +        }
 +        if (text != block.text) {
@@ -16103,7 +16282,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..7b52827 100644
+index 7b45154..3d64b9c 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -16615,7 +16794,7 @@ index 7b45154..7b52827 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1398,304 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1398,310 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -16719,6 +16898,12 @@ index 7b45154..7b52827 100644
 +    }
 +    std::scoped_lock lock{cheat_mutex};
 +    return env->NewStringUTF(cheat_info.c_str());
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_gameAllScripts([[maybe_unused]] JNIEnv* env,
++                                                             [[maybe_unused]] jobject obj,
++                                                             jboolean all) {
++    AlizeTexts::g_all_scripts = all == JNI_TRUE;
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_gameOptionsHold([[maybe_unused]] JNIEnv* env,
