@@ -99,6 +99,18 @@ seventh.SetMoves([33, 0, 0, 0]);
 seventh.RefreshChecksum();
 sun.SetBoxSlotAtIndex(seventh, 0, 0);
 
+var desk = new Desk();
+string Ask(string q) => Encoding.UTF8.GetString(desk.Ask(Encoding.UTF8.GetBytes(q)));
+string Error(string q) => JsonDocument.Parse(Ask(q)).RootElement is var e && e.TryGetProperty("error", out var v)
+    ? v.GetString() + (e.TryGetProperty("detail", out var d) ? " " + d.GetString() : "") : "";
+string Place(string n, int b, int s) => $"{{\"name\":\"{n}\",\"box\":{b},\"slot\":{s}}}";
+string Move(string a, string b, string more = "") => Error($"{{\"do\":\"move\",\"from\":{a},\"to\":{b}{more}}}");
+JsonElement One(string n, int b, int s) => JsonDocument.Parse(Ask($"{{\"do\":\"one\",\"language\":\"fr\",\"name\":\"{n}\",\"box\":{b},\"slot\":{s}}}")).RootElement;
+int Species(string n, int b, int s) => One(n, b, s).TryGetProperty("species", out var v) ? v.GetInt32() : 0;
+
+// A blank save lacks the mark that the console puts at the end of a real one
+foreach (var sav in new[] { sapphire, sun })
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sav.Data[^0x1F0..], 0x42454546);
 // For the trial on a phone (.github/try): "make" writes the two saves there, "look" says what is in them now
 if (args.Length > 1 && args[0] is "make" or "look")
 {
@@ -122,18 +134,6 @@ if (args.Length > 1 && args[0] is "make" or "look")
     return 0;
 }
 
-var desk = new Desk();
-string Ask(string q) => Encoding.UTF8.GetString(desk.Ask(Encoding.UTF8.GetBytes(q)));
-string Error(string q) => JsonDocument.Parse(Ask(q)).RootElement is var e && e.TryGetProperty("error", out var v)
-    ? v.GetString() + (e.TryGetProperty("detail", out var d) ? " " + d.GetString() : "") : "";
-string Place(string n, int b, int s) => $"{{\"name\":\"{n}\",\"box\":{b},\"slot\":{s}}}";
-string Move(string a, string b, string more = "") => Error($"{{\"do\":\"move\",\"from\":{a},\"to\":{b}{more}}}");
-JsonElement One(string n, int b, int s) => JsonDocument.Parse(Ask($"{{\"do\":\"one\",\"language\":\"fr\",\"name\":\"{n}\",\"box\":{b},\"slot\":{s}}}")).RootElement;
-int Species(string n, int b, int s) => One(n, b, s).TryGetProperty("species", out var v) ? v.GetInt32() : 0;
-
-// A blank save lacks the mark that the console puts at the end of a real one
-foreach (var sav in new[] { sapphire, sun })
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sav.Data[^0x1F0..], 0x42454546);
 var sapphireFile = sapphire.Write().ToArray();
 var sunFile = sun.Write().ToArray();
 Check("the size of the files", sapphireFile.Length == 0x76000 && sunFile.Length == 0x6CC00, $"{sapphireFile.Length:X} {sunFile.Length:X}");

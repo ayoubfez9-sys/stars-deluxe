@@ -33,11 +33,11 @@ adb logcat > out/log.txt 2>/dev/null &
 # The folder is lent to the app as its own choice in the system's picker would
 a shell am start -n $P/org.citra.citra_emu.bank.BankActivity -d "$TREE" --grant-read-uri-permission --grant-write-uri-permission \
   --grant-prefix-uri-permission --grant-persistable-uri-permission | tail -3
-sleep 25; see 1
+sleep 25; see 1; press 1; sleep 2
 a shell input tap 135 455; sleep 2; see 2       # the first of the box
 a shell input tap 855 2310; sleep 3; see 3      # to the bank
 a shell input tap 747 189; sleep 3; see 4       # save
-press 1; sleep 8; see 5
+press 1; sleep 10; see 5
 a shell input tap 135 1445; sleep 2             # the first of the bank
 a shell input tap 135 1445; sleep 4; see 6      # its page
 a shell ls -la /data/data/$P/files/alize-bank /data/data/$P/files/alize-bank/copies
