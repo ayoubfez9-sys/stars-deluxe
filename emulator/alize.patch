@@ -3762,10 +3762,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..f3ffb2f 100644
+index 8cb95dd..b92dbc4 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,68 @@ object NativeLibrary {
+@@ -241,6 +241,71 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3798,6 +3798,9 @@ index 8cb95dd..f3ffb2f 100644
 +
 +    /** 0 not answered yet, 1 done, -1 not that version of the game. */
 +    external fun sixtyFpsResult(): Int
++
++    /** What was found where that version has its frame function, for a report. */
++    external fun sixtyFpsInfo(): String
 +
 +    /** Alizé, battle detection: takes samples of the game's memory, in battle or not. */
 +    external fun watchSample(inBattle: Boolean, times: Int)
@@ -4306,10 +4309,10 @@ index a0ff063..31e19dd 100644
      STEREOSCOPIC_3D_DEPTH(SettingKeys.factor_3d(), Settings.SECTION_RENDERER, 0),
      STEPS_PER_HOUR(SettingKeys.steps_per_hour(), Settings.SECTION_SYSTEM, 0),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..cae2526 100644
+index 273a6eb..98906f4 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-@@ -111,6 +111,51 @@ class EmulationFragment :
+@@ -111,6 +111,69 @@ class EmulationFragment :
      private val settingsViewModel: SettingsViewModel by viewModels()
      private val settings get() = settingsViewModel.settings
  
@@ -4317,27 +4320,45 @@ index 273a6eb..cae2526 100644
 +    private var alizeRecorder: org.citra.citra_emu.overlay.AlizeRecorder? = null
 +    private var alizeSixtyOn = false
 +
++    // The game answers between two of its frames, so later when it is paused or loading
++    private fun alizeSixtyAnswer(on: Boolean, tries: Int) {
++        view?.postDelayed({
++            if (!isAdded || view == null) return@postDelayed
++            val result = NativeLibrary.sixtyFpsResult()
++            if (result == 0 && tries < 20) {
++                alizeSixtyAnswer(on, tries + 1)
++            } else if (result == 1) {
++                alizeSixtyOn = on
++                android.widget.Toast.makeText(
++                    requireContext(),
++                    if (on) R.string.alize_sixty_on else R.string.alize_sixty_off,
++                    android.widget.Toast.LENGTH_LONG
++                ).show()
++            } else {
++                com.google.android.material.dialog.MaterialAlertDialogBuilder(
++                    requireContext(),
++                    R.style.StarsDialog
++                )
++                    .setTitle(R.string.alize_sixty_title)
++                    .setMessage(
++                        if (result == 0) {
++                            getString(R.string.alize_sixty_late)
++                        } else {
++                            getString(R.string.alize_sixty_wrong, NativeLibrary.sixtyFpsInfo())
++                        }
++                    )
++                    .setPositiveButton(android.R.string.ok, null)
++                    .show()
++            }
++        }, 400L)
++    }
++
 +    /** Alpha Sapphire at 60 frames per second, for this session only: it is a trial. */
 +    private fun alizeSixty() {
 +        val on = !alizeSixtyOn
 +        fun apply() {
 +            NativeLibrary.sixtyFps(on)
-+            view?.postDelayed({
-+                if (!isAdded || view == null) return@postDelayed
-+                val done = NativeLibrary.sixtyFpsResult() == 1
-+                if (done) alizeSixtyOn = on
-+                android.widget.Toast.makeText(
-+                    requireContext(),
-+                    if (!done) {
-+                        R.string.alize_sixty_wrong
-+                    } else if (on) {
-+                        R.string.alize_sixty_on
-+                    } else {
-+                        R.string.alize_sixty_off
-+                    },
-+                    android.widget.Toast.LENGTH_LONG
-+                ).show()
-+            }, 900L)
++            alizeSixtyAnswer(on, 0)
 +        }
 +        if (!on) {
 +            apply()
@@ -4361,7 +4382,7 @@ index 273a6eb..cae2526 100644
      private val onPause = Runnable { togglePause() }
      private val onShutdown = Runnable { emulationState.stop() }
  
-@@ -196,7 +241,7 @@ class EmulationFragment :
+@@ -196,7 +259,7 @@ class EmulationFragment :
  
          // So this fragment doesn't restart on configuration changes; i.e. rotation.
          retainInstance = true
@@ -4370,7 +4391,7 @@ index 273a6eb..cae2526 100644
          screenAdjustmentUtil =
              ScreenAdjustmentUtil(requireContext(), requireActivity().windowManager, settings)
          EmulationLifecycleUtil.addPauseResumeHook(onPause)
-@@ -227,6 +272,14 @@ class EmulationFragment :
+@@ -227,6 +290,14 @@ class EmulationFragment :
          )) {
              binding.inGameMenu.menu.findItem(id)?.isVisible = false
          }
@@ -4385,7 +4406,7 @@ index 273a6eb..cae2526 100644
          return binding.root
      }
  
-@@ -239,6 +292,33 @@ class EmulationFragment :
+@@ -239,6 +310,33 @@ class EmulationFragment :
          }
  
          binding.surfaceEmulation.holder.addCallback(this)
@@ -4419,7 +4440,7 @@ index 273a6eb..cae2526 100644
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -348,6 +428,35 @@ class EmulationFragment :
+@@ -348,6 +446,35 @@ class EmulationFragment :
                      true
                  }
  
@@ -4455,7 +4476,7 @@ index 273a6eb..cae2526 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -525,6 +634,8 @@ class EmulationFragment :
+@@ -525,6 +652,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
@@ -4464,7 +4485,7 @@ index 273a6eb..cae2526 100644
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -589,6 +700,17 @@ class EmulationFragment :
+@@ -589,6 +718,17 @@ class EmulationFragment :
          super.onPause()
      }
  
@@ -4482,7 +4503,7 @@ index 273a6eb..cae2526 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +751,24 @@ class EmulationFragment :
+@@ -629,6 +769,24 @@ class EmulationFragment :
          }
      }
  
@@ -4507,7 +4528,7 @@ index 273a6eb..cae2526 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -1718,7 +1858,7 @@ class EmulationFragment :
+@@ -1718,7 +1876,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -4516,7 +4537,7 @@ index 273a6eb..cae2526 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +1974,8 @@ class EmulationFragment :
+@@ -1834,6 +1992,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -9066,7 +9087,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..8db61dd 100644
+index 7b45154..0b0c0f4 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -9088,7 +9109,7 @@ index 7b45154..8db61dd 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -208,6 +213,268 @@ static bool CheckMicPermission() {
+@@ -208,6 +213,294 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -9121,6 +9142,8 @@ index 7b45154..8db61dd 100644
 +std::atomic<int> record_request{0}; // 1 a look now, 2 the first one
 +std::atomic<int> sixty_request{0};  // 1 on, 2 off
 +std::atomic<int> sixty_result{0};
++std::mutex sixty_mutex; // guards the next
++std::string sixty_info;
 +std::atomic<int> watch_state{0};
 +std::atomic<s64> watch_count{0};
 +
@@ -9196,7 +9219,7 @@ index 7b45154..8db61dd 100644
 +/// Alpha Sapphire 1.4 at 60 frames per second: the game's frame function stops leaving out every
 +/// other update and picture. The instructions were published on GBAtemp ("How to Change Game Speed
 +/// Independently of FPS"). 1 done, -1 not this version of the game.
-+int SetSixty(Core::System& system, bool on) {
++int SetSixty(Core::System& system, bool on, std::string& info) {
 +    constexpr std::array<std::pair<u32, u32>, 10> Patch{{
 +        {0x0010E36C, 0xE3A06001},
 +        {0x0010E370, 0xE3A0C002},
@@ -9244,9 +9267,27 @@ index 7b45154..8db61dd 100644
 +            return 1;
 +        }
 +        if (on) {
-+            // Only where that version has the two functions: both begin by saving registers
-+            if ((read(0x0010E34C) & 0xFFFF0000) != 0xE92D0000 ||
-+                (read(0x003F1AD0) & 0xFFFF0000) != 0xE92D0000) {
++            // Only where that version has its frame function: it saves registers around its start,
++            // and calls the game's update (0x003F1AD0) before drawing. One sign is enough, with
++            // code at every place to change.
++            bool saves = false, calls = false, code = true;
++            for (u32 a = 0x0010E344; a <= 0x0010E368; a += 4) {
++                saves = saves || (read(a) & 0xFFFF0000) == 0xE92D0000;
++            }
++            for (u32 a = 0x0010E36C; a < 0x0010E5A0; a += 4) {
++                const u32 v = read(a);
++                const u32 to = a + 8 + static_cast<u32>(static_cast<s32>(v << 8) >> 6);
++                calls = calls || ((v & 0x0F000000) == 0x0B000000 && to == 0x003F1AD0);
++            }
++            for (const auto& [address, value] : Patch) {
++                code = code && read(address) != 0;
++            }
++            info = fmt::format("{:08X} {:08X} {:08X} {:08X} {:08X} {:08X} {}{}{}",
++                               read(0x0010E34C), read(0x0010E36C), read(0x0010E380),
++                               read(0x0010E528), read(0x0010E55C), read(0x003F1AD0),
++                               saves ? 'S' : '-', calls ? 'C' : '-', code ? 'I' : '-');
++            LOG_INFO(Frontend, "60 fps: {}", info);
++            if (!code || (!saves && !calls)) {
 +                return -1;
 +            }
 +            for (std::size_t i = 0; i < Patch.size(); i++) {
@@ -9276,7 +9317,13 @@ index 7b45154..8db61dd 100644
 +    next = now + std::chrono::milliseconds(hud_on ? 100 : 200);
 +
 +    if (const int wish = sixty_request.exchange(0)) {
-+        sixty_result = SetSixty(system, wish == 1);
++        std::string info;
++        const int result = SetSixty(system, wish == 1, info);
++        {
++            std::scoped_lock lock{sixty_mutex};
++            sixty_info = std::move(info);
++        }
++        sixty_result = result;
 +    }
 +    const int record = record_request.exchange(0);
 +
@@ -9357,7 +9404,7 @@ index 7b45154..8db61dd 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +634,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +660,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -9365,7 +9412,7 @@ index 7b45154..8db61dd 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1192,173 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1218,179 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -9456,6 +9503,12 @@ index 7b45154..8db61dd 100644
 +                                                       [[maybe_unused]] jobject obj, jboolean on) {
 +    sixty_result = 0;
 +    sixty_request = on ? 1 : 2;
++}
++
++jstring Java_org_citra_citra_1emu_NativeLibrary_sixtyFpsInfo(JNIEnv* env,
++                                                             [[maybe_unused]] jobject obj) {
++    std::scoped_lock lock{sixty_mutex};
++    return env->NewStringUTF(sixty_info.c_str());
 +}
 +
 +jint Java_org_citra_citra_1emu_NativeLibrary_sixtyFpsResult([[maybe_unused]] JNIEnv* env,
@@ -22937,10 +22990,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..36d8339
+index 0000000..86ebf6f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,85 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -23014,7 +23067,7 @@ index 0000000..36d8339
 +    <string name="alize_sixty_intro">Seulement pour la version 1.4. Ce réglage n\'a pas encore été testé dans Alizé : le jeu peut aller trop vite ou mal se comporter.\n\nSauvegarde d\'abord. Il s\'arrête tout seul quand tu fermes le jeu.</string>
 +    <string name="alize_sixty_on">60 images/s activé</string>
 +    <string name="alize_sixty_off">60 images/s désactivé</string>
-+    <string name="alize_sixty_wrong">Pas possible sur cette version du jeu : il faut la mise à jour 1.4.</string>
++    <string name="alize_sixty_wrong">Je ne reconnais pas la partie du jeu à modifier, donc rien n\'a été changé. Fais une capture de ce message :\n\n%1$s</string>
 +    <string name="alize_installed_title">Mise à jour installée</string>
 +    <string name="alize_installed_update">La mise à jour de %1$s est installée.</string>
 +    <string name="alize_installed_file">Le fichier est installé.</string>
@@ -23024,6 +23077,7 @@ index 0000000..36d8339
 +    <string name="alize_not_update">Ce fichier est installé, mais il contient un jeu ou un autre contenu (%1$s), pas une mise à jour. La version de ton jeu n\'a pas changé.</string>
 +    <string name="alize_wrong_game_title">Mise à jour d\'un autre jeu</string>
 +    <string name="alize_wrong_game">Ce fichier est la mise à jour de %1$s. Rien n\'a changé pour %2$s : choisis le fichier qui lui correspond.</string>
++    <string name="alize_sixty_late">Le jeu n\'a pas répondu. Relance-le, attends d\'être dehors, puis réessaie.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -23101,10 +23155,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..7153a06
+index 0000000..e94833f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,85 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -23178,7 +23232,7 @@ index 0000000..7153a06
 +    <string name="alize_sixty_intro">Only for version 1.4. Not tested in Alizé yet: the game may run too fast or misbehave.\n\nSave first. It stops by itself when you close the game.</string>
 +    <string name="alize_sixty_on">60 fps on</string>
 +    <string name="alize_sixty_off">60 fps off</string>
-+    <string name="alize_sixty_wrong">Not possible on this version of the game: it needs update 1.4.</string>
++    <string name="alize_sixty_wrong">The part of the game to change isn\'t recognised, so nothing was changed. Take a screenshot of this message:\n\n%1$s</string>
 +    <string name="alize_installed_title">Update installed</string>
 +    <string name="alize_installed_update">The update for %1$s is installed.</string>
 +    <string name="alize_installed_file">The file is installed.</string>
@@ -23188,6 +23242,7 @@ index 0000000..7153a06
 +    <string name="alize_not_update">This file is installed, but it holds a game or other content (%1$s), not an update. Your game\'s version hasn\'t changed.</string>
 +    <string name="alize_wrong_game_title">Another game\'s update</string>
 +    <string name="alize_wrong_game">This file is the update for %1$s. Nothing changed for %2$s: pick the file that belongs to it.</string>
++    <string name="alize_sixty_late">The game didn\'t answer. Start it again, wait until you are outside, then retry.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
