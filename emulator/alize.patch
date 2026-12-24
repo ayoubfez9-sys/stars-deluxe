@@ -4384,7 +4384,7 @@ index a0ff063..31e19dd 100644
      STEREOSCOPIC_3D_DEPTH(SettingKeys.factor_3d(), Settings.SECTION_RENDERER, 0),
      STEPS_PER_HOUR(SettingKeys.steps_per_hour(), Settings.SECTION_SYSTEM, 0),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..73cc3ea 100644
+index 273a6eb..971f265 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -111,6 +111,73 @@ class EmulationFragment :
@@ -4518,13 +4518,33 @@ index 273a6eb..73cc3ea 100644
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -348,6 +449,35 @@ class EmulationFragment :
+@@ -315,6 +416,12 @@ class EmulationFragment :
+             GameIconUtils.loadGameIcon(requireActivity(), game, iconView)
+         }
+ 
++        fun showVibration() {
++            binding.inGameMenu.menu.findItem(R.id.menu_alize_vibration)?.setTitle(
++                if (EmulationMenuSettings.hapticFeedback) R.string.alize_vibration_on else R.string.alize_vibration_off
++            )
++        }
++        showVibration()
+         binding.inGameMenu.setNavigationItemSelectedListener {
+             when (it.itemId) {
+                 R.id.menu_emulation_pause -> {
+@@ -348,6 +455,42 @@ class EmulationFragment :
                      true
                  }
  
 +                R.id.menu_alize_record -> {
 +                    binding.drawerLayout.close()
 +                    alizeRecorder?.showDialog()
++                    true
++                }
++
++                R.id.menu_alize_vibration -> {
++                    // The menu stays: its line says how it is now
++                    EmulationMenuSettings.hapticFeedback = !EmulationMenuSettings.hapticFeedback
++                    showVibration()
 +                    true
 +                }
 +
@@ -4554,7 +4574,7 @@ index 273a6eb..73cc3ea 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -525,6 +655,8 @@ class EmulationFragment :
+@@ -525,6 +668,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
@@ -4563,7 +4583,7 @@ index 273a6eb..73cc3ea 100644
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -589,6 +721,16 @@ class EmulationFragment :
+@@ -589,6 +734,16 @@ class EmulationFragment :
          super.onPause()
      }
  
@@ -4580,7 +4600,7 @@ index 273a6eb..73cc3ea 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +771,24 @@ class EmulationFragment :
+@@ -629,6 +784,24 @@ class EmulationFragment :
          }
      }
  
@@ -4605,7 +4625,18 @@ index 273a6eb..73cc3ea 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -1718,7 +1878,7 @@ class EmulationFragment :
+@@ -801,6 +974,10 @@ class EmulationFragment :
+ 
+                 R.id.menu_haptic_feedback -> {
+                     EmulationMenuSettings.hapticFeedback = !EmulationMenuSettings.hapticFeedback
++                    binding.inGameMenu.menu.findItem(R.id.menu_alize_vibration)?.setTitle(
++                        if (EmulationMenuSettings.hapticFeedback) R.string.alize_vibration_on
++                        else R.string.alize_vibration_off
++                    )
+                     true
+                 }
+ 
+@@ -1718,7 +1895,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -4614,7 +4645,7 @@ index 273a6eb..73cc3ea 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +1994,8 @@ class EmulationFragment :
+@@ -1834,6 +2011,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -36841,6 +36872,22 @@ index 0000000..92842f1
 +    android:viewportHeight="24">
 +    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2.5l2.9,6.1 6.7,0.9 -4.9,4.6 1.2,6.6L12,17.5l-5.9,3.2 1.2,-6.6L2.4,9.5l6.7,-0.9z" />
 +</vector>
+diff --git a/src/android/app/src/main/res/drawable/ic_alize_vibration.xml b/src/android/app/src/main/res/drawable/ic_alize_vibration.xml
+new file mode 100644
+index 0000000..dcc5d2a
+--- /dev/null
++++ b/src/android/app/src/main/res/drawable/ic_alize_vibration.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:tint="?attr/colorControlNormal"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path android:fillColor="@android:color/white" android:pathData="M8,4h8a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2H8a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2zM8,7v10h8V7z" />
++    <path android:fillColor="@android:color/white" android:pathData="M3,8h1.8v8H3zM0.4,10h1.8v4H0.4zM19.2,8H21v8h-1.8zM21.8,10h1.8v4h-1.8z" />
++</vector>
 diff --git a/src/android/app/src/main/res/layout/card_game.xml b/src/android/app/src/main/res/layout/card_game.xml
 index 5b1d558..1cc801d 100644
 --- a/src/android/app/src/main/res/layout/card_game.xml
@@ -37551,13 +37598,18 @@ index 0000000..0ffab2e
 +    </LinearLayout>
 +</com.google.android.material.card.MaterialCardView>
 diff --git a/src/android/app/src/main/res/menu/menu_in_game.xml b/src/android/app/src/main/res/menu/menu_in_game.xml
-index ed412a2..e603753 100644
+index ed412a2..46751cb 100644
 --- a/src/android/app/src/main/res/menu/menu_in_game.xml
 +++ b/src/android/app/src/main/res/menu/menu_in_game.xml
-@@ -17,6 +17,31 @@
+@@ -17,6 +17,36 @@
          android:icon="@drawable/ic_controller"
          android:title="@string/emulation_overlay_options" />
  
++    <item
++        android:id="@+id/menu_alize_vibration"
++        android:icon="@drawable/ic_alize_vibration"
++        android:title="@string/alize_vibration_on" />
++
 +    <item
 +        android:id="@+id/menu_alize_screens"
 +        android:icon="@drawable/ic_splitscreen"
@@ -37700,10 +37752,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..5317403
+index 0000000..9762d9f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,206 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -37907,9 +37959,11 @@ index 0000000..5317403
 +    <string name="alize_select_save_note">Garde ta partie à l\'instant, n\'importe où, même en combat.\nRemplace la précédente. Sauvegarde aussi dans le jeu.</string>
 +    <string name="alize_select_load">Recharger</string>
 +    <string name="alize_select_load_note">Revient à la sauvegarde rapide. Ce que tu as fait\ndepuis est perdu : appuie deux fois.</string>
++    <string name="alize_vibration_on">Vibrations des touches : oui</string>
++    <string name="alize_vibration_off">Vibrations des touches : non</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
-index 676ed0b..184a6dc 100644
+index 676ed0b..2fa691e 100644
 --- a/src/android/app/src/main/res/values-fr/strings.xml
 +++ b/src/android/app/src/main/res/values-fr/strings.xml
 @@ -10,7 +10,7 @@
@@ -37930,6 +37984,15 @@ index 676ed0b..184a6dc 100644
      <string name="get_started">Démarrer</string>
      <string name="step_complete">Terminé !</string>
      <string name="games">Applications</string>
+@@ -482,7 +482,7 @@
+     <string name="emulation_empty_state_slot">Emplacement %1$d</string>
+     <string name="emulation_occupied_state_slot">Emplacement %1$d - %2$tF %2$tR</string>
+     <string name="emulation_show_fps">Afficher les FPS</string>
+-    <string name="emulation_haptic_feedback">Retour haptique</string>
++    <string name="emulation_haptic_feedback">Vibrations des touches</string>
+     <string name="emulation_overlay_options">Options de l\'overlay</string>
+     <string name="emulation_configure_controls">Configurer les commandes</string>
+     <string name="emulation_edit_layout">Modifier la disposition</string>
 @@ -614,7 +614,7 @@
      <string name="continue_button">Continuer</string>
      <string name="system_archive_not_found">Archive système introuvable</string>
@@ -37984,10 +38047,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..4eb316b
+index 0000000..815afc4
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,206 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -38191,6 +38254,8 @@ index 0000000..4eb316b
 +    <string name="alize_select_save_note">Keeps the game as it is right now, even in a battle.\nReplaces the last one. Save in the game too.</string>
 +    <string name="alize_select_load">Reload</string>
 +    <string name="alize_select_load_note">Back to the quick save. What you did since\nis lost: press twice.</string>
++    <string name="alize_vibration_on">Button vibration: on</string>
++    <string name="alize_vibration_off">Button vibration: off</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
