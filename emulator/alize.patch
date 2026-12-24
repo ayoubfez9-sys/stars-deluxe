@@ -41810,10 +41810,10 @@ index 0000000..d711cb4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
 new file mode 100644
-index 0000000..e5d2b0f
+index 0000000..5761c8b
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,305 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41886,7 +41886,7 @@ index 0000000..e5d2b0f
 +        if (began == 0L) {
 +            // The star waits for its music, though not for long
 +            if (still) began = now - MENU_AT * 10
-+            else if (music.ready || now - createdAt > 1600L) began = now - HELD
++            else if (music.ready || now - createdAt > 2500L) began = now - HELD
 +            else return HELD
 +        }
 +        return now - began
@@ -41905,6 +41905,11 @@ index 0000000..e5d2b0f
 +        addView(front, all)
 +        elevation = 24f * resources.displayMetrics.density // over the loading card
 +        isClickable = true
++    }
++
++    override fun onDetachedFromWindow() {
++        music.finish() // however this page went away
++        super.onDetachedFromWindow()
 +    }
 +
 +    fun onButton(button: Int): Boolean {
@@ -42865,10 +42870,19 @@ index bd5455c..ec76340 100644
      }
  }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt
-index 5196f66..a7de9eb 100644
+index 5196f66..b4f0a5a 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitleMusic.kt
-@@ -33,13 +33,17 @@ import org.citra.citra_emu.NativeLibrary
+@@ -11,6 +11,8 @@ import android.media.AudioTrack
+ import android.media.MediaCodec
+ import android.media.MediaExtractor
+ import android.media.MediaFormat
++import android.os.Process
++import android.os.SystemClock
+ import android.util.Log
+ import java.io.File
+ import java.nio.ByteBuffer
+@@ -33,13 +35,17 @@ import org.citra.citra_emu.NativeLibrary
   * The audio is decoded once into native memory (16 MB, off the Java heap) and written to an
   * AudioTrack by a thread of its own while it plays.
   */
@@ -42890,7 +42904,20 @@ index 5196f66..a7de9eb 100644
          const val START_SKIP = 2400L            // 50 ms: covers the output's latency
          const val HOLD = 19200L                 // 400 ms before the fade begins
          const val FADE_OUT = 28800L             // 600 ms
-@@ -71,6 +75,14 @@ class StarsTitleMusic(private val context: Context) {
+@@ -51,7 +57,11 @@ class StarsTitleMusic(private val context: Context) {
+     @Volatile private var pcm: ShortBuffer? = null
+     @Volatile private var frames = 0L
+     @Volatile private var offset = 0L
+-    @Volatile private var loaded = false
++    @Volatile private var loaded = false    // enough of it to start
++    @Volatile private var decoded = 0L      // frames written so far; the player never goes past them
++    @Volatile private var complete = false
++    private var pendingAt = 0L
++    private var seenAt = 0L                 // the last word from the title
+     @Volatile private var failed = false
+     private var decodeStarted = false
+     private var pending = false
+@@ -71,46 +81,75 @@ class StarsTitleMusic(private val context: Context) {
      private var wasOn = false
      private var paused = false
  
@@ -42905,27 +42932,71 @@ index 5196f66..a7de9eb 100644
      private fun decode() {
          decodeStarted = true
          Thread({
-@@ -83,16 +95,16 @@ class StarsTitleMusic(private val context: Context) {
-                 while (first < n && abs(buffer.get((first * 2).toInt()).toInt()) < 104 &&
-                     abs(buffer.get((first * 2 + 1).toInt()).toInt()) < 104
-                 ) first++
+             try {
++                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) // the game is loading too
+                 val buffer = decodeAsset()
+                 val n = (buffer.limit() / 2).toLong()   // interleaved stereo shorts -> frames
+-                // A decoder that keeps (or over-trims) the AAC encoder delay starts elsewhere: find
+-                // the first sound and line the loop points up with it.
+-                var first = 0L
+-                while (first < n && abs(buffer.get((first * 2).toInt()).toInt()) < 104 &&
+-                    abs(buffer.get((first * 2 + 1).toInt()).toInt()) < 104
+-                ) first++
 -                val delay = first - FIRST_SOUND
-+                val delay = first - theme.firstSound
-                 offset = if (delay in -4096..4096) delay else 0L
+-                offset = if (delay in -4096..4096) delay else 0L
                  frames = n
-                 pcm = buffer
+-                pcm = buffer
 -                loaded = n > LOOP_START
-+                loaded = n > theme.loopStart
-                 failed = !loaded
+-                failed = !loaded
++                decoded = n
++                complete = true
++                if (!loaded) enough(buffer, n)
                  Log.i(TAG, "title theme decoded: $n frames, offset $offset")
++            } catch (e: Exception) {
++                Log.w(TAG, "no title theme: ${e.message}")
                  synchronized(lock) {
-                     if (loaded && pending && !paused)
+-                    if (loaded && pending && !paused)
 -                        begin(if (pendingMenu) LOOP_START + offset else START_SKIP + offset, pendingMenu)
-+                        begin(if (pendingMenu) theme.loopStart + offset else START_SKIP + offset, pendingMenu)
++                    failed = true
                      pending = false
++                    stopPlayer()
                  }
-             } catch (e: Exception) {
-@@ -105,12 +117,12 @@ class StarsTitleMusic(private val context: Context) {
+-            } catch (e: Exception) {
+-                Log.w(TAG, "no title theme: ${e.message}")
+-                failed = true
+             }
+         }, "StarsTitleMusicDecode").start()
+     }
+ 
++    /** The first [n] frames are there: it can start, the rest follows faster than it plays. */
++    private fun enough(buffer: ShortBuffer, n: Long) {
++        // A decoder that keeps (or over-trims) the AAC encoder delay starts elsewhere: find
++        // the first sound and line the loop points up with it.
++        var first = 0L
++        while (first < n && abs(buffer.get((first * 2).toInt()).toInt()) < 104 &&
++            abs(buffer.get((first * 2 + 1).toInt()).toInt()) < 104
++        ) first++
++        val delay = first - theme.firstSound
++        synchronized(lock) {
++            offset = if (delay in -4096..4096) delay else 0L
++            if (!complete) frames = Long.MAX_VALUE
++            pcm = buffer
++            if (complete && n <= theme.loopStart) {
++                failed = true
++                pending = false
++                return
++            }
++            loaded = true
++            if (pending && !paused) {
++                // Late: from where the title is by now, not from the top
++                val late = (SystemClock.uptimeMillis() - pendingAt).coerceAtLeast(0L)
++                if (pendingMenu) begin(theme.loopStart + offset, true)
++                else begin(START_SKIP + offset + late * RATE / 1000, late > 60L)
++            }
++            pending = false
++        }
++    }
++
      private fun decodeAsset(): ShortBuffer {
          val extractor = MediaExtractor()
          try {
@@ -42941,7 +43012,57 @@ index 5196f66..a7de9eb 100644
              extractor.setDataSource(file.path)
          }
          val track = (0 until extractor.trackCount).first {
-@@ -211,12 +223,12 @@ class StarsTitleMusic(private val context: Context) {
+@@ -133,9 +172,10 @@ class StarsTitleMusic(private val context: Context) {
+         var last = shortArrayOf(0, 0)
+         try {
+             while (true) {
+-                if (!inputDone) {
+-                    val i = codec.dequeueInputBuffer(10_000)
+-                    if (i >= 0) {
++                while (!inputDone) {
++                    val i = codec.dequeueInputBuffer(0)
++                    if (i < 0) break
++                    run {
+                         val buf = codec.getInputBuffer(i)!!
+                         val size = extractor.readSampleData(buf, 0)
+                         if (size < 0) {
+@@ -160,7 +200,13 @@ class StarsTitleMusic(private val context: Context) {
+                     buf.limit(info.offset + info.size)
+                     val bytesPerFrame = channels * if (float) 4 else 2
+                     val count = info.size / bytesPerFrame
+-                    for (k in 0 until count) {
++                    val straight = !float && channels == 2 && rate == RATE
++                    if (straight) { // as it is: all at once
++                        val part = buf.asShortBuffer()
++                        if (part.remaining() > out.remaining()) part.limit(part.position() + out.remaining())
++                        out.put(part)
++                    }
++                    for (k in 0 until if (straight) 0 else count) {
+                         val base = info.offset + k * bytesPerFrame
+                         val l: Short
+                         val r: Short
+@@ -184,6 +230,8 @@ class StarsTitleMusic(private val context: Context) {
+                         }
+                     }
+                     codec.releaseOutputBuffer(o, false)
++                    decoded = (out.position() / 2).toLong()
++                    if (!loaded && decoded >= RATE) enough(out, decoded)
+                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                 }
+             }
+@@ -201,22 +249,23 @@ class StarsTitleMusic(private val context: Context) {
+         if (failed) return
+         if (!decodeStarted) decode()
+         synchronized(lock) {
++            seenAt = SystemClock.uptimeMillis()
+             if (paused) {
+                 wasOn = titleOn
+                 return
+             }
+             if (titleOn && !wasOn) {
+                 if (!menu) {                                   // the title and its intro start
+-                    if (loaded) begin(START_SKIP + offset, false) else { pending = true; pendingMenu = false }
++                    if (loaded) begin(START_SKIP + offset, false) else { pending = true; pendingMenu = false; pendingAt = seenAt }
                  } else if (player != null) {                   // back to the menu: carry on
                      hold = -1; target = 1f; step = 1f / FADE_IN
                  } else if (loaded) {
@@ -42956,17 +43077,83 @@ index 5196f66..a7de9eb 100644
              } else if (!titleOn && wasOn) {
                  pending = false
                  if (player != null) hold = HOLD                // hold, then fade
-@@ -304,8 +316,8 @@ class StarsTitleMusic(private val context: Context) {
+@@ -237,8 +286,21 @@ class StarsTitleMusic(private val context: Context) {
+         }
+     }
+ 
++    /** Silent at once, and nothing starts later, even if the piece was still being decoded. */
+     fun release() {
+-        synchronized(lock) { stopPlayer() }
++        synchronized(lock) {
++            pending = false
++            stopPlayer()
++        }
++    }
++
++    /** The title is gone, whether or not it could say so in time: fades out. */
++    fun finish() {
++        synchronized(lock) {
++            pending = false
++            wasOn = false
++            if (player != null && target > 0f && hold < 0) hold = 0
++        }
+     }
+ 
+     fun describe(): String = synchronized(lock) {
+@@ -272,6 +334,7 @@ class StarsTitleMusic(private val context: Context) {
+ 
+     private fun play() {
+         val me = Thread.currentThread()
++        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+         val samples = pcm
+         val minBytes = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+         val track = try {
+@@ -290,7 +353,7 @@ class StarsTitleMusic(private val context: Context) {
+                         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                         .build()
+                 )
+-                .setBufferSizeInBytes(max(minBytes, CHUNK * 4 * 4))
++                .setBufferSizeInBytes(max(minBytes, CHUNK * 4 * 6))
+                 .setTransferMode(AudioTrack.MODE_STREAM)
+                 .build()
+         } catch (e: Exception) {
+@@ -304,14 +367,18 @@ class StarsTitleMusic(private val context: Context) {
              return
          }
          val chunk = ShortArray(CHUNK * 2)
 -        val loopStart = min(LOOP_START + offset, frames)
 -        val loopEnd = min(LOOP_END + offset, frames)
-+        val loopStart = min(theme.loopStart + offset, frames)
-+        val loopEnd = min(theme.loopEnd + offset, frames)
          var volume = synchronized(lock) { NativeLibrary.starsGameGain(1f - gain) }
          track.play()
          try {
+             while (true) {
+                 synchronized(lock) {
+                     if (player !== me) return
++                    val loopStart = min(theme.loopStart + offset, frames)
++                    val loopEnd = min(theme.loopEnd + offset, frames)
++                    val there = decoded
++                    val whole = complete
++                    // No news of the title for a while: it is gone, never play over the game
++                    if (target > 0f && hold < 0 && SystemClock.uptimeMillis() - seenAt > 3000L) hold = 0
+                     var p = pos
+                     var g = gain
+                     for (i in 0 until CHUNK) {
+@@ -324,13 +391,13 @@ class StarsTitleMusic(private val context: Context) {
+                         if (g < target) g = min(target, g + step) else if (g > target) g = max(target, g - step)
+                         if (p >= loopEnd && loopEnd > loopStart) { p = loopStart + (p - loopEnd); loops++ }
+                         val level = sin(g * 1.5707963f) * jump * volume
+-                        if (p in 0 until frames) {
++                        if (p in 0 until there) {
+                             chunk[i * 2] = (samples!!.get((p * 2).toInt()) * level).toInt().coerceIn(-32768, 32767).toShort()
+                             chunk[i * 2 + 1] = (samples.get((p * 2 + 1).toInt()) * level).toInt().coerceIn(-32768, 32767).toShort()
+                         } else {
+                             chunk[i * 2] = 0; chunk[i * 2 + 1] = 0
+                         }
+-                        p++
++                        if (whole || p < there) p++ // else waits for the decoder
+                     }
+                     pos = p
+                     gain = g
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 index 8648a15..c33a172 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
