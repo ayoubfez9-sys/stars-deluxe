@@ -4875,10 +4875,10 @@ index 0000000..8d59d27
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..663a72d
+index 0000000..6cee524
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1013 @@
+@@ -0,0 +1,1027 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4975,6 +4975,18 @@ index 0000000..663a72d
 +    /** Changes whenever the player's HP or PP do: a turn is being played. */
 +    var signature = 0
 +        private set
++
++    /**
++     * What the game says in this battle. It asks "What will ... do?" exactly while it waits for a
++     * choice, and says something else during the turn; empty when it can't be read.
++     */
++    var said = ""
++
++    private fun asked(): Boolean {
++        val text = said.trimEnd()
++        return (text.endsWith('?') || text.endsWith('？')) &&
++            members.any { it.name.isNotEmpty() && text.contains(it.name) }
++    }
 +
 +    // The game's page, and the one shown (0: nothing). After a choice the menu stays away until
 +    // the game goes to another page: its page can keep the old number during the animations.
@@ -5222,11 +5234,13 @@ index 0000000..663a72d
 +
 +    private fun refresh() {
 +        val now = SystemClock.uptimeMillis()
++        val turn = said.isNotEmpty() && !asked()
++        if (turn) sentPage = NONE // the turn has begun: from here the game's own words tell
 +        if (sentPage != NONE) {
 +            val limit = if (signature != sentSignature) TURN_MS else sentLimit
 +            if (gamePage != sentPage || now - sentAt > limit) sentPage = NONE
 +        }
-+        val next = if (sentPage != NONE || members.isEmpty()) NONE else gamePage
++        val next = if (turn || sentPage != NONE || members.isEmpty()) NONE else gamePage
 +        if (next == page) return
 +        page = next
 +        pressed = -1
@@ -7505,10 +7519,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..52b8806
+index 0000000..9dc132b
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,722 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7768,6 +7782,7 @@ index 0000000..52b8806
 +        foes: List<AlizeBattleMenu.Member>
 +    ) {
 +        gamePage = page
++        menu.said = battleText
 +        val fainted = menu.update(page, members, foes)
 +        plates.battle = members.isNotEmpty()
 +        if (members.isNotEmpty() && pagesOpen) closePages()
