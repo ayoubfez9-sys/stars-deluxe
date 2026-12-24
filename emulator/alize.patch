@@ -3762,10 +3762,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..0d44a3e 100644
+index 8cb95dd..0f920ce 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,75 @@ object NativeLibrary {
+@@ -241,6 +241,83 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3790,6 +3790,14 @@ index 8cb95dd..0d44a3e 100644
 +
 +    /** Their names in the same order, one per line. */
 +    external fun battleHudNames(): String
++
++    /** Alizé: reads each picture of the game before it is shown, which then comes [delay] ms later
++     *  (Vulkan only). */
++    external fun eyesOpen(on: Boolean, delay: Int)
++
++    /** Waits for the next picture: 720x240 colours, the top screen then the bottom one. Returns when
++     *  it was drawn, as SystemClock.uptimeMillis, or 0 when none came. */
++    external fun eyesNext(pixels: IntArray, wait: Int): Long
 +
 +    /** Alizé, guided recording: one look at what changed in the game's state, soon. */
 +    external fun recordTick(first: Boolean)
@@ -4875,10 +4883,10 @@ index 0000000..8d59d27
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..6cee524
+index 0000000..62a066b
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1027 @@
+@@ -0,0 +1,1047 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4981,6 +4989,25 @@ index 0000000..6cee524
 +     * choice, and says something else during the turn; empty when it can't be read.
 +     */
 +    var said = ""
++
++    /** Whom a battle's message is about: 1 the player's side, 2 the other one, 0 neither. */
++    fun sideOf(text: String): Int {
++        fun first(list: List<Member>) = list.filter { it.name.isNotEmpty() }
++            .map { text.indexOf(it.name) }.filter { it >= 0 }.minOrNull()
++        val own = first(members)
++        val other = first(foes)
++        return when {
++            own == null && other == null -> 0
++            own == null -> 2
++            other == null -> 1
++            own != other -> if (own < other) 1 else 2
++            // The same name on both sides: the game says which one is wild or the foe's
++            else -> if (FOE_WORDS.any { text.contains(it, true) }) 2 else 1
++        }
++    }
++
++    /** The team as last seen, for the opening page. */
++    fun teamLine() = members.take(6).joinToString(", ") { "${it.name} ${levelText(it.level)}" }
 +
 +    private fun asked(): Boolean {
 +        val text = said.trimEnd()
@@ -5757,6 +5784,7 @@ index 0000000..6cee524
 +
 +        /** A turn's animations at most, if the game's page never seems to change. */
 +        private const val TURN_MS = 20000L
++        private val FOE_WORDS = listOf("sauvage", "ennemi", "adverse", "wild", "foe", "opposing")
 +        const val GOLD = 0xFFFFC93C.toInt()
 +
 +        fun typeColour(type: Int) = TYPE_COLOURS[(type - 1).coerceIn(0, 17)]
@@ -5908,10 +5936,10 @@ index 0000000..6cee524
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..67fb4ab
+index 0000000..4ce7b6b
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,399 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -5989,8 +6017,12 @@ index 0000000..67fb4ab
 +        }
 +    }
 +
-+    fun start() {
++    init {
++        if (titleId == 0x000400000011C400L) screens.gameName = R.string.alize_title_ruby
 +        screens.hdBattle = titleId in HD_TITLES
++    }
++
++    fun start() {
 +        NativeLibrary.watchReset()
 +        NativeLibrary.watchUse(load())
 +        handler.removeCallbacks(tick)
@@ -6309,10 +6341,10 @@ index 0000000..67fb4ab
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
 new file mode 100644
-index 0000000..baebff2
+index 0000000..d83dc6a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,280 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6361,7 +6393,12 @@ index 0000000..baebff2
 +
 +    val ready get() = visibility == VISIBLE && entries.isNotEmpty()
 +
++    /** Something was chosen: the menu stays as it is until the page is there. */
++    var leaving = false
++        private set
++
 +    fun open() {
++        leaving = false
 +        entries = emptyList()
 +        openedAt = SystemClock.uptimeMillis()
 +        invalidate()
@@ -6401,8 +6438,10 @@ index 0000000..baebff2
 +
 +    private fun pick(i: Int) {
 +        val e = entries.getOrNull(i) ?: return
++        if (leaving) return
 +        cursor = i
 +        remembered = e.name
++        leaving = true
 +        invalidate()
 +        choose(CELL_X[e.cell % 2], CELL_Y[e.cell / 2])
 +    }
@@ -6588,7 +6627,7 @@ index 0000000..baebff2
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 new file mode 100644
-index 0000000..ace5657
+index 0000000..3aca3ca
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 @@ -0,0 +1,109 @@
@@ -6625,7 +6664,7 @@ index 0000000..ace5657
 +        if (mark) {
 +            marked = true
 +            unmarked = 0
-+        } else if (marked && ++unmarked > 2) {
++        } else if (marked && ++unmarked > 3) {
 +            marked = false
 +            if (page < pages.size - 1) page++
 +        }
@@ -6636,7 +6675,7 @@ index 0000000..ace5657
 +        if (steady < 4) return
 +        if (fits(pages[page], first, second, width)) return
 +        val next = (page + 1 until pages.size).firstOrNull { fits(pages[it], first, second, width) }
-+        if (next != null) page = next else if (steady > 12) wrong = true
++        if (next != null) page = next else if (steady > (if (mark) 20 else 90)) wrong = true
 +    }
 +
 +    private fun fits(lines: List<String>, first: Int, second: Int, width: (String) -> Float): Boolean {
@@ -6703,10 +6742,10 @@ index 0000000..ace5657
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..ac5b99c
+index 0000000..7f202d0
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,460 @@
+@@ -0,0 +1,550 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6718,14 +6757,17 @@ index 0000000..ac5b99c
 +import android.os.Handler
 +import android.os.Looper
 +import android.os.SystemClock
++import android.view.Choreographer
 +import android.view.PixelCopy
 +import android.view.SurfaceView
 +import android.view.View
++import kotlin.concurrent.thread
 +import kotlin.math.abs
 +import kotlin.math.atan2
 +import kotlin.math.cos
 +import kotlin.math.hypot
 +import kotlin.math.sin
++import org.citra.citra_emu.NativeLibrary
 +import org.citra.citra_emu.utils.Log
 +
 +/**
@@ -6733,7 +6775,9 @@ index 0000000..ac5b99c
 + * battles, its text boxes and its X menu; whether each is there, where, and what it holds. The HD
 + * versions follow them, so the game's own don't show, and nothing else gets covered.
 + *
-+ * The picture is taken from the game's surface: the app's own views over it aren't in it.
++ * With Vulkan each picture is read before it is shown, which comes [DELAY] ms later: what is found
++ * in it is told when that picture is due, so our panels and the game's picture change together.
++ * Otherwise the pictures come from the game's surface, once they are there, and we run after them.
 + */
 +class AlizePlates(
 +    private val surface: View,
@@ -6756,14 +6800,29 @@ index 0000000..ac5b99c
 +        val band: TextBox?, // a battle's message
 +        val bubble: TextBox?, // someone speaking
 +        val menu: Boolean, // the X menu's bar at the bottom
-+        val field: Boolean // with both screens side by side: the PokéNav, so back in the field
++        val field: Boolean, // the PokéNav on the bottom screen: the player is in the field
++        val icons: IntArray? = null, // the X menu's six places, see [icon]
++        val black: Boolean = false, // both screens are, between two pages
++        val fresh: Boolean = true // a picture not told about before
 +    )
 +
++    private class Due(val at: Long, val seen: Seen)
++
++    private val due = ArrayList<Due>()
++    private var told: Any? = null
++    private var toldPicture: Due? = null
++    @Volatile private var worker: Thread? = null
++
++    /** Pictures are read before they are shown. */
++    @Volatile var early = false
++        private set
++    val delay get() = if (early) DELAY else 0
++
 +    /** Battles are looked at often, the field less so until something is up. */
-+    var battle = false
++    @Volatile var battle = false
 +
 +    /** Both screens side by side: where the game's own pages are. */
-+    var sideBySide = false
++    @Volatile var sideBySide = false
 +    private var hurryUntil = 0L
 +
 +    /** A button was pressed: something may open. */
@@ -6778,43 +6837,102 @@ index 0000000..ac5b99c
 +    private var running = false
 +    private var busy = false
 +    private var failures = 0
-+    private var ownMisses = 0
-+    private var foeMisses = 0
-+    private var own: Plate? = null
-+    private var foe: Plate? = null
-+    private var bandMisses = 0
-+    private var bubbleMisses = 0
-+    private var menuMisses = 0
-+    private var band: TextBox? = null
-+    private var bubble: TextBox? = null
-+    private var menu = false
 +    private val bitmap by lazy { Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888) }
++    private val wideCopy by lazy { IntArray(720 * 240) }
 +    private val wide by lazy { Bitmap.createBitmap(720, 240, Bitmap.Config.ARGB_8888) }
-+    private val pixels = IntArray(400 * 240)
++    private val copied = IntArray(400 * 240)
++    private var pixels = copied
++    private var stride = 400
 +
 +    /** Pictures can't be taken on this phone: the cards then go with the menu. */
-+    val blind get() = failures > 20
++    val blind get() = !early && failures > 40
 +
 +    fun run(on: Boolean) {
 +        if (on == running) return
 +        running = on
 +        if (on) {
-+            look()
++            failures = 0
++            lookEarly()
++            Choreographer.getInstance().postFrameCallback(frame)
 +        } else {
-+            own = null
-+            foe = null
-+            band = null
-+            bubble = null
-+            menu = false
++            if (worker != null) NativeLibrary.eyesOpen(false, 0)
++            worker = null
++            early = false
++            Choreographer.getInstance().removeFrameCallback(frame)
++            due.clear()
++            told = null
 +            changed(Seen(null, null, null, null, false, false))
 +        }
 +    }
 +
++    private fun lookEarly() {
++        NativeLibrary.eyesOpen(true, DELAY)
++        val me = thread(start = false, name = "AlizeEyes", priority = Thread.MAX_PRIORITY) {
++            val both = IntArray(720 * 240)
++            var idle = 0
++            while (worker === Thread.currentThread()) {
++                val time = NativeLibrary.eyesNext(both, 250)
++                if (time == 0L) {
++                    // Paused, or not Vulkan: the pictures on the surface then, until one comes
++                    if (++idle == 8 && !early) handler.post { look() }
++                    continue
++                }
++                idle = 0
++                early = true
++                pixels = both
++                stride = 720
++                val seen = read()
++                handler.post { if (worker != null) due.add(Due(time + DELAY, seen)) }
++            }
++        }
++        worker = me
++        me.start()
++    }
++
++    /** At each refresh of the phone's screen: what the picture that is up, or about to be, holds. */
++    private val frame = object : Choreographer.FrameCallback {
++        override fun doFrame(nanos: Long) {
++            if (!running) return
++            Choreographer.getInstance().postFrameCallback(this)
++            tell()
++        }
++    }
++
++    private fun tell() {
++        if (due.isEmpty()) return
++        val now = SystemClock.uptimeMillis()
++        // The last one stays until another comes
++        while (due.size > 1 && due[1].at < now - LINGER) due.removeAt(0)
++        val at = due.indexOfLast { it.at <= now + 10L }
++        val present = due[at.coerceAtLeast(0)]
++        // There a little before the picture, gone a little after it
++        val near = due.drop(at.coerceAtLeast(0) + 1) + due.take(at.coerceAtLeast(0)).reversed()
++        fun <T> first(get: (Seen) -> T?): T? =
++            get(present.seen) ?: near.firstNotNullOfOrNull { get(it.seen) }
++        val own = first { it.own }
++        val foe = first { it.foe }
++        val band = first { it.band }
++        val bubble = first { it.bubble }
++        val icons = first { it.icons }
++        val menu = present.seen.menu || near.any { it.seen.menu }
++        val what = listOf(own, foe, band, bubble, icons, menu, present)
++        if (what == told) return
++        told = what
++        val fresh = present !== toldPicture
++        toldPicture = present
++        changed(
++            Seen(own, foe, band, bubble, menu, present.seen.field, icons, present.seen.black, fresh)
++        )
++    }
++
++    /** The newest picture, not shown yet when they are read early. */
++    val coming get() = due.lastOrNull()?.seen
++
 +    private fun look() {
-+        if (!running || busy || blind) return
++        if (!running || busy || blind || early) return
 +        val view = surface as? SurfaceView
 +        if (view == null || view.width <= 0 || !view.holder.surface.isValid) {
-+            failures++
++            // The app is in the background, or coming back: nothing is wrong
 +            handler.postDelayed({ look() }, 200L)
 +            return
 +        }
@@ -6830,18 +6948,24 @@ index 0000000..ac5b99c
 +        try {
 +            PixelCopy.request(view, area, if (both) wide else bitmap, { result ->
 +                busy = false
-+                if (result == PixelCopy.SUCCESS) {
-+                    failures = 0
-+                    if (running && both == sideBySide) read(both)
-+                } else {
-+                    failures++
++                val good = result == PixelCopy.SUCCESS
++                if (good) failures = 0 else failures++
++                if (good && running && !early && both == sideBySide) {
++                    if (both) {
++                        wide.getPixels(wideCopy, 0, 720, 0, 0, 720, 240)
++                        pixels = wideCopy
++                        stride = 720
++                    } else {
++                        bitmap.getPixels(copied, 0, 400, 0, 0, 400, 240)
++                        pixels = copied
++                        stride = 400
++                    }
++                    due.add(Due(SystemClock.uptimeMillis(), read()))
 +                }
-+                val busyTime = battle || bubble != null || menu || both ||
++                val last = coming
++                val busyTime = battle || both || last?.bubble != null || last?.menu == true ||
 +                    SystemClock.uptimeMillis() < hurryUntil
-+                handler.postDelayed(
-+                    { look() },
-+                    if (result != PixelCopy.SUCCESS) 150L else if (busyTime) 10L else 90L
-+                )
++                handler.postDelayed({ look() }, if (!good) 150L else if (busyTime) 10L else 90L)
 +            }, handler)
 +        } catch (e: Exception) {
 +            busy = false
@@ -6851,29 +6975,32 @@ index 0000000..ac5b99c
 +        }
 +    }
 +
-+    private fun read(both: Boolean) {
-+        (if (both) wide else bitmap).getPixels(pixels, 0, 400, 0, 0, 400, 240)
-+        val o = if (battle) plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true) else null
-+        val f = if (battle) plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false) else null
-+        // One picture without it can be a flash; two in a row and it is gone
-+        ownMisses = if (o == null) ownMisses + 1 else 0
-+        foeMisses = if (f == null) foeMisses + 1 else 0
-+        if (o != null || ownMisses > 1) own = o
-+        if (f != null || foeMisses > 1) foe = f
-+
-+        val a = if (battle) message() else null
-+        bandMisses = if (a == null) bandMisses + 1 else 0
-+        if (a != null || bandMisses > 1) band = a
-+        val b = if (battle || both) null else speech()
-+        bubbleMisses = if (b == null) bubbleMisses + 1 else 0
-+        if (b != null || bubbleMisses > 1) bubble = b
-+        val m = !battle && menuBar()
-+        menuMisses = if (m) 0 else menuMisses + 1
-+        if (m || menuMisses > 1) menu = m
-+        changed(Seen(own, foe, band, bubble, menu, both && field()))
++    private fun read(): Seen {
++        val fight = battle
++        val menu = !fight && menuBar()
++        val bottom = stride == 720
++        return Seen(
++            if (fight) plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true) else null,
++            if (fight) plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false) else null,
++            if (fight) message() else null,
++            if (fight || sideBySide || menu) null else speech(),
++            menu,
++            bottom && !menu && field(),
++            if (bottom && menu) IntArray(6) { icon(27 + it % 2 * 160, 59 + it / 2 * 60) } else null,
++            bottom && allBlack()
++        )
 +    }
 +
-+    private fun at(x: Int, y: Int) = pixels[y * 400 + x]
++    private fun allBlack(): Boolean {
++        for (y in 20 until 240 step 40) {
++            for (x in 20 until 720 step 40) if (!veryDark(pixels[y * 720 + x])) return false
++        }
++        return true
++    }
++
++    private fun veryDark(p: Int) = maxOf(Color.red(p), Color.green(p), Color.blue(p)) < 14
++
++    private fun at(x: Int, y: Int) = pixels[y * stride + x]
 +
 +    private fun near(p: Int, r: Int, g: Int, b: Int, room: Int) = abs(Color.red(p) - r) <= room &&
 +        abs(Color.green(p) - g) <= room && abs(Color.blue(p) - b) <= room
@@ -6926,6 +7053,22 @@ index 0000000..ac5b99c
 +
 +    /** A white bubble with its light blue frame, at the top or at the bottom of the screen. */
 +    private fun speech(): TextBox? = bubbleAt(21, 62, true) ?: bubbleAt(180, 225, false)
++        ?: opening(41, 6, 74) ?: opening(204, 164, 239)
++
++    /** One that is still growing: whatever is white with the light blue frame on both sides. */
++    private fun opening(y: Int, highest: Int, lowest: Int): TextBox? {
++        val run = pieces(y).filter { it.count() in 14..396 }.maxByOrNull { it.count() } ?: return null
++        val frame = (1..12).count { cyan(at((run.first - it).coerceAtLeast(0), y)) } >= 2 &&
++            (1..12).count { cyan(at((run.last + it).coerceAtMost(399), y)) } >= 2
++        if (!frame) return null
++        val x = (run.first + run.last) / 2
++        var top = y
++        while (top > highest && white(at(x, top - 1))) top--
++        var bottom = y
++        while (bottom < lowest && white(at(x, bottom + 1))) bottom++
++        if (bottom - top < 6) return null
++        return TextBox(run.first, run.last, top + 3, bottom - 4, false, -1, -1, null)
++    }
 +
 +    private fun bubbleAt(top: Int, bottom: Int, above: Boolean): TextBox? {
 +        var left = 0
@@ -6981,8 +7124,8 @@ index 0000000..ac5b99c
 +    }
 +
 +    /**
-+     * The bubble's point: a white piece just out of the box that narrows to nothing. Ours goes on
-+     * in the same direction, up to the one who speaks.
++     * The bubble's point: a white piece just out of the box that narrows to nothing, short of the
++     * one who speaks. Ours ends where the game's does.
 +     */
 +    private fun tail(left: Int, right: Int, y: Int, way: Int): Tail? {
 +        var best: Tail? = null
@@ -7005,7 +7148,7 @@ index 0000000..ac5b99c
 +            val dx = (now.first + now.last) / 2f - fromX
 +            val dy = (row - y).toFloat()
 +            val length = hypot(dx, dy)
-+            val more = (length + 15f) / length
++            val more = (length + 3f) / length
 +            best = Tail(
 +                start.first, start.last, (fromX + dx * more).toInt().coerceIn(4, 396),
 +                (y + dy * more).toInt().coerceIn(3, 237)
@@ -7029,7 +7172,7 @@ index 0000000..ac5b99c
 +    private fun field(): Boolean {
 +        for (x in intArrayOf(700, 708, 714)) {
 +            for (y in intArrayOf(80, 120, 160)) {
-+                val p = wide.getPixel(x, y)
++                val p = at(x, y)
 +                if (Color.red(p) < 215 || Color.green(p) !in 120..205 || Color.blue(p) > 125) return false
 +            }
 +        }
@@ -7037,35 +7180,17 @@ index 0000000..ac5b99c
 +    }
 +
 +    /**
-+     * The X menu's six places on the game's bottom screen, shown in [area] of the surface: the
-+     * colour of each icon as a hue, or -1 where there is none. Null when no picture came.
++     * One of the X menu's six places on the game's bottom screen (its middle in that screen's own
++     * pixels): the colour of its icon as a hue, or -1 where there is none.
 +     */
-+    fun menuIcons(area: Rect, done: (IntArray?) -> Unit) {
-+        val view = surface as? SurfaceView
-+        if (view == null || !view.holder.surface.isValid) {
-+            done(null)
-+            return
-+        }
-+        val b = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
-+        try {
-+            PixelCopy.request(view, area, b, { result ->
-+                done(if (result == PixelCopy.SUCCESS) IntArray(6) { icon(b, 27 + it % 2 * 160, 59 + it / 2 * 60) } else null)
-+                b.recycle()
-+            }, handler)
-+        } catch (e: Exception) {
-+            Log.error("[AlizePlates] menu: ${e.message}")
-+            done(null)
-+        }
-+    }
-+
-+    private fun icon(b: Bitmap, x: Int, y: Int): Int {
++    private fun icon(x: Int, y: Int): Int {
 +        val hsv = FloatArray(3)
 +        var c = 0.0
 +        var s = 0.0
 +        var n = 0
 +        for (px in x - 10 until x + 8) {
 +            for (py in y - 10 until y + 9) {
-+                Color.colorToHSV(b.getPixel(px, py), hsv)
++                Color.colorToHSV(at(400 + px, py), hsv)
 +                if (hsv[1] > 0.2f && hsv[2] > 0.35f) {
 +                    c += cos(Math.toRadians(hsv[0].toDouble()))
 +                    s += sin(Math.toRadians(hsv[0].toDouble()))
@@ -7126,14 +7251,14 @@ index 0000000..ac5b99c
 +    private fun share(from: Int, to: Int, y: Int, test: (Int) -> Boolean): Float {
 +        var n = 0
 +        for (x in from until to) {
-+            if (x in 0..399 && test(pixels[y * 400 + x])) n = x - from + 1
++            if (x in 0..399 && test(at(x, y))) n = x - from + 1
 +        }
 +        return n.toFloat() / (to - from)
 +    }
 +
 +    /** The red end of the game's HP gauge: always the same colour. */
 +    private fun bracket(x: Int, y: Int): Boolean {
-+        val p = pixels[y * 400 + x]
++        val p = at(x, y)
 +        val r = Color.red(p)
 +        return r > 140 && Color.green(p) < 85 && Color.blue(p) < 90 && r - Color.green(p) > 85
 +    }
@@ -7160,6 +7285,10 @@ index 0000000..ac5b99c
 +        private const val EXP_Y = 238
 +        private const val EXP = 40
 +        private const val EXP_END = 133
++        /** How long a picture is held back to be read: two of the game's at most, and the drawing. */
++        private const val DELAY = 64
++        private const val LINGER = 34L
++
 +        private val ARROW = arrayOf(192 to 225, 208 to 225, 200 to 228, 200 to 232)
 +        private val BAR = arrayOf(150 to 232, 250 to 232, 185 to 232, 215 to 232, 20 to 220, 380 to 220)
 +        private val NEAR_Y = intArrayOf(0, -1, 1, -2, 2, -3, 3, -4, 4)
@@ -7579,10 +7708,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..54ad656
+index 0000000..48966c8
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,732 @@
+@@ -0,0 +1,809 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7634,7 +7763,18 @@ index 0000000..54ad656
 +    // The X menu: ours over the game's (which is read behind it), then the page chosen there with
 +    // both screens side by side, until the menu or the field is back
 +    private var dockOpen = false
-+    private var dockTries = 0
++    private var dockSince = 0L
++    private var chosenAt = 0L
++    private val curtain = View(parent.context).apply {
++        setBackgroundColor(0xFF000000.toInt())
++        visibility = View.GONE
++    }
++    private val liftCurtain = Runnable { curtain.visibility = View.GONE }
++    private var title: AlizeTitle? = null
++    private var titleWaits = !NativeLibrary.isRunning()
++
++    /** For the opening page. */
++    var gameName = R.string.alize_title_game
 +    private var pagesOpen = false
 +    private var pagesSince = 0L
 +    private var menuGone = false
@@ -7651,24 +7791,37 @@ index 0000000..54ad656
 +        foePlate = now.foe
 +        menu.platesSeen(now.own, now.foe)
 +        showCards()
-+        if (now.band != null) texts.show(now.band, true, battleText)
-+        else texts.show(now.bubble, false, fieldText)
++        if (now.band != null) texts.show(now.band, true, battleText, now.fresh, menu.sideOf(battleText))
++        else texts.show(now.bubble, false, fieldText, now.fresh, 0)
 +
 +        if (!now.menu) menuGone = true
 +        if (now.menu && !dockOpen && menuGone && !open) {
++            if (pagesOpen) hideFor(SWAP_MS)
 +            pagesOpen = false
 +            dockOpen = true
-+            dockTries = 0
++            dockSince = SystemClock.uptimeMillis()
 +            dock.open()
 +            place()
-+            dock.postDelayed({ readDock() }, 90L)
-+        } else if (!now.menu && dockOpen) {
-+            dockOpen = false
-+            place()
 +        }
-+        if (pagesOpen) {
-+            fieldSeen = if (now.field && SystemClock.uptimeMillis() - pagesSince > 900L) fieldSeen + 1 else 0
-+            if (fieldSeen > 3) closePages()
++        if (dockOpen) {
++            val since = SystemClock.uptimeMillis() - dockSince
++            if (!dock.ready && now.icons != null) dock.fill(now.icons)
++            if (dock.leaving) {
++                // Its page has begun to load (known a moment before it shows), or it opens over
++                // the menu itself, as saving does
++                val going = plates.coming?.menu == false
++                if (going || SystemClock.uptimeMillis() - chosenAt > 900L) showPages(going)
++            } else if (!now.menu) {
++                dockOpen = false
++                place()
++            } else if (!dock.ready && since > 800L) {
++                showPages(false) // not a menu we know: the game's own, with both screens
++            }
++        }
++        if (pagesOpen && now.fresh) {
++            val field = now.field && SystemClock.uptimeMillis() - pagesSince > 700L
++            fieldSeen = if (field) fieldSeen + 1 else 0
++            if (fieldSeen > 4) closePages()
 +        }
 +    }
 +
@@ -7678,20 +7831,41 @@ index 0000000..54ad656
 +        place()
 +    }
 +
-+    /** Which entries the game's menu has: from its bottom screen, behind our panel. */
-+    private fun readDock() {
-+        if (!dockOpen || dock.ready) return
-+        val area = Rect(gameLeft, gameTop, gameLeft + gameWidth, gameTop + gameWidth * 3 / 4)
-+        plates.menuIcons(area) { hues ->
-+            if (!dockOpen || dock.ready) return@menuIcons
-+            if (hues == null || !dock.fill(hues)) {
-+                if (++dockTries < 8) {
-+                    dock.postDelayed({ readDock() }, 90L)
-+                } else { // not a menu we know: the game's own, with both screens
-+                    showPages()
-+                }
-+            }
++    /** The game's pictures already on their way still have the old arrangement: not seen. */
++    private fun hideFor(ms: Long) {
++        curtain.removeCallbacks(liftCurtain)
++        curtain.visibility = View.VISIBLE
++        curtain.postDelayed(liftCurtain, ms + plates.delay)
++    }
++
++    private fun openEntry(x: Float, y: Float) {
++        tapGame(x, y)
++        chosenAt = SystemClock.uptimeMillis()
++        dock.postDelayed({ if (dockOpen && dock.leaving) showPages(false) }, 1300L)
++    }
++
++    private fun showPages(loading: Boolean) {
++        hideFor(if (loading) SWAP_MS else SWAP_MS / 2)
++        dockOpen = false
++        pagesOpen = true
++        pagesSince = SystemClock.uptimeMillis()
++        menuGone = false
++        fieldSeen = 0
++        place()
++    }
++
++    /** Our opening page, once for each time the game is started. */
++    private fun showTitle() {
++        if (!titleWaits || !gameStarted || !hdBattle || surface.width <= surface.height) return
++        titleWaits = false
++        title = AlizeTitle(parent.context, menu, gameName, prefs.getString(PREF_TEAM, "").orEmpty()) {
++            title?.let { parent.removeView(it) }
++            title = null
++            place()
++        }.also {
++            parent.addView(it, ViewGroup.LayoutParams(1, 1))
 +        }
++        place()
 +    }
 +
 +    /** The game's own way out of its menu. */
@@ -7732,6 +7906,11 @@ index 0000000..54ad656
 +
 +    /** This game's battle menu is drawn on the game; the window is only for its other pages. */
 +    var hdBattle = false
++        set(value) {
++            field = value
++            place()
++            showTitle()
++        }
 +
 +    // The game's Bag or team during a battle: its bottom screen, large and without a header, for
 +    // as long as that page is open.
@@ -7749,6 +7928,7 @@ index 0000000..54ad656
 +    private var subLeft = false
 +    private var subSignature = 0
 +    private var gamePage = AlizeBattleMenu.NONE
++    private var gamePageBefore = AlizeBattleMenu.NONE
 +
 +    // Where the game's bottom screen is (also while hidden: taps still go there)
 +    private var gameLeft = 0
@@ -7776,6 +7956,7 @@ index 0000000..54ad656
 +        set(value) {
 +            field = value
 +            place()
++            showTitle()
 +        }
 +
 +    private val layoutListener =
@@ -7789,6 +7970,7 @@ index 0000000..54ad656
 +        parent.addView(cards, ViewGroup.LayoutParams(1, 1))
 +        texts.visibility = View.GONE
 +        parent.addView(texts, ViewGroup.LayoutParams(1, 1))
++        parent.addView(curtain, ViewGroup.LayoutParams(1, 1))
 +        menu.visibility = View.GONE
 +        parent.addView(menu, ViewGroup.LayoutParams(1, 1))
 +        dock.visibility = View.GONE
@@ -7803,6 +7985,9 @@ index 0000000..54ad656
 +        plates.run(false)
 +        parent.removeView(texts)
 +        parent.removeView(dock)
++        parent.removeView(curtain)
++        title?.let { parent.removeView(it) }
++        title = null
 +        surface.removeOnLayoutChangeListener(layoutListener)
 +        parent.removeView(window)
 +        parent.removeView(button)
@@ -7855,6 +8040,10 @@ index 0000000..54ad656
 +        menu.said = battleText
 +        val fainted = menu.update(page, members, foes)
 +        plates.battle = members.isNotEmpty()
++        if (members.isNotEmpty() && page == AlizeBattleMenu.COMMANDS && gamePageBefore != page) {
++            prefs.edit().putString(PREF_TEAM, menu.teamLine()).apply()
++        }
++        gamePageBefore = page
 +        if (members.isNotEmpty() && pagesOpen) closePages()
 +        showCards()
 +        if (byX && members.isNotEmpty()) { // a battle began under the open menu
@@ -7891,6 +8080,14 @@ index 0000000..54ad656
 +    /** The pad's buttons, first for the battle menu while it is up. */
 +    private fun menuTakes(button: Int, down: Boolean): Boolean {
 +        if (down) plates.hurry()
++        title?.let {
++            if (down) {
++                if (held.add(button)) it.onButton(button)
++                return true
++            }
++            passed.remove(button)
++            return held.remove(button)
++        }
 +        if (!down) {
 +            passed.remove(button)
 +            return held.remove(button)
@@ -7961,8 +8158,8 @@ index 0000000..54ad656
 +        if (w <= 0 || h <= 0) return
 +        val landscape = w > h
 +        val usable = landscape && mode == MODE_WINDOW && gameStarted
-+        val header = if (sub || dockOpen) 0 else dp(HEADER_DP)
-+        val share = if (dockOpen) (AlizeDock.WIDTH - 18f) * 0.75f / 240f else if (!sub) SIZES[size] else if (menu.inBattle) BATTLE_SIZE else SUB_SIZE
++        val header = if (sub) 0 else dp(HEADER_DP)
++        val share = if (!sub) SIZES[size] else if (menu.inBattle) BATTLE_SIZE else SUB_SIZE
 +        val screenH = (share * h).toInt().coerceAtMost(h - header - dp(4f))
 +        val screenW = screenH * 4 / 3
 +        var left = ((if (sub) 0.5f else posX) * (w - screenW)).toInt().coerceIn(0, (w - screenW).coerceAtLeast(0))
@@ -7973,18 +8170,13 @@ index 0000000..54ad656
 +            left = ((w - 400f * unit) / 2 + 30f * unit).toInt()
 +            top = ((h - 240f * unit) / 2 + 37f * unit).toInt()
 +        }
-+        if (dockOpen) { // behind the panel, to be read
-+            val unit = minOf(w / 400f, h / 240f)
-+            left = ((w - 400f * unit) / 2 + (AlizeDock.LEFT + 9f) * unit).toInt()
-+            top = ((h - 240f * unit) / 2 + (AlizeDock.TOP + 40f) * unit).toInt()
-+        }
 +        gameLeft = left
 +        gameTop = top + header
 +        gameWidth = screenW
 +
 +        NativeLibrary.setTwoScreens(
 +            if (pagesOpen && usable) MODE_SIDE_BY_SIDE else mode,
-+            (open || dockOpen) && usable,
++            open && usable,
 +            left.toFloat() / w,
 +            (top + header).toFloat() / h,
 +            screenW.toFloat() / w,
@@ -8014,6 +8206,14 @@ index 0000000..54ad656
 +        )
 +        cards.visibility = if (hdBattle && usable && !pagesOpen) View.VISIBLE else View.GONE
 +        texts.visibility = cards.visibility
++        resize(curtain, w, h)
++        curtain.x = surface.left.toFloat()
++        curtain.y = surface.top.toFloat()
++        title?.let {
++            resize(it, w, h)
++            it.x = surface.left.toFloat()
++            it.y = surface.top.toFloat()
++        }
 +        plates.sideBySide = pagesOpen
 +        plates.run(hdBattle && usable && !guide)
 +        resize(cards, (400f * unit).toInt(), (240f * unit).toInt())
@@ -8261,6 +8461,8 @@ index 0000000..54ad656
 +        /** Pokémon Ultra Sun: the plugin's one-screen menus, not this window. */
 +        const val PLUGIN_TITLE = 0x00040000001B5000L
 +
++        private const val SWAP_MS = 60L // how long a change of arrangement takes, besides the delay
++        private const val PREF_TEAM = "alize_last_team"
 +        private const val PREF_MODE = "alize_screen_mode"
 +        private const val PREF_SIZE = "alize_window_size"
 +        private const val PREF_X = "alize_window_x"
@@ -8296,6 +8498,10 @@ index 0000000..54ad656
 +
 +        fun sendStick(device: String, axis: Int, x: Float, y: Float): Boolean {
 +            val menu = current?.menu
++            current?.title?.let {
++                if (axis == NativeLibrary.ButtonType.STICK_LEFT) it.onStick(y)
++                return true
++            }
 +            val dock = current?.dock
 +            if (axis == NativeLibrary.ButtonType.STICK_LEFT && dock != null && dock.ready) {
 +                dock.onStick(y)
@@ -8317,10 +8523,10 @@ index 0000000..54ad656
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..cbf1c40
+index 0000000..2fa5685
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,232 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8355,6 +8561,7 @@ index 0000000..cbf1c40
 +    private var changedAt = 0L
 +    private var shownPage = -1
 +    private var lastRaw = ""
++    private var whose = 0 // in a battle: 1 about the player's side, 2 the other one, 0 neither
 +
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -8365,7 +8572,7 @@ index 0000000..cbf1c40
 +    private val path = Path()
 +
 +    /** [raw]: the message in the game's memory for the kind of box that is up. */
-+    fun show(newBox: AlizePlates.TextBox?, battle: Boolean, raw: String) {
++    fun show(newBox: AlizePlates.TextBox?, battle: Boolean, raw: String, fresh: Boolean, side: Int) {
 +        val now = SystemClock.uptimeMillis()
 +        if (newBox == null) {
 +            if (box != null) {
@@ -8390,8 +8597,11 @@ index 0000000..cbf1c40
 +                shownPage = -1
 +            }
 +        }
-+        message?.let {
++        whose = side
++        if (fresh && newBox.first >= 0) message?.let {
 +            it.seen(newBox.mark, newBox.first, newBox.second, ::gameWidth)
++        }
++        message?.let {
 +            if (it.page != shownPage) {
 +                shownPage = it.page
 +                changedAt = now
@@ -8423,12 +8633,14 @@ index 0000000..cbf1c40
 +        val left = if (inBattle) 26f else area.left + 15f
 +        val room = (if (inBattle) 374f else area.right - 14f) - left
 +        val first = if (inBattle) 209f else if (lines.size > 1) area.top + 23.5f else area.centerY() + 4.6f
-+        lines.forEachIndexed { i, line ->
++        if (inBattle) {
++            battleCard(canvas, lines.map { it.trimEnd() }, shown)
++        } else if (b.first >= 0) lines.forEachIndexed { i, line ->
 +            write(canvas, line.trimEnd(), left, first + i * 19f, room, shown)
 +        }
 +        if (b.mark) { // press to go on
-+            val x = if (inBattle) 380f else area.right - 14f
-+            val y = (if (inBattle) 230f else area.bottom - 11f) + sin(now / 140.0).toFloat() * 1.3f
++            val x = if (inBattle) 386f else area.right - 14f
++            val y = (if (inBattle) 229f else area.bottom - 11f) + sin(now / 140.0).toFloat() * 1.3f
 +            path.rewind()
 +            path.moveTo(x - 5f, y - 3f)
 +            path.lineTo(x + 5f, y - 3f)
@@ -8460,17 +8672,53 @@ index 0000000..cbf1c40
 +        Shader.TileMode.CLAMP
 +    )
 +
++    /** Over the game's band: a quiet ground for the card. */
 +    private fun band(c: Canvas) {
 +        area.set(0f, 180f, 400f, 240f)
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
-+        paint.shader = glass(180f, 240f)
++        paint.shader = LinearGradient(
++            0f, 180f, 0f, 240f, 0xFF10304F.toInt(), 0xFF081A2E.toInt(), Shader.TileMode.CLAMP
++        )
 +        c.drawRect(area, paint)
-+        paint.shader = LinearGradient(0f, 180f, 0f, 194f, 0x48FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-+        c.drawRect(0f, 180f, 400f, 194f, paint)
 +        paint.shader = null
-+        paint.color = AlizeBattleMenu.GOLD
-+        c.drawRect(0f, 180f, 400f, 181.8f, paint)
++        paint.color = 0x60FFFFFF
++        c.drawRect(0f, 180f, 400f, 180.8f, paint)
++    }
++
++    /** One card as wide as its words, its edge in the colour of the side it is about. */
++    private fun battleCard(c: Canvas, lines: List<String>, shown: Float) {
++        if (lines.isEmpty()) return
++        text.textSize = 13.4f
++        val wide = lines.maxOf { text.measureText(it) }.coerceIn(40f, 330f)
++        val tall = 15f + lines.size * 17f
++        val y = 211f - tall / 2f
++        val slide = (1f - shown) * 10f
++        val left = 14f - slide
++        val right = left + wide + 38f
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.setShadowLayer(4f, 0f, 1.5f, 0xB0020A14.toInt())
++        paint.shader = glass(y, y + tall)
++        c.drawRoundRect(left, y, right, y + tall, 11f, 11f, paint)
++        paint.clearShadowLayer()
++        paint.shader = LinearGradient(0f, y, 0f, y + 12f, 0x46FFFFFF, 0x04FFFFFF, Shader.TileMode.CLAMP)
++        c.drawRoundRect(left + 2.5f, y + 1.4f, right - 2.5f, y + 12f, 9f, 9f, paint)
++        paint.shader = null
++        paint.color = when (whose) {
++            1 -> 0xFF3FD6D0.toInt()
++            2 -> 0xFFFF6F61.toInt()
++            else -> AlizeBattleMenu.GOLD
++        }
++        c.drawRoundRect(left + 7f, y + 7f, left + 11f, y + tall - 7f, 2f, 2f, paint)
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = 1.2f
++        paint.color = 0xC8FFFFFF.toInt()
++        c.drawRoundRect(left, y, right, y + tall, 11f, 11f, paint)
++        paint.style = Paint.Style.FILL
++        lines.forEachIndexed { i, line ->
++            write(c, line, left + 20f, y + 19.6f + i * 17f, wide + 8f, shown)
++        }
 +    }
 +
 +    private fun bubble(c: Canvas, b: AlizePlates.TextBox) {
@@ -8486,9 +8734,9 @@ index 0000000..cbf1c40
 +            val x = t.x.toFloat()
 +            val y = t.y.toFloat()
 +            val half = (base + y) / 2f
-+            point.moveTo(lean - 12f, base)
-+            point.quadTo((lean + x) / 2f - 4f, half, x, y)
-+            point.quadTo((lean + x) / 2f + 5f, half, lean + 12f, base)
++            point.moveTo(lean - 9f, base)
++            point.quadTo((lean + x) / 2f - 5f, half, x, y)
++            point.quadTo((lean + x) / 2f + 5f, half, lean + 9f, base)
 +            point.close()
 +            path.op(point, Path.Op.UNION)
 +        }
@@ -8509,6 +8757,266 @@ index 0000000..cbf1c40
 +        paint.color = 0xE6FFFFFF.toInt()
 +        c.drawPath(path, paint)
 +        paint.style = Paint.Style.FILL
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
+new file mode 100644
+index 0000000..9cf7789
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
+@@ -0,0 +1,254 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.SystemClock
++import android.view.HapticFeedbackConstants
++import android.view.MotionEvent
++import android.view.View
++import android.view.ViewGroup
++import android.widget.FrameLayout
++import androidx.core.graphics.ColorUtils
++import kotlin.math.sin
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.R
++import org.citra.citra_emu.utils.EmulationMenuSettings
++
++/**
++ * Our own opening page, over the game while it starts: the bay at the hour it is, with the sea
++ * rising in front, the last team seen, and a small menu. "Play" goes on to the game's own menu,
++ * pressing Start through its opening. Original artwork throughout.
++ */
++@SuppressLint("ViewConstructor")
++class AlizeTitle(
++    context: Context,
++    private val menu: AlizeBattleMenu,
++    private val game: Int,
++    private val team: String,
++    private val gone: () -> Unit
++) : FrameLayout(context) {
++    private val front = Front(context)
++    private var cursor = 0
++    private var help = false
++    private var pressed = -1
++    private var leavingAt = 0L
++    private var stickHeld = false
++    private val began = SystemClock.uptimeMillis()
++
++    init {
++        val all = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
++        addView(AlizeSceneView(context, null), all)
++        addView(front, LayoutParams(all))
++        isClickable = true
++    }
++
++    fun onButton(button: Int): Boolean {
++        if (leavingAt != 0L) return true
++        when (button) {
++            NativeLibrary.ButtonType.DPAD_UP -> move(-1)
++            NativeLibrary.ButtonType.DPAD_DOWN -> move(1)
++            NativeLibrary.ButtonType.BUTTON_A -> pick(cursor)
++            NativeLibrary.ButtonType.BUTTON_START -> pick(0)
++            NativeLibrary.ButtonType.BUTTON_B -> help = false
++        }
++        front.invalidate()
++        return true
++    }
++
++    fun onStick(y: Float) {
++        if (kotlin.math.abs(y) < 0.35f) stickHeld = false
++        if (stickHeld || kotlin.math.abs(y) < 0.6f || leavingAt != 0L) return
++        stickHeld = true
++        move(if (y > 0) 1 else -1)
++    }
++
++    private fun feel() {
++        if (EmulationMenuSettings.hapticFeedback) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++    }
++
++    private fun move(by: Int) {
++        cursor = (cursor + by + NAMES.size) % NAMES.size
++        feel()
++        front.invalidate()
++    }
++
++    private fun pick(i: Int) {
++        cursor = i
++        feel()
++        when (i) {
++            0 -> play()
++            1 -> help = !help
++            else -> leave(0L)
++        }
++        front.invalidate()
++    }
++
++    private fun play() {
++        // The game wants one press for its opening and one on its title
++        for (at in longArrayOf(0L, 1000L, 2000L)) postDelayed({ if (isAttachedToWindow) start() }, at)
++        leave(2500L)
++    }
++
++    private fun start() {
++        val pad = NativeLibrary.TOUCHSCREEN_DEVICE
++        val key = NativeLibrary.ButtonType.BUTTON_START
++        NativeLibrary.onGamePadEvent(pad, key, NativeLibrary.ButtonState.PRESSED)
++        postDelayed({
++            NativeLibrary.onGamePadEvent(pad, key, NativeLibrary.ButtonState.RELEASED)
++        }, 120L)
++    }
++
++    private fun leave(after: Long) {
++        if (leavingAt != 0L) return
++        leavingAt = SystemClock.uptimeMillis()
++        animate().alpha(0f).setStartDelay(after).setDuration(420L).withEndAction(gone).start()
++    }
++
++    private inner class Front(context: Context) : View(context) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++        private val box = RectF()
++        private val path = Path()
++        private val logo: Bitmap? = try {
++            context.assets.open("title/alize-logo.png").use { BitmapFactory.decodeStream(it) }
++        } catch (e: Exception) {
++            null
++        }
++
++        private val across get() = width / (height / 240f)
++
++        private fun place(i: Int, out: RectF) {
++            val right = across - 34f
++            out.set(right - 132f, 82f + i * 40f, right, 114f + i * 40f)
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            if (height == 0) return
++            val t = (SystemClock.uptimeMillis() - began) / 1000f
++            val unit = height / 240f
++            val w = across
++            canvas.save()
++            canvas.scale(unit, unit)
++            paint.style = Paint.Style.FILL
++
++            // The sea in front, three slow swells
++            for (layer in 0..2) {
++                val base = 176f + layer * 20f
++                path.rewind()
++                path.moveTo(0f, 241f)
++                var x = 0f
++                while (x <= w + 8f) {
++                    val y = base + 5.5f * sin(x / (46f + layer * 13f) + t * (0.7f + layer * 0.22f) + layer) +
++                        2.4f * sin(x / 17f - t * 1.1f + layer * 2f)
++                    path.lineTo(x, y)
++                    x += 6f
++                }
++                path.lineTo(w + 8f, 241f)
++                path.close()
++                paint.shader = LinearGradient(
++                    0f, base - 8f, 0f, 240f, SEA[layer], SEA_LOW[layer], Shader.TileMode.CLAMP
++                )
++                canvas.drawPath(path, paint)
++                paint.shader = null
++            }
++            // Bubbles
++            for (i in 0 until 14) {
++                val life = (t * (0.10f + i % 5 * 0.02f) + i * 0.37f) % 1f
++                val x = (i * 71f + 13f) % w + 5f * sin(t + i)
++                paint.color = Color.WHITE
++                paint.alpha = (90 * (1f - life)).toInt()
++                canvas.drawCircle(x, 236f - life * 62f, 1.2f + i % 4 * 0.6f, paint)
++            }
++            paint.alpha = 255
++
++            // Name of the app, then of the game in plain letters
++            val rise = (1f - ((t - 0.1f) / 0.7f).coerceIn(0f, 1f)).let { it * it }
++            logo?.let {
++                box.set(34f, 26f - rise * 12f, 34f + 150f, 26f - rise * 12f + 150f * it.height / it.width)
++                canvas.drawBitmap(it, null, box, paint)
++            }
++            menu.write(canvas, context.getString(game), 40f, 128f, 17f, 170f, 0xC0041628.toInt())
++            if (team.isNotEmpty()) {
++                menu.write(
++                    canvas, context.getString(R.string.alize_title_team, team), 40f, 146f, 9.6f, 190f,
++                    0xC0041628.toInt(), 0xFFFFE2A6.toInt()
++                )
++            }
++
++            if (help) {
++                val left = w - 34f - 176f
++                box.set(left, 20f, w - 34f, 74f)
++                paint.color = 0xD80A2540.toInt()
++                canvas.drawRoundRect(box, 11f, 11f, paint)
++                context.getString(R.string.alize_title_help).split('\n').forEachIndexed { i, line ->
++                    menu.write(canvas, line, left + 10f, 34f + i * 12f, 8.8f, 158f, 0)
++                }
++            }
++            for (i in NAMES.indices) {
++                place(i, box)
++                val r = RectF(box)
++                val slide = (1f - ((t - 0.25f - i * 0.08f) / 0.45f).coerceIn(0f, 1f)).let { it * it * it }
++                canvas.save()
++                canvas.translate(slide * 180f, 0f)
++                if (pressed == i) canvas.scale(0.95f, 0.95f, r.centerX(), r.centerY())
++                menu.pill(canvas, r, COLOURS[i], i == cursor)
++                menu.write(
++                    canvas, context.getString(if (i == 0 && leavingAt != 0L) R.string.alize_title_going else NAMES[i]),
++                    r.centerX(), r.centerY() + 5f, 14f, r.width() - 20f,
++                    ColorUtils.blendARGB(COLOURS[i], Color.BLACK, 0.6f), align = Paint.Align.CENTER
++                )
++                if (i == cursor) {
++                    r.inset(-2.4f, -2.4f)
++                    paint.style = Paint.Style.STROKE
++                    paint.strokeWidth = 2f
++                    paint.color = AlizeBattleMenu.GOLD
++                    paint.alpha = (190 + 65 * sin(t * 3.4f)).toInt()
++                    canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, paint)
++                    paint.alpha = 255
++                    paint.style = Paint.Style.FILL
++                }
++                canvas.restore()
++            }
++            canvas.restore()
++            postInvalidateOnAnimation()
++        }
++
++        @SuppressLint("ClickableViewAccessibility")
++        override fun onTouchEvent(e: MotionEvent): Boolean {
++            val unit = height / 240f
++            val at = NAMES.indices.firstOrNull {
++                place(it, box)
++                box.contains(e.x / unit, e.y / unit)
++            } ?: -1
++            when (e.actionMasked) {
++                MotionEvent.ACTION_DOWN -> pressed = at
++                MotionEvent.ACTION_MOVE -> if (at != pressed) pressed = -1
++                MotionEvent.ACTION_CANCEL -> pressed = -1
++                MotionEvent.ACTION_UP -> {
++                    val i = pressed
++                    pressed = -1
++                    if (i >= 0 && leavingAt == 0L) pick(i)
++                }
++            }
++            return true
++        }
++    }
++
++    private companion object {
++        val NAMES = intArrayOf(R.string.alize_title_play, R.string.alize_title_keys, R.string.alize_title_original)
++        val COLOURS = intArrayOf(0xFF1E8FD8.toInt(), 0xFF22B05C.toInt(), 0xFF6A7690.toInt())
++        val SEA = intArrayOf(0xB01E7FB8.toInt(), 0xC8175F9C.toInt(), 0xE80F3F78.toInt())
++        val SEA_LOW = intArrayOf(0xC00F4F86.toInt(), 0xE00C3A6C.toInt(), 0xFF071F42.toInt())
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
@@ -10477,7 +10985,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..fc4c15a 100644
+index 7b45154..df9eaf5 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -10499,7 +11007,15 @@ index 7b45154..fc4c15a 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -208,6 +213,303 @@ static bool CheckMicPermission() {
+@@ -80,6 +85,7 @@
+ #include "jni/input_manager.h"
+ #include "jni/ndk_motion.h"
+ #include "multiplayer.h"
++#include "video_core/alize_eyes.h"
+ #include "video_core/custom_textures/custom_tex_manager.h"
+ #include "video_core/debug_utils/debug_utils.h"
+ #include "video_core/gpu.h"
+@@ -208,6 +214,303 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -10803,7 +11319,7 @@ index 7b45154..fc4c15a 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +669,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +670,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -10811,7 +11327,7 @@ index 7b45154..fc4c15a 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1227,186 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1228,223 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -10884,6 +11400,43 @@ index 7b45154..fc4c15a 100644
 +    std::scoped_lock lock{hud_mutex};
 +    return env->NewString(reinterpret_cast<const jchar*>(hud_names.data()),
 +                          static_cast<jsize>(hud_names.size()));
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_eyesOpen([[maybe_unused]] JNIEnv* env,
++                                                       [[maybe_unused]] jobject obj, jboolean on,
++                                                       jint delay) {
++    auto& eyes = AlizeEyes::g_state;
++    eyes.Clear();
++    eyes.delay_ms = delay;
++    eyes.wanted = on;
++}
++
++jlong Java_org_citra_citra_1emu_NativeLibrary_eyesNext(JNIEnv* env, [[maybe_unused]] jobject obj,
++                                                       jintArray pixels, jint wait) {
++    auto& eyes = AlizeEyes::g_state;
++    AlizeEyes::Picture picture;
++    {
++        std::unique_lock lock{eyes.mutex};
++        if (!eyes.ready.wait_for(lock, std::chrono::milliseconds(wait),
++                                 [&eyes] { return !eyes.pictures.empty(); })) {
++            return 0;
++        }
++        picture = std::move(eyes.pictures.front());
++        eyes.pictures.pop_front();
++    }
++    const jsize size = static_cast<jsize>(picture.pixels.size());
++    if (env->GetArrayLength(pixels) < size) {
++        return 0;
++    }
++    env->SetIntArrayRegion(pixels, 0, size, reinterpret_cast<const jint*>(picture.pixels.data()));
++    {
++        std::scoped_lock lock{eyes.mutex};
++        if (eyes.spare.size() < 6) {
++            eyes.spare.push_back(std::move(picture.pixels));
++        }
++    }
++    return std::chrono::duration_cast<std::chrono::milliseconds>(picture.when.time_since_epoch())
++        .count();
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_recordTick([[maybe_unused]] JNIEnv* env,
@@ -24396,10 +24949,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..9439daf
+index 0000000..3517757
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,99 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -24490,6 +25043,14 @@ index 0000000..9439daf
 +    <string name="alize_menu_dex">Pokédex</string>
 +    <string name="alize_menu_choose">Choisir</string>
 +    <string name="alize_menu_close">Fermer</string>
++    <string name="alize_title_game">Pokémon Saphir Alpha</string>
++    <string name="alize_title_team">Ton équipe : %1$s</string>
++    <string name="alize_title_play">Jouer</string>
++    <string name="alize_title_keys">Commandes</string>
++    <string name="alize_title_original">Titre d\'origine</string>
++    <string name="alize_title_going">C\'est parti…</string>
++    <string name="alize_title_help">X : menu   ·   B : retour ou courir\nL + R : affiche l\'écran du bas\nCroix ou stick, puis A : choisir en combat\nTu peux aussi tout toucher au doigt</string>
++    <string name="alize_title_ruby">Pokémon Rubis Oméga</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -24567,10 +25128,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..dcb1e7d
+index 0000000..8c04cf2
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,99 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -24661,6 +25222,14 @@ index 0000000..dcb1e7d
 +    <string name="alize_menu_dex">Pokédex</string>
 +    <string name="alize_menu_choose">Choose</string>
 +    <string name="alize_menu_close">Close</string>
++    <string name="alize_title_game">Pokémon Alpha Sapphire</string>
++    <string name="alize_title_team">Your team: %1$s</string>
++    <string name="alize_title_play">Play</string>
++    <string name="alize_title_keys">Controls</string>
++    <string name="alize_title_original">Original title</string>
++    <string name="alize_title_going">Here we go…</string>
++    <string name="alize_title_help">X: menu   ·   B: back, or run\nL + R: shows the bottom screen\nD-pad or stick, then A: choose in battle\nYou can also touch everything</string>
++    <string name="alize_title_ruby">Pokémon Omega Ruby</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
@@ -25041,3 +25610,374 @@ index dd1cefe..d3f482c 100644
  /**
   * Method to create a rotated copy of a framebuffer layout, used to rotate to upright mode
   */
+diff --git a/src/video_core/CMakeLists.txt b/src/video_core/CMakeLists.txt
+index 528072c..9573462 100644
+--- a/src/video_core/CMakeLists.txt
++++ b/src/video_core/CMakeLists.txt
+@@ -19,6 +19,7 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
+     rasterizer_accelerated.h
+     rasterizer_interface.h
+     renderer_base.cpp
++    alize_eyes.h
+     renderer_base.h
+     pica/dirty_regs.h
+     pica/geometry_pipeline.cpp
+diff --git a/src/video_core/alize_eyes.h b/src/video_core/alize_eyes.h
+new file mode 100644
+index 0000000..c6ba9ff
+--- /dev/null
++++ b/src/video_core/alize_eyes.h
+@@ -0,0 +1,79 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <atomic>
++#include <chrono>
++#include <condition_variable>
++#include <deque>
++#include <mutex>
++#include <vector>
++
++#include "common/common_types.h"
++
++/**
++ * What the game is about to show. While someone looks, the renderer draws every picture once more,
++ * small and with both screens side by side, for the app to read, and holds the real one back for a
++ * moment. The app's own panels are then on screen together with the picture they belong to.
++ */
++namespace AlizeEyes {
++
++constexpr u32 Width = 400 + 320, Height = 240;
++
++struct Picture {
++    std::vector<u32> pixels; // ARGB, the top screen then the bottom one
++    std::chrono::steady_clock::time_point when;
++};
++
++struct State {
++    std::atomic<bool> wanted{false};
++    std::atomic<int> delay_ms{0};
++    std::mutex mutex;
++    std::condition_variable ready;
++    std::deque<Picture> pictures;
++    std::vector<std::vector<u32>> spare;
++
++    void Add(const u8* data, bool blue_first, std::chrono::steady_clock::time_point when) {
++        Picture picture;
++        {
++            std::scoped_lock lock{mutex};
++            if (!spare.empty()) {
++                picture.pixels = std::move(spare.back());
++                spare.pop_back();
++            }
++        }
++        picture.pixels.resize(Width * Height);
++        picture.when = when;
++        const u32* in = reinterpret_cast<const u32*>(data);
++        if (blue_first) {
++            for (u32 i = 0; i < Width * Height; i++) {
++                picture.pixels[i] = in[i] | 0xFF000000;
++            }
++        } else {
++            for (u32 i = 0; i < Width * Height; i++) {
++                const u32 p = in[i];
++                picture.pixels[i] =
++                    0xFF000000 | (p & 0xFF00) | ((p & 0xFF) << 16) | ((p >> 16) & 0xFF);
++            }
++        }
++        {
++            std::scoped_lock lock{mutex};
++            pictures.push_back(std::move(picture));
++            while (pictures.size() > 4) {
++                spare.push_back(std::move(pictures.front().pixels));
++                pictures.pop_front();
++            }
++        }
++        ready.notify_one();
++    }
++
++    void Clear() {
++        std::scoped_lock lock{mutex};
++        pictures.clear();
++    }
++};
++
++inline State g_state;
++
++} // namespace AlizeEyes
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+index 902bf1c..a94f37f 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -9,6 +9,7 @@
+ #include "common/settings.h"
+ #include "core/core.h"
+ #include "core/frontend/emu_window.h"
++#include "video_core/alize_eyes.h"
+ #include "video_core/gpu.h"
+ #include "video_core/pica/pica_core.h"
+ #include "video_core/renderer_vulkan/renderer_vulkan.h"
+@@ -140,6 +141,7 @@ RendererVulkan::~RendererVulkan() {
+     scheduler.Finish();
+     main_present_window.WaitPresent();
+     device.waitIdle();
++    DestroyEyes();
+ 
+     device.destroyShaderModule(present_vertex_shader);
+     for (u32 i = 0; i < PRESENT_PIPELINES; i++) {
+@@ -263,6 +265,12 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+         clear_color.float32[2] = Settings::values.bg_blue.GetValue();
+         clear_color.float32[3] = 1.0f;
+ 
++        frame->present_at = {};
++        if (&window == &main_present_window && AlizeEyes::g_state.wanted) {
++            const auto now = std::chrono::steady_clock::now();
++            TakeEyes(now);
++            frame->present_at = now + std::chrono::milliseconds(AlizeEyes::g_state.delay_ms);
++        }
+         DrawScreens(frame, layout, flipped);
+         scheduler.Flush(frame->render_ready);
+         window.Present(frame);
+@@ -1158,6 +1166,7 @@ void RendererVulkan::SwapBuffers() {
+ #endif
+ 
+     const Layout::FramebufferLayout& layout = render_window.GetFramebufferLayout();
++    CollectEyes();
+     PrepareRendertarget();
+     RenderScreenshot();
+     isSecondaryWindow = false;
+@@ -1197,6 +1206,126 @@ void RendererVulkan::SwapBuffers() {
+     EndFrame();
+ }
+ 
++void RendererVulkan::CollectEyes() {
++    // In the order they were taken
++    for (std::size_t i = 0; i < eyes.size(); i++) {
++        Eye& eye = eyes[(next_eye + i) % eyes.size()];
++        if (!eye.pending) {
++            continue;
++        }
++        if (!scheduler.IsFree(eye.tick)) {
++            scheduler.GetMasterSemaphore()->Refresh();
++            if (!scheduler.IsFree(eye.tick)) {
++                return;
++            }
++        }
++        eye.pending = false;
++        vmaInvalidateAllocation(instance.GetAllocator(), eye.allocation, 0, VK_WHOLE_SIZE);
++        AlizeEyes::g_state.Add(static_cast<const u8*>(eye.data),
++                               main_present_window.GetSurfaceFormat() !=
++                                   vk::Format::eR8G8B8A8Unorm,
++                               eye.when);
++    }
++}
++
++void RendererVulkan::TakeEyes(std::chrono::steady_clock::time_point now) {
++    Eye& eye = eyes[next_eye];
++    if (eye.pending) {
++        return; // the GPU is behind: this picture goes unread
++    }
++    if (!eye.buffer) {
++        const vk::BufferCreateInfo eye_buffer_info = {
++            .size = AlizeEyes::Width * AlizeEyes::Height * 4,
++            .usage = vk::BufferUsageFlagBits::eTransferDst,
++        };
++        const VkBufferCreateInfo buffer_info = static_cast<VkBufferCreateInfo>(eye_buffer_info);
++        const VmaAllocationCreateInfo alloc_create_info = {
++            .flags = VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT |
++                     VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT,
++            .usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
++            .requiredFlags = 0,
++            .preferredFlags = 0,
++            .pool = VK_NULL_HANDLE,
++            .pUserData = nullptr,
++        };
++        VmaAllocationInfo alloc_info{};
++        if (vmaCreateBuffer(instance.GetAllocator(), &buffer_info, &alloc_create_info, &eye.buffer,
++                            &eye.allocation, &alloc_info) != VK_SUCCESS) {
++            LOG_ERROR(Render_Vulkan, "No memory to read the picture, giving up");
++            eye.buffer = VK_NULL_HANDLE;
++            AlizeEyes::g_state.wanted = false;
++            return;
++        }
++        eye.data = alloc_info.pMappedData;
++        main_present_window.RecreateFrame(&eye.frame, AlizeEyes::Width, AlizeEyes::Height);
++    }
++    next_eye = (next_eye + 1) % eyes.size();
++
++    Layout::FramebufferLayout layout{AlizeEyes::Width, AlizeEyes::Height, true, true,
++                                     {0, 0, 400, 240}, {400, 0, 720, 240}};
++    layout.render_3d_mode = Settings::StereoRenderOption::Off;
++    DrawScreens(&eye.frame, layout, false);
++
++    scheduler.Record([image = eye.frame.image,
++                      buffer = vk::Buffer{eye.buffer}](vk::CommandBuffer cmdbuf) {
++        const vk::ImageMemoryBarrier read_barrier = {
++            .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
++            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
++            .oldLayout = vk::ImageLayout::eTransferSrcOptimal,
++            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
++            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .image = image,
++            .subresourceRange{
++                .aspectMask = vk::ImageAspectFlagBits::eColor,
++                .baseMipLevel = 0,
++                .levelCount = VK_REMAINING_MIP_LEVELS,
++                .baseArrayLayer = 0,
++                .layerCount = VK_REMAINING_ARRAY_LAYERS,
++            },
++        };
++        const vk::BufferImageCopy copy = {
++            .bufferOffset = 0,
++            .bufferRowLength = 0,
++            .bufferImageHeight = 0,
++            .imageSubresource{
++                .aspectMask = vk::ImageAspectFlagBits::eColor,
++                .mipLevel = 0,
++                .baseArrayLayer = 0,
++                .layerCount = 1,
++            },
++            .imageOffset = {0, 0, 0},
++            .imageExtent = {AlizeEyes::Width, AlizeEyes::Height, 1},
++        };
++        static constexpr vk::MemoryBarrier host_barrier = {
++            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
++            .dstAccessMask = vk::AccessFlagBits::eHostRead,
++        };
++        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
++                               vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, read_barrier);
++        cmdbuf.copyImageToBuffer(image, vk::ImageLayout::eTransferSrcOptimal, buffer, copy);
++        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
++                               vk::PipelineStageFlagBits::eHost, {}, host_barrier, {}, {});
++    });
++    eye.tick = scheduler.CurrentTick();
++    eye.when = now;
++    eye.pending = true;
++}
++
++void RendererVulkan::DestroyEyes() {
++    const vk::Device device = instance.GetDevice();
++    for (Eye& eye : eyes) {
++        if (!eye.buffer) {
++            continue;
++        }
++        vmaDestroyBuffer(instance.GetAllocator(), eye.buffer, eye.allocation);
++        device.destroyFramebuffer(eye.frame.framebuffer);
++        device.destroyImageView(eye.frame.image_view);
++        vmaDestroyImage(instance.GetAllocator(), eye.frame.image, eye.frame.allocation);
++        eye = {};
++    }
++}
++
+ void RendererVulkan::RenderScreenshot() {
+     if (!settings.screenshot_requested.exchange(false)) {
+         return;
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.h b/src/video_core/renderer_vulkan/renderer_vulkan.h
+index 2f1c261..bdfa514 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.h
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.h
+@@ -4,6 +4,8 @@
+ 
+ #pragma once
+ 
++#include <array>
++#include <chrono>
+ #include "common/common_types.h"
+ #include "common/math_util.h"
+ #include "video_core/renderer_base.h"
+@@ -93,6 +95,10 @@ private:
+     void ConfigureRenderPipeline();
+     void PrepareRendertarget();
+     void RenderScreenshot();
++    /// Alizé: small pictures of both screens for the app to read (alize_eyes.h)
++    void TakeEyes(std::chrono::steady_clock::time_point now);
++    void CollectEyes();
++    void DestroyEyes();
+     void RenderScreenshotWithStagingCopy();
+     bool TryRenderScreenshotWithHostMemory();
+     void PrepareDraw(Frame* frame, const Layout::FramebufferLayout& layout);
+@@ -134,6 +140,18 @@ private:
+     DescriptorUpdateQueue update_queue;
+     RasterizerVulkan rasterizer;
+     std::unique_ptr<PresentWindow> secondary_present_window_ptr;
++
++    struct Eye {
++        Frame frame{};
++        VkBuffer buffer{};
++        VmaAllocation allocation{};
++        void* data{};
++        u64 tick{};
++        std::chrono::steady_clock::time_point when{};
++        bool pending{};
++    };
++    std::array<Eye, 4> eyes{};
++    std::size_t next_eye{};
+     DescriptorHeap present_heap;
+     vk::UniquePipelineLayout present_pipeline_layout;
+     std::array<vk::Pipeline, PRESENT_PIPELINES> present_pipelines;
+diff --git a/src/video_core/renderer_vulkan/vk_present_window.cpp b/src/video_core/renderer_vulkan/vk_present_window.cpp
+index 91ceba7..d998d2e 100644
+--- a/src/video_core/renderer_vulkan/vk_present_window.cpp
++++ b/src/video_core/renderer_vulkan/vk_present_window.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ 
++#include <thread>
+ #include "common/microprofile.h"
+ #include "common/settings.h"
+ #include "common/thread.h"
+@@ -111,7 +112,7 @@ PresentWindow::PresentWindow(Frontend::EmuWindow& emu_window_, const Instance& i
+       use_present_thread{Settings::values.async_presentation.GetValue()},
+       last_render_surface{emu_window.GetWindowInfo().render_surface} {
+ 
+-    const u32 num_images = swapchain.GetImageCount();
++    const u32 num_images = swapchain.GetImageCount() + WaitingFrames;
+     const vk::Device device = instance.GetDevice();
+ 
+     const vk::CommandPoolCreateInfo pool_info = {
+@@ -335,6 +336,12 @@ void PresentWindow::PresentThread(std::stop_token token) {
+         // lock in WaitPresent is guaranteed to occur after here.
+         std::exchange(lock, std::unique_lock{swapchain_mutex});
+ 
++        // Alizé: the app reads this picture while it waits here
++        const auto now = std::chrono::steady_clock::now();
++        if (frame->present_at > now && frame->present_at - now < std::chrono::milliseconds(150)) {
++            std::this_thread::sleep_until(frame->present_at);
++        }
++
+         CopyToSwapchain(frame);
+ 
+         // Free the frame for reuse
+diff --git a/src/video_core/renderer_vulkan/vk_present_window.h b/src/video_core/renderer_vulkan/vk_present_window.h
+index 3773d37..726984d 100644
+--- a/src/video_core/renderer_vulkan/vk_present_window.h
++++ b/src/video_core/renderer_vulkan/vk_present_window.h
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ 
++#include <chrono>
+ #include <atomic>
+ #include <condition_variable>
+ #include <mutex>
+@@ -32,6 +33,7 @@ struct Frame {
+     vk::Semaphore render_ready;
+     vk::Fence present_done;
+     vk::CommandBuffer cmdbuf;
++    std::chrono::steady_clock::time_point present_at{}; // Alizé: held back until then
+ };
+ 
+ class PresentWindow final {
+@@ -85,6 +87,8 @@ private:
+     vk::CommandPool command_pool;
+     vk::Queue graphics_queue;
+     vk::RenderPass present_renderpass;
++    // Alizé: more pictures than the swapchain's, for those that wait (alize_eyes.h)
++    static constexpr u32 WaitingFrames = 5;
+     std::vector<Frame> swap_chain;
+     std::queue<Frame*> free_queue;
+     std::queue<Frame*> present_queue;
