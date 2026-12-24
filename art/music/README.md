@@ -94,3 +94,7 @@ instrument per track for richer sound, for example:
 
 Export at 48 kHz, then bounce from the start to 85.9375 s. The second-pass trick in `render.py`
 keeps the loop seamless; a plain export loops with a small tail cut at the loop point.
+
+## The sea (Alizé)
+
+`render_sea.py out.m4a` writes `assets/title/theme-sea.m4a`, the music of the opening of Alpha Sapphire: an original piece, composed and synthesised by that script (numpy, scipy, ffmpeg).
