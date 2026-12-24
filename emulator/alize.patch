@@ -3770,10 +3770,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..2e4c879 100644
+index 8cb95dd..b6fa9a8 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,96 @@ object NativeLibrary {
+@@ -241,6 +241,106 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3804,6 +3804,16 @@ index 8cb95dd..2e4c879 100644
 +    /** Alizé: reads each picture of the game before it is shown, which then comes [delay] ms later
 +     *  (Vulkan only). */
 +    external fun eyesOpen(on: Boolean, delay: Int)
++
++    /** Alpha Sapphire 1.4: an option of the Select menu (jni/alize_cheats.h), 0 as the game has it.
++     *  With option -1: the game has been started anew. */
++    external fun gameOption(option: Int, value: Int)
++
++    /** 0 not answered yet, 1 done, -1 not that version of the game. */
++    external fun gameOptionState(option: Int): Int
++
++    /** How wide the main screen is for its height; more than 5/3 widens the game's view too. */
++    external fun pictureShape(ratio: Float)
 +
 +    /** The team outside battles, as battleHudNumbers and battleHudNames give one. */
 +    external fun partyNumbers(): LongArray
@@ -4342,16 +4352,20 @@ index a0ff063..31e19dd 100644
      STEREOSCOPIC_3D_DEPTH(SettingKeys.factor_3d(), Settings.SECTION_RENDERER, 0),
      STEPS_PER_HOUR(SettingKeys.steps_per_hour(), Settings.SECTION_SYSTEM, 0),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..98906f4 100644
+index 273a6eb..73cc3ea 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-@@ -111,6 +111,69 @@ class EmulationFragment :
+@@ -111,6 +111,73 @@ class EmulationFragment :
      private val settingsViewModel: SettingsViewModel by viewModels()
      private val settings get() = settingsViewModel.settings
  
 +    private var alizeScreens: org.citra.citra_emu.overlay.AlizeScreens? = null
 +    private var alizeRecorder: org.citra.citra_emu.overlay.AlizeRecorder? = null
-+    private var alizeSixtyOn = false
++    private var alizeSixtyOn
++        get() = org.citra.citra_emu.overlay.AlizeSelect.doubleOn
++        set(value) {
++            org.citra.citra_emu.overlay.AlizeSelect.doubleOn = value
++        }
 +
 +    // The game answers between two of its frames, so later when it is paused or loading
 +    private fun alizeSixtyAnswer(on: Boolean, tries: Int) {
@@ -4415,7 +4429,7 @@ index 273a6eb..98906f4 100644
      private val onPause = Runnable { togglePause() }
      private val onShutdown = Runnable { emulationState.stop() }
  
-@@ -196,7 +259,7 @@ class EmulationFragment :
+@@ -196,7 +263,7 @@ class EmulationFragment :
  
          // So this fragment doesn't restart on configuration changes; i.e. rotation.
          retainInstance = true
@@ -4424,7 +4438,7 @@ index 273a6eb..98906f4 100644
          screenAdjustmentUtil =
              ScreenAdjustmentUtil(requireContext(), requireActivity().windowManager, settings)
          EmulationLifecycleUtil.addPauseResumeHook(onPause)
-@@ -227,6 +290,14 @@ class EmulationFragment :
+@@ -227,6 +294,14 @@ class EmulationFragment :
          )) {
              binding.inGameMenu.menu.findItem(id)?.isVisible = false
          }
@@ -4439,7 +4453,7 @@ index 273a6eb..98906f4 100644
          return binding.root
      }
  
-@@ -239,6 +310,33 @@ class EmulationFragment :
+@@ -239,6 +314,32 @@ class EmulationFragment :
          }
  
          binding.surfaceEmulation.holder.addCallback(this)
@@ -4447,7 +4461,6 @@ index 273a6eb..98906f4 100644
 +        battleWatch = null
 +        alizeRecorder?.stop(quiet = true)
 +        alizeRecorder = null
-+        alizeSixtyOn = false
 +        alizeScreens?.detach()
 +        alizeScreens = null
 +        org.citra.citra_emu.overlay.AlizeScreens.turnOff()
@@ -4473,7 +4486,7 @@ index 273a6eb..98906f4 100644
          binding.starsOverlay.inputOverlay = binding.surfaceInputOverlay   // Stars Deluxe: buttons over menus
          binding.doneControlConfig.setOnClickListener {
              binding.doneControlConfig.visibility = View.GONE
-@@ -348,6 +446,35 @@ class EmulationFragment :
+@@ -348,6 +449,35 @@ class EmulationFragment :
                      true
                  }
  
@@ -4509,7 +4522,7 @@ index 273a6eb..98906f4 100644
                  R.id.menu_amiibo -> {
                      showAmiiboMenu()
                      true
-@@ -525,6 +652,8 @@ class EmulationFragment :
+@@ -525,6 +655,8 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
@@ -4518,7 +4531,7 @@ index 273a6eb..98906f4 100644
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -589,6 +718,17 @@ class EmulationFragment :
+@@ -589,6 +721,16 @@ class EmulationFragment :
          super.onPause()
      }
  
@@ -4527,7 +4540,6 @@ index 273a6eb..98906f4 100644
 +        battleWatch = null
 +        alizeRecorder?.stop(quiet = true)
 +        alizeRecorder = null
-+        alizeSixtyOn = false
 +        alizeScreens?.detach()
 +        alizeScreens = null
 +        super.onDestroyView()
@@ -4536,7 +4548,7 @@ index 273a6eb..98906f4 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +769,24 @@ class EmulationFragment :
+@@ -629,6 +771,24 @@ class EmulationFragment :
          }
      }
  
@@ -4561,7 +4573,7 @@ index 273a6eb..98906f4 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -1718,7 +1876,7 @@ class EmulationFragment :
+@@ -1718,7 +1878,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -4570,7 +4582,7 @@ index 273a6eb..98906f4 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +1992,8 @@ class EmulationFragment :
+@@ -1834,6 +1994,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -7003,10 +7015,10 @@ index 0000000..5b09a2e
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
 new file mode 100644
-index 0000000..3686a0a
+index 0000000..5e532e9
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,87 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7034,6 +7046,13 @@ index 0000000..3686a0a
 +    private val wave = Path()
 +    private val box = RectF()
 +
++    /** Where the game's screens are; null: the two side by side. */
++    var places: List<RectF>? = null
++        set(value) {
++            field = value
++            invalidate()
++        }
++
 +    override fun onDraw(canvas: Canvas) {
 +        val w = width.toFloat()
 +        val h = height.toFloat()
@@ -7045,7 +7064,7 @@ index 0000000..3686a0a
 +        around.rewind()
 +        around.fillType = Path.FillType.EVEN_ODD
 +        around.addRect(0f, 0f, w, h, Path.Direction.CW)
-+        val screens = arrayOf(
++        val screens = places?.map { RectF(it) } ?: listOf(
 +            RectF(left, top, left + 400f * unit, top + 240f * unit),
 +            RectF(left + 400f * unit, top, left + 720f * unit, top + 240f * unit)
 +        )
@@ -7089,10 +7108,10 @@ index 0000000..3686a0a
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 new file mode 100644
-index 0000000..9e712d0
+index 0000000..5c8f695
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,158 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7155,7 +7174,11 @@ index 0000000..9e712d0
 +        pages.any { fits(it, first, second, width) }
 +
 +    /** A message box's text in the game's memory: where it is, and how long it has been the same. */
-+    class Source(val at: Long, val age: Long, val raw: String) {
++    class Source(address: Long, val age: Long, val raw: String) {
++        /** Not a message box's: a label, a value, a description. */
++        val other = address and 0x80000000L != 0L
++        val at = address and 0x7FFFFFFFL
++
 +        companion object {
 +            fun of(entry: String): Source? {
 +                if (entry.length < 17) return null
@@ -7249,10 +7272,10 @@ index 0000000..9e712d0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..93fb39a
+index 0000000..4259198
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,894 @@
+@@ -0,0 +1,958 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7265,6 +7288,7 @@ index 0000000..93fb39a
 +import android.graphics.Color
 +import android.graphics.LinearGradient
 +import android.graphics.Paint
++import android.graphics.Path
 +import android.graphics.Rect
 +import android.graphics.RectF
 +import android.graphics.Shader
@@ -7312,6 +7336,7 @@ index 0000000..93fb39a
 +    private var held = false
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val box = RectF()
++    private val wave = Path()
 +    private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 +    private val ruler = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 +        typeface = ResourcesCompat.getFont(context, R.font.nunito)
@@ -7473,7 +7498,8 @@ index 0000000..93fb39a
 +        shown = now
 +        cursor = if (row in now.entries.indices) 5 + row else 5 + now.entries.size
 +        item = now.entries.getOrNull(row)
-+        note = words
++        item?.let { if (words.isNotEmpty()) told[it.id] = words }
++        note = words.ifEmpty { item?.let { told[it.id] }.orEmpty() }
 +    }
 +
 +    /** What the save page says, and whether it asks yes or no. */
@@ -7512,18 +7538,37 @@ index 0000000..93fb39a
 +        if (words.isNotEmpty()) note = words
 +    }
 +
-+    /** The one of [texts] whose lines are as long as those on the game's page, [widths]. */
++    /**
++     * The one of [texts] whose lines are as long as those on the game's page, [widths]: the closest,
++     * since many texts are in memory.
++     */
 +    fun fitting(texts: List<AlizeMessage.Source>, widths: List<Int>, width: (String) -> Float): List<String> {
 +        if (widths.isEmpty()) return emptyList()
++        var best: List<String> = emptyList()
++        var least = 1f
 +        for (t in texts) {
 +            if (t.raw.length < 8) continue
 +            val lines = AlizeMessage.linesOf(t.raw)
-+            if (lines.size == widths.size && lines.indices.all { abs(width(lines[it]) - widths[it]) <= 6f + widths[it] * 0.05f }) {
-+                return lines
++            if (lines.size != widths.size) continue
++            val off = lines.indices.maxOf { abs(width(lines[it]) - widths[it]) / (8f + widths[it] * 0.07f) }
++            if (off < least) {
++                least = off
++                best = lines
 +            }
 +        }
-+        return emptyList()
++        return best
 +    }
++
++    // What the game said of each item: its words can be gone from memory while the page is the same
++    private val told = HashMap<Int, List<String>>()
++
++    /** Down to where our shade goes: a message of the game is below it. */
++    var floor = 240f
++        set(value) {
++            if (field == value) return
++            field = value
++            invalidate()
++        }
 +
 +    /** [members]: in the places of the game's page; [last]: the last item used can be used again. */
 +    fun show(newPage: Int, members: List<AlizeBattleMenu.Member>, last: Boolean) {
@@ -7786,7 +7831,14 @@ index 0000000..93fb39a
 +            floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP
 +        )
 +        paint.alpha = (t * 255).toInt()
-+        if (page != TRAINER) canvas.drawRect(0f, 22f, 400f, 208f, paint)
++        if (page == FIELD_BAG || page == FIELD_ITEM) {
++            sea(canvas) // the game's own Bag is all over its top screen
++        } else if (page != TRAINER) {
++            canvas.save()
++            canvas.clipRect(0f, 0f, 400f, floor)
++            canvas.drawRect(0f, 22f, 400f, 208f, paint)
++            canvas.restore()
++        }
 +        paint.shader = null
 +        paint.alpha = 255
 +
@@ -7863,6 +7915,37 @@ index 0000000..93fb39a
 +        }
 +        canvas.restore()
 +        if (moving) postInvalidateOnAnimation()
++    }
++
++    /** Our night sea, hiding everything behind it. */
++    private fun sea(c: Canvas) {
++        paint.alpha = 255
++        paint.shader = LinearGradient(
++            0f, 0f, 0f, 240f, intArrayOf(0xFF0A2140.toInt(), 0xFF124A86.toInt(), 0xFF1B7FB0.toInt()),
++            floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
++        )
++        c.save()
++        c.clipRect(0f, 0f, 400f, floor)
++        c.drawRect(0f, 0f, 400f, 240f, paint)
++        paint.shader = null
++        for (i in 0..2) {
++            wave.rewind()
++            val y = 204f + i * 13f
++            wave.moveTo(0f, y)
++            for (k in 0 until 6) {
++                val x = k * 80f - i * 20f
++                wave.quadTo(x + 20f, y - 5f, x + 40f, y)
++                wave.quadTo(x + 60f, y + 5f, x + 80f, y)
++            }
++            wave.lineTo(400f, y)
++            wave.lineTo(400f, 240f)
++            wave.lineTo(0f, 240f)
++            wave.close()
++            paint.color = 0x24FFFFFF
++            c.drawPath(wave, paint)
++        }
++        c.restore()
++        paint.color = Color.WHITE
 +    }
 +
 +    private fun glass(c: Canvas, l: Float, t: Float, r: Float, b: Float) {
@@ -8110,6 +8193,10 @@ index 0000000..93fb39a
 +        const val SAVE = 13
 +        const val OPTIONS = 14
 +
++        // The game's own, large on the main screen: there is nothing on its top screen then
++        const val DEX = 15
++        const val BOXES = 16
++
 +        private val OPTION_NAMES = intArrayOf(
 +            R.string.alize_option_speed, R.string.alize_option_battle, R.string.alize_option_style,
 +            R.string.alize_option_buttons, R.string.alize_option_save
@@ -8149,10 +8236,10 @@ index 0000000..93fb39a
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..1a2fc0e
+index 0000000..d40e34c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1223 @@
+@@ -0,0 +1,1235 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8521,6 +8608,8 @@ index 0000000..1a2fc0e
 +            trainerCase() -> AlizePages.TRAINER
 +            savePage() -> AlizePages.SAVE
 +            optionPage() -> AlizePages.OPTIONS
++            dexPage() -> AlizePages.DEX
++            boxPage() -> AlizePages.BOXES
 +            else -> AlizePages.NONE
 +        }
 +        val marked = fight && caughtMark()
@@ -9097,6 +9186,16 @@ index 0000000..1a2fc0e
 +
 +    private fun optionPage() = nearBelow(78, 8, 254, 175, 240, 24) && nearBelow(140, 8, 253, 174, 239, 24) &&
 +        nearBelow(200, 222, 242, 217, 168, 26)
++
++    private fun greenBar() = nearBelow(130, 234, 37, 78, 70, 18)
++
++    /** The Pokédex: its list, or the page before it. */
++    private fun dexPage() =
++        (greenBar() && nearBelow(300, 5, 224, 60, 27, 28) && nearBelow(150, 4, 67, 67, 67, 20)) ||
++            (nearBelow(200, 30, 233, 67, 31, 28) && nearBelow(300, 5, 8, 119, 207, 26) && nearBelow(316, 200, 16, 73, 202, 26))
++
++    /** The PC's boxes, whatever their picture: the sea beside them. */
++    private fun boxPage() = greenBar() && nearBelow(300, 5, 43, 184, 214, 22) && nearBelow(316, 200, 28, 171, 201, 22)
 +
 +    private fun whiteBelow(x: Int, y: Int) = minOf(
 +        Color.red(at(400 + x, y)), Color.green(at(400 + x, y)), Color.blue(at(400 + x, y))
@@ -9789,10 +9888,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..7fe1586
+index 0000000..57cae6f
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1091 @@
+@@ -0,0 +1,1176 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -9841,6 +9940,16 @@ index 0000000..7fe1586
 +    private val texts = AlizeTextView(parent.context)
 +    private val dock = AlizeDock(parent.context, menu, ::openEntry, ::closeMenu)
 +    private var said: List<AlizeMessage.Source> = emptyList()
++    private var written: List<AlizeMessage.Source> = emptyList() // those, and every other text
++    private val select = AlizeSelect(parent.context, menu, ::place, ::closeSelect)
++    private var selectOpen = false
++    private var focus = AlizePages.NONE // a page that is all on the bottom screen: alone, and large
++    private var focusLost = 0
++
++    private fun closeSelect() {
++        selectOpen = false
++        place()
++    }
 +    private var battleAt = 0L // where this battle's messages are, once one was recognised
 +
 +    // The battle's data can outlive the battle: the picture tells when it is over
@@ -9886,10 +9995,11 @@ index 0000000..7fe1586
 +
 +    /** The texts of the game's message boxes, the last to change first. */
 +    fun messages(texts: List<AlizeMessage.Source>) {
-+        said = texts
-+        texts.forEach { if (it.age < 20000L) menu.heard(it.raw) }
++        written = texts
++        said = texts.filter { !it.other }
++        said.forEach { if (it.age < 20000L) menu.heard(it.raw) }
 +        if (!menu.inBattle) battleAt = 0L
-+        else texts.firstOrNull { menu.asks(it.raw) }?.let { battleAt = it.at }
++        else said.firstOrNull { menu.asks(it.raw) }?.let { battleAt = it.at }
 +    }
 +
 +    /** A page with an HD version, which is then shown. */
@@ -9908,7 +10018,7 @@ index 0000000..7fe1586
 +            }
 +            AlizePages.DETAIL -> {
 +                if (!menu.inBattle) return false
-+                pages.tell(pages.fitting(said, now.lines, menu::gameWidth))
++                pages.tell(pages.fitting(written, now.lines, menu::gameWidth))
 +            }
 +            AlizePages.FIELD -> {
 +                if (menu.inBattle) return false
@@ -9925,7 +10035,7 @@ index 0000000..7fe1586
 +            AlizePages.FIELD_BAG -> {
 +                if (menu.inBattle) return false
 +                val shown = bag.pocket(now.tab, now.names, menu::gameWidth) ?: return false
-+                pages.holdField(shown, now.row, pages.fitting(said, now.lines, menu::gameWidth))
++                pages.holdField(shown, now.row, pages.fitting(written, now.lines, menu::gameWidth))
 +            }
 +            AlizePages.SAVE -> {
 +                if (menu.inBattle) return false
@@ -9936,10 +10046,13 @@ index 0000000..7fe1586
 +            }
 +            AlizePages.OPTIONS -> {
 +                if (menu.inBattle) return false
-+                val short = said.map { it.raw.trim() }.filter { it.length in 2..16 && '\n' !in it }.distinct()
-+                pages.options(now.row, now.names.map { w ->
-+                    short.minByOrNull { abs(menu.gameWidth(it) - w) }
-+                        ?.takeIf { abs(menu.gameWidth(it) - w) <= 4f + w * 0.05f }.orEmpty()
++                val short = written.map { it.raw.trim() }.filter { it.length in 2..16 && '\n' !in it }.distinct()
++                fun closest(all: List<String>, w: Int) = all.minByOrNull { abs(menu.gameWidth(it) - w) }
++                    ?.takeIf { abs(menu.gameWidth(it) - w) <= 5f + w * 0.07f }
++                pages.options(now.row, now.names.mapIndexed { i, w ->
++                    // The words each row can have come first: others may be as long
++                    val own = parent.resources.getStringArray(OPTION_VALUES[i % OPTION_VALUES.size]).toList()
++                    if (w <= 0) "" else closest(own, w) ?: closest(short, w).orEmpty()
 +                })
 +            }
 +            AlizePages.FIELD_ITEM -> {
@@ -9953,9 +10066,10 @@ index 0000000..7fe1586
 +                val title = said.firstOrNull { " : " in it.raw && it.raw.length < 40 }?.raw.orEmpty()
 +                val name = title.substringAfterLast(" : ").trim()
 +                pages.offer(use, bag.entries.firstOrNull { it.name == name })
-+                pages.tell(pages.fitting(said, now.lines, menu::gameWidth))
++                pages.tell(pages.fitting(written, now.lines, menu::gameWidth))
 +            }
 +            AlizePages.TRAINER -> if (menu.inBattle) return false
++            AlizePages.DEX, AlizePages.BOXES -> return false // shown as they are, see [focus]
 +            AlizePages.TWO -> if (now.names.any { it !in 6..70 }) return false
 +            AlizePages.FIVE -> {
 +                val fits = AlizePages.FIVE_NAMES.indices.all { i ->
@@ -9984,7 +10098,7 @@ index 0000000..7fe1586
 +        }
 +        if (strangeSince == 0L) {
 +            strangeSince = time
-+        } else if (time - strangeSince > (if (asked) 300L else 900L)) {
++        } else if (time - strangeSince > (if (now.page >= AlizePages.DEX) 40L else if (asked) 300L else 900L)) {
 +            AlizePlates.note("a page of the bottom screen")
 +            strangeSince = 0L
 +            showPages(false)
@@ -10080,6 +10194,7 @@ index 0000000..7fe1586
 +        foePlate = now.foe
 +        menu.platesSeen(now.own, now.foe)
 +        cards.caught = now.caught
++        pages.floor = (now.frame ?: now.bubble)?.let { (it.top - 9f).coerceAtLeast(100f) } ?: 240f
 +        if (now.mark != null) {
 +            if (caughtMark == null) caughtMark = Bitmap.createBitmap(
 +                now.mark, AlizePlates.MARK, AlizePlates.MARK, Bitmap.Config.ARGB_8888
@@ -10135,6 +10250,13 @@ index 0000000..7fe1586
 +            }
 +        }
 +        if (pagesOpen && now.fresh) {
++            val wanted = if (now.page >= AlizePages.DEX) now.page else AlizePages.NONE
++            focusLost = if (wanted == AlizePages.NONE && !now.dark && !now.black) focusLost + 1 else 0
++            if (wanted != focus && (wanted != AlizePages.NONE || focusLost > 6)) {
++                focus = wanted
++                hideFor(SWAP_MS)
++                place()
++            }
 +            val field = now.field && SystemClock.uptimeMillis() - pagesSince > 700L
 +            fieldSeen = if (field) fieldSeen + 1 else 0
 +            if (fieldSeen > 4) closePages()
@@ -10164,6 +10286,8 @@ index 0000000..7fe1586
 +        hideFor(if (loading) SWAP_MS else SWAP_MS / 2)
 +        dockOpen = false
 +        pagesOpen = true
++        focus = AlizePages.NONE
++        focusLost = 0
 +        pagesSince = SystemClock.uptimeMillis()
 +        menuGone = false
 +        fieldSeen = 0
@@ -10217,6 +10341,7 @@ index 0000000..7fe1586
 +            field = value
 +            place()
 +            showTitle()
++            if (value && gameStarted) AlizeSelect.restore(parent.context)
 +        }
 +
 +    // The game's Bag or team during a battle: its bottom screen, large and without a header, for
@@ -10264,6 +10389,7 @@ index 0000000..7fe1586
 +            field = value
 +            place()
 +            showTitle()
++            if (value && hdBattle) AlizeSelect.restore(parent.context)
 +        }
 +
 +    private val layoutListener =
@@ -10275,6 +10401,7 @@ index 0000000..7fe1586
 +        if (!NativeLibrary.isRunning()) { // another start of the game
 +            titleDone = false
 +            startedAt = 0L
++            AlizeSelect.forget()
 +        }
 +        frame.visibility = View.GONE
 +        parent.addView(frame, parent.indexOfChild(surface) + 1, ViewGroup.LayoutParams(1, 1))
@@ -10290,6 +10417,8 @@ index 0000000..7fe1586
 +        parent.addView(pages, ViewGroup.LayoutParams(1, 1))
 +        dock.visibility = View.GONE
 +        parent.addView(dock, ViewGroup.LayoutParams(1, 1))
++        select.visibility = View.GONE
++        parent.addView(select, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(button, ViewGroup.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)))
 +        surface.addOnLayoutChangeListener(layoutListener)
 +        current = this
@@ -10300,6 +10429,7 @@ index 0000000..7fe1586
 +        plates.run(false)
 +        parent.removeView(texts)
 +        parent.removeView(dock)
++        parent.removeView(select)
 +        parent.removeView(pages)
 +        parent.removeView(frame)
 +        parent.removeView(curtain)
@@ -10429,6 +10559,20 @@ index 0000000..7fe1586
 +            passed.remove(button)
 +            return held.remove(button)
 +        }
++        // Select opens our menu, as in Ultra Sun; its presses are for it alone
++        if (selectOpen) {
++            if (button == NativeLibrary.ButtonType.TRIGGER_L || button == NativeLibrary.ButtonType.TRIGGER_R) return false
++            if (held.add(button)) select.onButton(button)
++            return true
++        }
++        if (button == NativeLibrary.ButtonType.BUTTON_SELECT && hdBattle && mode == MODE_WINDOW && gameStarted && !guide) {
++            if (held.add(button)) {
++                selectOpen = true
++                select.open()
++                place()
++            }
++            return true
++        }
 +        if (hdBattle && mode == MODE_WINDOW && gameStarted) {
 +            val other = when (button) {
 +                NativeLibrary.ButtonType.TRIGGER_L -> NativeLibrary.ButtonType.TRIGGER_R
@@ -10511,14 +10655,33 @@ index 0000000..7fe1586
 +        gameTop = top + header
 +        gameWidth = screenW
 +
-+        NativeLibrary.setTwoScreens(
-+            if (pagesOpen && usable) MODE_SIDE_BY_SIDE else mode,
-+            open && usable,
-+            left.toFloat() / w,
-+            (top + header).toFloat() / h,
-+            screenW.toFloat() / w,
-+            screenH.toFloat() / h
-+        )
++        // 16:9 (Select's menu): the game's view is wider, and what is flat a little longer
++        val wide = hdBattle && AlizeSelect.wide(parent.context)
++        val ratio = if (wide) minOf(16f / 9f, maxOf(5f / 3f, w.toFloat() / h)) else 5f / 3f
++        val longer = ratio * 3f / 5f
++        NativeLibrary.pictureShape(ratio)
++        // The Pokédex and the PC's boxes alone in the middle; beside a box, who is chosen in it
++        val margin = (w - h * 4f / 3f) / 2f
++        val alone = pagesOpen && usable && (focus == AlizePages.DEX || (focus == AlizePages.BOXES && margin > h * 0.3f))
++        if (alone) {
++            val small = RectF(margin * 0.03f, h * 0.14f, margin * 0.97f, h * 0.14f + margin * 0.94f * 0.6f)
++            val beside = focus == AlizePages.BOXES
++            NativeLibrary.setTwoScreens(
++                MODE_PAGE, beside, small.left / w, small.top / h, small.width() / w, small.height() / h
++            )
++            val page = RectF(margin, 0f, w - margin, h.toFloat())
++            frame.places = if (beside) listOf(page, small) else listOf(page)
++        } else {
++            NativeLibrary.setTwoScreens(
++                if (pagesOpen && usable) MODE_SIDE_BY_SIDE else mode,
++                open && usable,
++                left.toFloat() / w,
++                (top + header).toFloat() / h,
++                screenW.toFloat() / w,
++                screenH.toFloat() / h
++            )
++            frame.places = null
++        }
 +
 +        window.visibility = if (open && usable) View.VISIBLE else View.GONE
 +        button.visibility = if (((!open && (!hdBattle || guide)) || sub) && usable) View.VISIBLE else View.GONE
@@ -10528,7 +10691,7 @@ index 0000000..7fe1586
 +        window.invalidate()
 +
 +        // The battle menu, on the 5:3 picture of the top screen
-+        val unit = minOf(w / 400f, h / 240f)
++        val unit = minOf(w / (400f * longer), h / 240f)
 +        val menuLeft = (w - 400f * unit) / 2 + AlizeBattleMenu.LEFT * unit
 +        val menuTop = (h - 240f * unit) / 2 + AlizeBattleMenu.TOP * unit
 +        menu.visibility = if (hdBattle && usable && !open && !pagesOpen) View.VISIBLE else View.GONE
@@ -10539,7 +10702,7 @@ index 0000000..7fe1586
 +        // Beside the pad's buttons, not over them
 +        val controls = parent.findViewById<View>(R.id.surface_input_overlay) as? InputOverlay
 +        val faces = controls?.facesLeft()?.let {
-+            (it + controls.left - surface.left - (w - 400f * unit) / 2) / unit - 5f - AlizeDock.WIDTH
++            200f + (it + controls.left - surface.left - w / 2f) / (unit * longer) - 5f - AlizeDock.WIDTH
 +        }
 +        dock.side = if (faces != null && faces > 130f) minOf(faces, AlizeDock.LEFT) else AlizeDock.LEFT
 +        pages.visibility = if (hdBattle && usable && !open && !pagesOpen) View.VISIBLE else View.GONE
@@ -10575,6 +10738,16 @@ index 0000000..7fe1586
 +        texts.y = cards.y
 +        menu.x = surface.left + menuLeft
 +        menu.y = surface.top + menuTop
++        resize(select, (400f * unit).toInt(), (240f * unit).toInt())
++        select.x = cards.x
++        select.y = cards.y
++        select.visibility = if (selectOpen && usable) View.VISIBLE else View.GONE
++        for (v in arrayOf(dock, pages, cards, texts)) { // each around the picture's middle
++            v.pivotX = 200f * unit
++            v.scaleX = longer
++        }
++        menu.pivotX = w / 2f - menuLeft
++        menu.scaleX = longer
 +
 +        if (sub) { // closes the page's window, from its corner
 +            button.x = surface.left + left + screenW - dp(BUTTON_DP) * (if (menu.inBattle) 0.8f else 0.5f)
@@ -10809,6 +10982,12 @@ index 0000000..7fe1586
 +        const val MODE_WINDOW = 1
 +        const val MODE_LARGE_SMALL = 2
 +        const val MODE_SIDE_BY_SIDE = 3
++        private const val MODE_PAGE = 4 // the bottom screen alone, large; never kept
++
++        private val OPTION_VALUES = intArrayOf(
++            R.array.alize_values_speed, R.array.alize_values_battle, R.array.alize_values_style,
++            R.array.alize_values_buttons, R.array.alize_values_save
++        )
 +
 +        /** Pokémon Ultra Sun: the plugin's one-screen menus, not this window. */
 +        const val PLUGIN_TITLE = 0x00040000001B5000L
@@ -10858,6 +11037,11 @@ index 0000000..7fe1586
 +                if (axis == NativeLibrary.ButtonType.STICK_LEFT) it.onStick(y)
 +                return true
 +            }
++            val select = current?.select
++            if (select != null && select.ready) {
++                if (axis == NativeLibrary.ButtonType.STICK_LEFT) select.onStick(y)
++                return NativeLibrary.onGamePadMoveEvent(device, axis, 0f, 0f)
++            }
 +            val dock = current?.dock
 +            if (axis == NativeLibrary.ButtonType.STICK_LEFT && dock != null && dock.ready) {
 +                dock.onStick(y)
@@ -10881,6 +11065,376 @@ index 0000000..7fe1586
 +            ownsTouch = false
 +            covered = null
 +            NativeLibrary.setTwoScreens(MODE_OFF, false, 0f, 0f, 1f, 1f)
++        }
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
+new file mode 100644
+index 0000000..ff03e05
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
+@@ -0,0 +1,364 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.SystemClock
++import android.view.HapticFeedbackConstants
++import android.view.MotionEvent
++import android.view.View
++import androidx.preference.PreferenceManager
++import kotlin.math.abs
++import org.citra.citra_emu.CitraApplication
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.R
++import org.citra.citra_emu.utils.EmulationMenuSettings
++
++/**
++ * The menu under Select, as Ultra Sun's plugin has one: how often a Pokémon is shiny, the picture,
++ * and what makes the adventure easier. The game's own code is changed in jni/alize_cheats.h, only
++ * where it is the version these are for; what is on stays on for the next time.
++ */
++@SuppressLint("ViewConstructor")
++class AlizeSelect(
++    context: Context,
++    private val menu: AlizeBattleMenu,
++    private val shape: () -> Unit,
++    private val close: () -> Unit
++) : View(context) {
++    /** [option]: its number in jni/alize_cheats.h, or one of ours below 0. */
++    private class Row(val name: Int, val note: Int, val option: Int)
++
++    private val rows = listOf(
++        Row(R.string.alize_select_shiny, R.string.alize_select_shiny_note, SHINY),
++        Row(R.string.alize_select_wide, R.string.alize_select_wide_note, WIDE),
++        Row(R.string.alize_select_smooth, R.string.alize_select_smooth_note, SMOOTH),
++        Row(R.string.alize_select_double, R.string.alize_select_double_note, DOUBLE),
++        Row(R.string.alize_select_outlines, R.string.alize_select_outlines_note, OUTLINES),
++        Row(R.string.alize_select_text, R.string.alize_select_text_note, TEXT),
++        Row(R.string.alize_select_catch, R.string.alize_select_catch_note, CATCH),
++        Row(R.string.alize_select_repel, R.string.alize_select_repel_note, REPEL),
++        Row(R.string.alize_select_eggs, R.string.alize_select_eggs_note, EGGS),
++        Row(R.string.alize_select_pc, R.string.alize_select_pc_note, PC),
++        Row(R.string.alize_select_money, R.string.alize_select_money_note, MONEY),
++        Row(R.string.alize_select_items, R.string.alize_select_items_note, ITEMS),
++        Row(R.string.alize_select_reset, R.string.alize_select_reset_note, RESET)
++    )
++    private val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val box = RectF()
++    private var cursor = 0
++    private var first = 0
++    private var armed = false // asked once whether to start again
++    private var done = -1 // the row that was just done
++    private var held = false
++    private var openedAt = 0L
++    private var downY = 0f
++    private var downFirst = 0
++    private var dragged = false
++    private var pressed = -1
++
++    val ready get() = visibility == VISIBLE
++
++    fun open() {
++        openedAt = SystemClock.uptimeMillis()
++        armed = false
++        done = -1
++        invalidate()
++    }
++
++    private fun value(option: Int) = prefs.getInt(PREF + option, 0)
++
++    private fun feel() {
++        if (EmulationMenuSettings.hapticFeedback) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++    }
++
++    private fun move(by: Int) {
++        cursor = (cursor + by + rows.size) % rows.size
++        if (cursor < first) first = cursor
++        if (cursor >= first + SHOWN) first = cursor - SHOWN + 1
++        armed = false
++        done = -1
++        feel()
++        invalidate()
++    }
++
++    private fun change(by: Int) {
++        val option = rows[cursor].option
++        feel()
++        done = -1
++        when (option) {
++            SHINY -> {
++                val at = RATES.indexOf(value(SHINY)).coerceAtLeast(0)
++                set(SHINY, RATES[(at + by + RATES.size) % RATES.size])
++            }
++            WIDE -> {
++                prefs.edit().putBoolean(PREF_WIDE, !wide(context)).apply()
++                shape()
++            }
++            DOUBLE -> {
++                doubleOn = !doubleOn
++                if (doubleOn && value(SMOOTH) != 0) set(SMOOTH, 0)
++                NativeLibrary.sixtyFps(doubleOn)
++            }
++            MONEY, ITEMS -> {
++                NativeLibrary.gameOption(option, 1)
++                done = cursor
++            }
++            RESET -> if (armed) {
++                armed = false
++                again()
++            } else {
++                armed = true
++            }
++            else -> {
++                set(option, if (value(option) == 0) 1 else 0)
++                if (option == SMOOTH && value(SMOOTH) != 0 && doubleOn) {
++                    doubleOn = false
++                    NativeLibrary.sixtyFps(false)
++                }
++            }
++        }
++        invalidate()
++        postDelayed({ invalidate() }, 250L) // the game has answered by then
++        postDelayed({ invalidate() }, 900L)
++    }
++
++    private fun set(option: Int, value: Int) {
++        prefs.edit().putInt(PREF + option, value).apply()
++        NativeLibrary.gameOption(option, value)
++    }
++
++    /** The game's own way back to its title. */
++    private fun again() {
++        val keys = intArrayOf(
++            NativeLibrary.ButtonType.TRIGGER_L, NativeLibrary.ButtonType.TRIGGER_R, NativeLibrary.ButtonType.BUTTON_START
++        )
++        val pad = NativeLibrary.TOUCHSCREEN_DEVICE
++        close()
++        keys.forEach { NativeLibrary.onGamePadEvent(pad, it, NativeLibrary.ButtonState.PRESSED) }
++        postDelayed({
++            keys.forEach { NativeLibrary.onGamePadEvent(pad, it, NativeLibrary.ButtonState.RELEASED) }
++        }, 260L)
++    }
++
++    /** Takes everything but the shoulder buttons while it is there. */
++    fun onButton(button: Int): Boolean {
++        when (button) {
++            NativeLibrary.ButtonType.DPAD_UP -> move(-1)
++            NativeLibrary.ButtonType.DPAD_DOWN -> move(1)
++            NativeLibrary.ButtonType.DPAD_LEFT -> if (rows[cursor].option < MONEY) change(-1)
++            NativeLibrary.ButtonType.DPAD_RIGHT -> if (rows[cursor].option < MONEY) change(1)
++            NativeLibrary.ButtonType.BUTTON_A -> change(1)
++            NativeLibrary.ButtonType.BUTTON_B, NativeLibrary.ButtonType.BUTTON_SELECT -> close()
++        }
++        return true
++    }
++
++    fun onStick(y: Float) {
++        if (abs(y) < 0.35f) held = false
++        if (held || abs(y) < 0.6f) return
++        held = true
++        move(if (y > 0) 1 else -1)
++    }
++
++    private fun shows(row: Row): String {
++        val on = context.getString(R.string.alize_select_on)
++        val off = context.getString(R.string.alize_select_off)
++        // What was asked but isn't there: another version of the game
++        val refused = row.option >= 0 && NativeLibrary.gameOptionState(row.option) < 0
++        return when (row.option) {
++            WIDE -> if (wide(context)) "16:9" else "5:3"
++            DOUBLE -> if (!doubleOn) off else if (NativeLibrary.sixtyFpsResult() < 0) context.getString(R.string.alize_select_refused) else on
++            MONEY, ITEMS -> if (rows.getOrNull(done) !== row) "" else when (NativeLibrary.gameOptionState(row.option)) {
++                0 -> "…"
++                1 -> context.getString(R.string.alize_select_done)
++                else -> context.getString(R.string.alize_select_refused)
++            }
++            RESET -> if (armed) context.getString(R.string.alize_select_sure) else ""
++            SHINY -> {
++                val n = value(SHINY)
++                if (n != 0 && refused) context.getString(R.string.alize_select_refused) else "1/${4096 / maxOf(1, n)}"
++            }
++            OUTLINES -> if (value(OUTLINES) == 0) on else if (refused) context.getString(R.string.alize_select_refused) else off
++            else -> if (value(row.option) == 0) off else if (refused) context.getString(R.string.alize_select_refused) else on
++        }
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        if (width == 0) return
++        val s = width / 400f
++        val t = ((SystemClock.uptimeMillis() - openedAt) / 150f).coerceIn(0f, 1f)
++        canvas.save()
++        canvas.scale(s, s)
++        canvas.translate(0f, (1f - t) * (1f - t) * 14f)
++        val dark = 0xFF081828.toInt()
++        box.set(LEFT, TOP, RIGHT, BOTTOM)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.setShadowLayer(7f, 0f, 2f, 0xC0020A14.toInt())
++        paint.shader = LinearGradient(
++            0f, TOP, 0f, BOTTOM, intArrayOf(0xFF17608F.toInt(), 0xFF103F73.toInt(), 0xFF0A2348.toInt()), null,
++            Shader.TileMode.CLAMP
++        )
++        canvas.drawRoundRect(box, 13f, 13f, paint)
++        paint.clearShadowLayer()
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = 1.6f
++        paint.color = AlizeBattleMenu.GOLD
++        canvas.drawRoundRect(box, 13f, 13f, paint)
++        paint.style = Paint.Style.FILL
++
++        menu.write(canvas, context.getString(R.string.alize_select_title), LEFT + 13f, TOP + 16f, 13f, 170f, dark, AlizeBattleMenu.GOLD)
++        menu.oval(canvas, RIGHT - 15f, TOP + 11.5f, 7f, 7f, Color.WHITE)
++        menu.oval(canvas, RIGHT - 15f, TOP + 11.5f, 6.1f, 6.1f, 0xFFC83C3C.toInt())
++        menu.write(canvas, "B", RIGHT - 15f, TOP + 14.8f, 9f, 9f, 0, align = Paint.Align.CENTER)
++
++        for (i in first until minOf(first + SHOWN, rows.size)) {
++            val row = rows[i]
++            val y = LIST + (i - first) * STEP
++            val here = i == cursor
++            menu.round(
++                canvas, LEFT + 8f, y, RIGHT - LEFT - 21f, STEP - 2.4f, 7f,
++                if (pressed == i) 0x70FFFFFF else if (here) 0x48FFFFFF else 0x1CFFFFFF
++            )
++            menu.write(canvas, context.getString(row.name), LEFT + 17f, y + 11.6f, 10.6f, 142f, dark)
++            val value = shows(row)
++            val right = RIGHT - 24f
++            val lively = row.option < MONEY
++            val gold = value.isNotEmpty() && value != context.getString(R.string.alize_select_off) && value != "1/4096" && value != "5:3"
++            menu.write(
++                canvas, value, right - 32f, y + 11.6f, 10.6f, 62f, dark,
++                if (gold) AlizeBattleMenu.GOLD else 0xFFDCE8F4.toInt(), Paint.Align.CENTER
++            )
++            if (lively && here) {
++                menu.write(canvas, "‹", right - 68f, y + 12f, 12f, 8f, dark, AlizeBattleMenu.GOLD, Paint.Align.CENTER)
++                menu.write(canvas, "›", right + 3f, y + 12f, 12f, 8f, dark, AlizeBattleMenu.GOLD, Paint.Align.CENTER)
++            }
++            if (here) {
++                box.set(LEFT + 8f, y, RIGHT - 13f, y + STEP - 2.4f)
++                paint.style = Paint.Style.STROKE
++                paint.strokeWidth = 1.5f
++                paint.color = AlizeBattleMenu.GOLD
++                canvas.drawRoundRect(box, 7f, 7f, paint)
++                paint.style = Paint.Style.FILL
++            }
++        }
++        // How far down the list is
++        val rail = SHOWN * STEP - 2.4f
++        menu.round(canvas, RIGHT - 9f, LIST, 2.6f, rail, 1.3f, 0x30FFFFFF)
++        menu.round(canvas, RIGHT - 9f, LIST + rail * first / rows.size, 2.6f, rail * SHOWN / rows.size, 1.3f, AlizeBattleMenu.GOLD)
++
++        val words = context.getString(rows[cursor].note).split('\n')
++        words.take(2).forEachIndexed { i, line ->
++            menu.write(canvas, line, LEFT + 13f, NOTE + 10f + i * 11.5f, 8.8f, RIGHT - LEFT - 26f, dark, 0xFFDCE8F4.toInt())
++        }
++        canvas.restore()
++        if (t < 1f) postInvalidateOnAnimation()
++    }
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: MotionEvent): Boolean {
++        val x = e.x / width * 400f
++        val y = e.y / width * 400f
++        val inList = x in LEFT..RIGHT && y in LIST..LIST + SHOWN * STEP
++        val at = if (inList) (first + ((y - LIST) / STEP).toInt()).takeIf { it in rows.indices } ?: -1 else -1
++        when (e.actionMasked) {
++            MotionEvent.ACTION_DOWN -> {
++                if (x !in LEFT..RIGHT || y !in TOP..BOTTOM) return false // for the pad
++                downY = y
++                downFirst = first
++                dragged = false
++                pressed = at
++            }
++            MotionEvent.ACTION_MOVE -> {
++                if (abs(y - downY) > 7f) dragged = true
++                if (dragged) {
++                    pressed = -1
++                    first = (downFirst + ((downY - y) / STEP).toInt()).coerceIn(0, rows.size - SHOWN)
++                    cursor = cursor.coerceIn(first, first + SHOWN - 1)
++                }
++            }
++            MotionEvent.ACTION_CANCEL -> pressed = -1
++            MotionEvent.ACTION_UP -> {
++                val row = pressed
++                pressed = -1
++                if (!dragged) {
++                    if (y < TOP + 24f && x > RIGHT - 34f) {
++                        close()
++                    } else if (row >= 0 && row == at) {
++                        if (row != cursor) armed = false
++                        cursor = row
++                        val back = rows[row].option < MONEY && x > RIGHT - 100f && x < RIGHT - 56f
++                        change(if (back) -1 else 1)
++                    }
++                }
++            }
++        }
++        invalidate()
++        return true
++    }
++
++    companion object {
++        // As in jni/alize_cheats.h
++        private const val SHINY = 0
++        private const val OUTLINES = 1
++        private const val TEXT = 2
++        private const val REPEL = 3
++        private const val CATCH = 4
++        private const val EGGS = 5
++        private const val PC = 6
++        private const val SMOOTH = 7
++        private const val MONEY = 8
++        private const val ITEMS = 9
++
++        // Ours alone
++        private const val RESET = 20
++        private const val WIDE = -1
++        private const val DOUBLE = -2
++
++        /** How many tries each Pokémon gets, 1 in 4096 each; 0 leaves the game's own way. */
++        private val RATES = intArrayOf(0, 2, 4, 8, 16, 41, 432)
++
++        private const val PREF = "alize_game_option_"
++        private const val PREF_WIDE = "alize_wide"
++        private const val SHOWN = 8
++        private const val STEP = 17.4f
++        private const val LEFT = 74f
++        private const val RIGHT = 330f
++        private const val TOP = 14f
++        private const val LIST = 38f
++        private const val NOTE = 179f
++        private const val BOTTOM = 211f
++
++        /** The game at twice its speed, for this session only. */
++        @JvmStatic var doubleOn = false
++
++        fun wide(context: Context) =
++            PreferenceManager.getDefaultSharedPreferences(context.applicationContext).getBoolean(PREF_WIDE, false)
++
++        /** Another start of the game: its code is new. */
++        fun forget() {
++            doubleOn = false
++            NativeLibrary.gameOption(-1, 0)
++        }
++
++        /** What was on the last time. */
++        fun restore(context: Context) {
++            val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
++            for (option in SHINY..SMOOTH) {
++                val value = prefs.getInt(PREF + option, 0)
++                if (value != 0) NativeLibrary.gameOption(option, value)
++            }
 +        }
 +    }
 +}
@@ -12365,14 +12919,15 @@ index 4235071..1110bbc 100644
                          filePaths.add(file?.uri.toString())
                      }
 diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
-index 251788e..9d050e1 100644
+index 251788e..0268ac9 100644
 --- a/src/android/app/src/main/jni/CMakeLists.txt
 +++ b/src/android/app/src/main/jni/CMakeLists.txt
-@@ -1,4 +1,10 @@
+@@ -1,4 +1,11 @@
  add_library(citra-android SHARED
 +    alize_bag6.h
 +    alize_party6.h
 +    alize_battle6.h
++    alize_cheats.h
 +    alize_texts.h
 +    alize_probe.h
 +    alize_watch.h
@@ -12381,10 +12936,10 @@ index 251788e..9d050e1 100644
      applets/mii_selector.cpp
 diff --git a/src/android/app/src/main/jni/alize_bag6.h b/src/android/app/src/main/jni/alize_bag6.h
 new file mode 100644
-index 0000000..11858b0
+index 0000000..4d8709f
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_bag6.h
-@@ -0,0 +1,181 @@
+@@ -0,0 +1,194 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv3 or any later version
 +//
@@ -12460,6 +13015,7 @@ index 0000000..11858b0
 +
 +struct Entry {
 +    u16 pocket, id, count;
++    u32 at = 0; // its place in memory
 +};
 +
 +class Finder {
@@ -12505,6 +13061,18 @@ index 0000000..11858b0
 +        return entries;
 +    }
 +
++    /// Where the number of each item is kept; not what there is only one of
++    template <typename F>
++    void EachCount(F each) const {
++        for (const auto& e : entries) {
++            const bool stone = e.id == 534 || e.id == 535 || (e.id >= 656 && e.id <= 685) ||
++                               (e.id >= 752 && e.id <= 770);
++            if (found && !stone) {
++                each(e.at + 2, e.pocket);
++            }
++        }
++    }
++
 +    u32 Address() const {
 +        return found;
 +    }
@@ -12548,7 +13116,7 @@ index 0000000..11858b0
 +                    return false;
 +                }
 +                any = true;
-+                list.push_back({static_cast<u16>(p), pair[0], pair[1]});
++                list.push_back({static_cast<u16>(p), pair[0], pair[1], at});
 +            }
 +            used += any;
 +        }
@@ -12966,6 +13534,152 @@ index 0000000..b331e1e
 +};
 +
 +} // namespace AlizeBattle6
+diff --git a/src/android/app/src/main/jni/alize_cheats.h b/src/android/app/src/main/jni/alize_cheats.h
+new file mode 100644
+index 0000000..40e5f89
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_cheats.h
+@@ -0,0 +1,140 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <array>
++#include <atomic>
++#include <cstdint>
++#include <cstring>
++#include <map>
++#include <vector>
++
++/**
++ * What the Select menu can change in Alpha Sapphire 1.4 while it runs. The places come from published
++ * codes: FlagBrew's Sharkive (000400000011C500.txt) for the catch rate, the Repel, the eggs, the PC and
++ * the money; Inazuma Life for the shiny rate, the fast battle texts and the 60 pictures per second;
++ * the Hacks Guide wiki for the outlines. Every changed instruction is put back when its option is turned off.
++ */
++namespace AlizeCheats {
++
++using u8 = std::uint8_t;
++using u16 = std::uint16_t;
++using u32 = std::uint32_t;
++
++enum Option : int {
++    ShinyRolls = 0, // how many tries each Pokémon that is met gets, 1 in 4096 each; 0 as the game
++    NoOutlines,
++    InstantText,
++    EndlessRepel,
++    SureCatch,
++    QuickEggs,
++    PcAnywhere, // the X menu's Options open the PC
++    Smooth, // the game's own switch between 30 and 60 pictures per second
++    MoneyNow, // once
++    NinetyNine, // once: what the Bag holds
++    Count
++};
++
++struct Word {
++    u32 address, value;
++    u32 before; // what must be there for this to be that version, 0 when it isn't known
++};
++
++/// "mov r0, #n" when the instruction can hold that number
++inline bool MoveTo(u32 n, u32& out) {
++    for (u32 turn = 0; turn < 16; turn++) {
++        const u32 shift = turn * 2;
++        const u32 value = shift ? (n << shift) | (n >> (32 - shift)) : n;
++        if (value < 256) {
++            out = 0xE3A00000 | (turn << 8) | value;
++            return true;
++        }
++    }
++    return false;
++}
++
++inline std::vector<Word> Words(int option, int value) {
++    switch (option) {
++    case ShinyRolls: {
++        u32 move = 0;
++        return MoveTo(static_cast<u32>(value), move) ? std::vector<Word>{{0x0014ED40, move, 0}}
++                                                      : std::vector<Word>{};
++    }
++    case NoOutlines:
++        return {{0x0037A140, 0, 0xBF800000}, {0x0037A144, 0, 0x3F800000}};
++    case InstantText:
++        return {{0x00419A34, 0xE3A04003, 0}, {0x0041A2A4, 0xE3A05003, 0}};
++    case SureCatch:
++        // A little routine in an empty place, then the way to it: it must be last
++        return {{0x005798A0, 0xE5D00008, 0}, {0x005798A4, 0xE92D4003, 0}, {0x005798A8, 0xE59D0010, 0},
++                {0x005798AC, 0xE59F100C, 0}, {0x005798B0, 0xE1510000, 0}, {0x005798B4, 0x02400F42, 0},
++                {0x005798B8, 0x058D0010, 0}, {0x005798BC, 0xE8BD8003, 0}, {0x005798C0, 0x007228C4, 0},
++                {0x0016B810, 0xEB103822, 0xE5D00008}};
++    case PcAnywhere:
++        return {{0x003D8744, 0xE3A00014, 0xE3A00004}};
++    default:
++        return {};
++    }
++}
++
++/// `at` gives the memory behind an address of the game, null when there is none
++template <typename At, typename Changed>
++class Cheats {
++public:
++    Cheats(At at_, Changed changed_) : at{at_}, changed{changed_} {}
++
++    /// The two numbers behind the outlines are where 1.4 has them (0 once they are off)
++    bool RightVersion() const {
++        u32 a = 1, b = 1;
++        const u8* p = at(0x0037A140);
++        const u8* q = at(0x0037A144);
++        if (!p || !q) {
++            return false;
++        }
++        std::memcpy(&a, p, 4);
++        std::memcpy(&b, q, 4);
++        return (a == 0xBF800000 && b == 0x3F800000) || (a == 0 && b == 0);
++    }
++
++    /// False when the game isn't the version these are for: nothing is changed then
++    bool Apply(std::map<u32, u32>& originals, int option, int value) {
++        if (value && !RightVersion()) {
++            return false;
++        }
++        for (const auto& w : Words(option, value)) {
++            u32 now = 0;
++            const u8* p = at(w.address);
++            if (!p) {
++                return false;
++            }
++            std::memcpy(&now, p, 4);
++            const auto old = originals.find(w.address);
++            const u32 first = old == originals.end() ? now : old->second;
++            if (value && w.before && first != w.before) {
++                return false;
++            }
++        }
++        for (const auto& w : Words(option, value ? value : 1)) {
++            u8* p = at(w.address);
++            if (!p) {
++                return false;
++            }
++            u32 now = 0;
++            std::memcpy(&now, p, 4);
++            const u32 first = originals.emplace(w.address, now).first->second;
++            const u32 wish = value ? w.value : first;
++            if (now != wish) {
++                std::memcpy(p, &wish, 4);
++                changed(w.address);
++            }
++        }
++        return true;
++    }
++
++private:
++    At at;
++    Changed changed;
++};
++
++} // namespace AlizeCheats
 diff --git a/src/android/app/src/main/jni/alize_party6.h b/src/android/app/src/main/jni/alize_party6.h
 new file mode 100644
 index 0000000..1c6ac44
@@ -13549,10 +14263,10 @@ index 0000000..467043e
 +} // namespace AlizeRecord
 diff --git a/src/android/app/src/main/jni/alize_texts.h b/src/android/app/src/main/jni/alize_texts.h
 new file mode 100644
-index 0000000..a809ba9
+index 0000000..4eacb48
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_texts.h
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,189 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -13578,6 +14292,7 @@ index 0000000..a809ba9
 +using namespace AlizeBattle6;
 +
 +constexpr u32 TextBlock = 0x420, TextAt = 0x30, MostLetters = 500;
++constexpr u32 Other = 0x80000000; // added to the address of a text that is no message box's
 +constexpr u32 PagesPerLook = 0x400; // the whole heap in four looks
 +
 +class Finder {
@@ -13604,7 +14319,8 @@ index 0000000..a809ba9
 +                }
 +                const u32 address = page * PageSize + at;
 +                Block block;
-+                if (blocks.size() < 400 && !blocks.count(address) && Refresh(address, block)) {
++                if (blocks.size() < 2500 && !blocks.count(address) && Refresh(address, block) &&
++                    (!block.other || block.text.size() > 1)) {
 +                    blocks.emplace(address, std::move(block));
 +                }
 +            }
@@ -13617,7 +14333,7 @@ index 0000000..a809ba9
 +    std::u16string List() const {
 +        std::vector<std::pair<u32, const Block*>> all;
 +        for (const auto& [address, block] : blocks) {
-+            if (!block.text.empty()) {
++            if (!block.text.empty() && !block.other) {
 +                all.emplace_back(address, &block);
 +            }
 +        }
@@ -13626,6 +14342,18 @@ index 0000000..a809ba9
 +        });
 +        if (all.size() > 48) {
 +            all.resize(48);
++        }
++        const std::size_t boxes = all.size();
++        for (const auto& [address, block] : blocks) {
++            if (!block.text.empty() && block.other) {
++                all.emplace_back(address | Other, &block);
++            }
++        }
++        std::stable_sort(all.begin() + boxes, all.end(), [this](const auto& a, const auto& b) {
++            return clock - a.second->changed < clock - b.second->changed;
++        });
++        if (all.size() > 260) {
++            all.resize(260);
 +        }
 +        std::u16string out;
 +        for (const auto& [address, block] : all) {
@@ -13641,6 +14369,7 @@ index 0000000..a809ba9
 +    struct Block {
 +        std::u16string text;
 +        u32 changed = 0;
++        bool other = false; // not a message box: a label, a value, a description
 +    };
 +
 +    static void Digits(std::u16string& out, u32 v) {
@@ -13671,12 +14400,14 @@ index 0000000..a809ba9
 +    bool Refresh(u32 address, Block& block) const {
 +        u32 magic = 0, size = 0;
 +        if (!Read32(address, magic) || magic != BlockMagic || !Read32(address + 4, size) ||
-+            size != TextBlock) {
++            size < TextAt + 6 || size > TextBlock + 0x60) {
 +            return false;
 +        }
++        block.other = size != TextBlock;
++        const u32 room = std::min(MostLetters, (size - TextAt) / 2);
 +        std::u16string text;
 +        int letters = 0;
-+        for (u32 i = 0; i < MostLetters; i++) {
++        for (u32 i = 0; i < room; i++) {
 +            u16 c = 0;
 +            if (!Read16(address + TextAt + i * 2, c)) {
 +                return false;
@@ -13687,7 +14418,7 @@ index 0000000..a809ba9
 +            if (c == 0x10) { // a control code: how many values follow, and those
 +                u16 count = 0;
 +                if (!Read16(address + TextAt + i * 2 + 2, count) || count == 0 || count > 16 ||
-+                    i + 1 + count >= MostLetters) {
++                    i + 1 + count >= room) {
 +                    letters = 0;
 +                    break;
 +                }
@@ -13942,7 +14673,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..c622ca8 100644
+index 7b45154..e7e441f 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -13953,12 +14684,13 @@ index 7b45154..c622ca8 100644
  #include <algorithm>
  #include <cmath>
  #include <atomic>
-@@ -56,6 +57,13 @@
+@@ -56,6 +57,14 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
 +#include "jni/alize_bag6.h"
 +#include "jni/alize_battle6.h"
++#include "jni/alize_cheats.h"
 +#include "jni/alize_party6.h"
 +#include "jni/alize_probe.h"
 +#include "jni/alize_record.h"
@@ -13967,7 +14699,7 @@ index 7b45154..c622ca8 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -80,6 +88,7 @@
+@@ -80,6 +89,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -13975,7 +14707,7 @@ index 7b45154..c622ca8 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +217,333 @@ static bool CheckMicPermission() {
+@@ -208,6 +218,444 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -14121,6 +14853,113 @@ index 7b45154..c622ca8 100644
 +    hud_names = std::move(names);
 +}
 +
++std::array<std::atomic<int>, AlizeCheats::Count> cheat_wish{};
++std::atomic<bool> cheat_active{false};
++std::array<std::atomic<int>, AlizeCheats::Count> cheat_state{}; // 1 done, -1 not this version
++std::atomic<bool> cheat_again{false};
++
++/// The Select menu's options (alize_cheats.h): what was asked, and what has to be kept up
++void CheatTick(Core::System& system, const AlizeWatch::PageMap& map) {
++    static std::array<int, AlizeCheats::Count> applied{};
++    static std::map<u32, u32> originals;
++    if (cheat_again.exchange(false)) { // the game was started again: its code is new
++        applied.fill(0);
++        originals.clear();
++    }
++    u64 title_id{};
++    system.GetAppLoader().ReadProgramId(title_id);
++    if (title_id != 0x000400000011C500) {
++        for (int i = 0; i < AlizeCheats::Count; i++) {
++            cheat_state[i] = cheat_wish[i] ? -1 : 1;
++        }
++        return;
++    }
++    const auto data = [&map](u32 address) -> u8* {
++        const std::size_t page = address / AlizeWatch::PageSize;
++        return page < map.size() && map[page]
++                   ? const_cast<u8*>(map[page]) + address % AlizeWatch::PageSize
++                   : nullptr;
++    };
++    for (int i = 0; i < AlizeCheats::Count; i++) {
++        const int wish = cheat_wish[i];
++        if (i == AlizeCheats::EndlessRepel || i == AlizeCheats::QuickEggs) {
++            // Kept full; the code also looks whether one is in use, so none begins by itself
++            u8* p = wish ? data(i == AlizeCheats::EndlessRepel ? 0x08C8546E : 0x08C6F975) : nullptr;
++            if (p && i == AlizeCheats::EndlessRepel && *p > 1 && *p < 0xFA) {
++                *p = 0xFA;
++            } else if (p && i == AlizeCheats::QuickEggs) {
++                p[0] = p[1] = 1;
++            }
++            cheat_state[i] = 1;
++            continue;
++        }
++        if (i == AlizeCheats::Smooth) {
++            u8* p = data(0x08C690A1);
++            if (wish && p && *p == 1) {
++                *p = 0;
++                applied[i] = 1;
++            } else if (!wish && applied[i] && p) {
++                if (*p == 0) {
++                    *p = 1;
++                }
++                applied[i] = 0;
++            }
++            cheat_state[i] = p && *p < 2 ? 1 : -1;
++            continue;
++        }
++        if (i == AlizeCheats::MoneyNow || i == AlizeCheats::NinetyNine) {
++            if (!wish) {
++                continue;
++            }
++            cheat_wish[i] = 0;
++            bool done = false;
++            if (i == AlizeCheats::MoneyNow) {
++                if (u8* p = data(0x08C71DC0)) {
++                    const u32 most = 9999999;
++                    std::memcpy(p, &most, 4);
++                    done = true;
++                }
++            } else {
++                hud_bag.EachCount([&data, &done](u32 address, u16 pocket) {
++                    u8* p = pocket == 1 || pocket == 2 ? nullptr : data(address);
++                    if (p) {
++                        const u16 many = 99;
++                        std::memcpy(p, &many, 2);
++                        done = true;
++                    }
++                });
++            }
++            cheat_state[i] = done ? 1 : -1;
++            continue;
++        }
++        if (wish == applied[i]) {
++            continue;
++        }
++        const auto code = [&system, title_id](u32 address) -> u8* {
++            for (const auto& process : system.Kernel().GetProcessList()) {
++                if (!process || !process->codeset || process->codeset->program_id != title_id) {
++                    continue;
++                }
++                const auto vma = process->vm_manager.FindVMA(address);
++                if (vma == process->vm_manager.vma_map.end() ||
++                    vma->second.type != Kernel::VMAType::BackingMemory ||
++                    address - vma->first + 4 > vma->second.backing_memory.GetSize()) {
++                    return nullptr;
++                }
++                return const_cast<u8*>(vma->second.backing_memory.GetPtr()) + (address - vma->first);
++            }
++            return nullptr;
++        };
++        const auto changed = [&system](u32 address) { system.InvalidateCacheRange(address, 4); };
++        AlizeCheats::Cheats cheats{code, changed};
++        // Another number of tries: from the game's own instruction again
++        const bool done = cheats.Apply(originals, i, wish);
++        cheat_state[i] = done ? 1 : -1;
++        applied[i] = wish;
++        LOG_INFO(Frontend, "option {} = {}: {}", i, wish, done ? "done" : "not this version");
++    }
++}
++
 +/// Alpha Sapphire 1.4 at 60 frames per second: the game's frame function stops leaving out every
 +/// other update and picture. The instructions were published on GBAtemp ("How to Change Game Speed
 +/// Independently of FPS"). 1 done, -1 not this version of the game.
@@ -14246,10 +15085,14 @@ index 7b45154..c622ca8 100644
 +            watch_queue.erase(watch_queue.begin());
 +        }
 +    }
-+    if (command == WatchCommand::None && watch_detector.Empty() && !hud_on && !record) {
++    if (command == WatchCommand::None && watch_detector.Empty() && !hud_on && !record &&
++        !cheat_active) {
 +        return;
 +    }
 +    const auto map = WatchPages(system);
++    if (cheat_active) {
++        CheatTick(system, map);
++    }
 +    if (hud_on) {
 +        HudTick(map);
 +    }
@@ -14309,7 +15152,7 @@ index 7b45154..c622ca8 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +703,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +815,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -14317,7 +15160,7 @@ index 7b45154..c622ca8 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1261,254 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1373,279 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -14391,6 +15234,31 @@ index 7b45154..c622ca8 100644
 +    std::scoped_lock lock{hud_mutex};
 +    return env->NewString(reinterpret_cast<const jchar*>(hud_names.data()),
 +                          static_cast<jsize>(hud_names.size()));
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_gameOption([[maybe_unused]] JNIEnv* env,
++                                                         [[maybe_unused]] jobject obj, jint option,
++                                                         jint value) {
++    if (option < 0) {
++        cheat_again = true;
++        return;
++    }
++    if (option < AlizeCheats::Count) {
++        cheat_state[option] = 0;
++        cheat_wish[option] = value;
++        cheat_active = true;
++    }
++}
++
++jint Java_org_citra_citra_1emu_NativeLibrary_gameOptionState([[maybe_unused]] JNIEnv* env,
++                                                              [[maybe_unused]] jobject obj,
++                                                              jint option) {
++    return option >= 0 && option < AlizeCheats::Count ? cheat_state[option].load() : -1;
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_pictureShape([[maybe_unused]] JNIEnv* env,
++                                                           [[maybe_unused]] jobject obj, jfloat ratio) {
++    Layout::g_two_screens.ratio = ratio;
 +}
 +
 +jlongArray Java_org_citra_citra_1emu_NativeLibrary_partyNumbers(JNIEnv* env,
@@ -27970,10 +28838,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..6cbf279
+index 0000000..116782a
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,181 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -28117,6 +28985,43 @@ index 0000000..6cbf279
 +    <string name="alize_option_buttons">Commandes</string>
 +    <string name="alize_option_save">Sauvegarde forcée</string>
 +    <string name="alize_option_ok">OK</string>
++    <string-array name="alize_values_speed"><item>Lente</item><item>Normale</item><item>Rapide</item></string-array>
++    <string-array name="alize_values_battle"><item>Avec</item><item>Sans</item></string-array>
++    <string-array name="alize_values_style"><item>Choix</item><item>Défini</item></string-array>
++    <string-array name="alize_values_buttons"><item>Par défaut</item><item>L = A</item></string-array>
++    <string-array name="alize_values_save"><item>Active</item><item>Inactive</item><item>Désactivée</item></string-array>
++    <string name="alize_select_title">Menu Alizé</string>
++    <string name="alize_select_on">Oui</string>
++    <string name="alize_select_off">Non</string>
++    <string name="alize_select_done">Fait</string>
++    <string name="alize_select_sure">Sûr ?</string>
++    <string name="alize_select_refused">Pas la 1.4</string>
++    <string name="alize_select_shiny">Chances de shiny</string>
++    <string name="alize_select_shiny_note">Pour les Pokémon rencontrés ensuite. 1/4096 est le réglage\ndu jeu ; au-dessus, le Charme Chroma n\'ajoute plus rien.</string>
++    <string name="alize_select_wide">Format de l\'image</string>
++    <string name="alize_select_wide_note">16:9 : le décor est vraiment plus large, sans être étiré.\nLes menus du jeu s\'allongent un peu.</string>
++    <string name="alize_select_smooth">60 images/s (essai)</string>
++    <string name="alize_select_smooth_note">Le réglage 60 images du jeu. S\'il va trop vite,\nremets sur Non.</string>
++    <string name="alize_select_double">Vitesse ×2</string>
++    <string name="alize_select_double_note">Tout le jeu va deux fois plus vite.\nS\'arrête quand tu fermes le jeu.</string>
++    <string name="alize_select_outlines">Contours noirs</string>
++    <string name="alize_select_outlines_note">Le trait noir autour des personnages et des Pokémon.\nChange au prochain chargement.</string>
++    <string name="alize_select_text">Textes de combat rapides</string>
++    <string name="alize_select_text_note">Les messages des combats s\'affichent plus vite.</string>
++    <string name="alize_select_catch">Capture assurée</string>
++    <string name="alize_select_catch_note">Chaque Ball attrape le Pokémon.</string>
++    <string name="alize_select_repel">Repousse sans fin</string>
++    <string name="alize_select_repel_note">Utilise une Repousse une fois : elle ne s\'arrête plus\ntant que c\'est sur Oui.</string>
++    <string name="alize_select_eggs">Œufs rapides</string>
++    <string name="alize_select_eggs_note">Les Œufs de l\'équipe éclosent en quelques pas.</string>
++    <string name="alize_select_pc">PC partout</string>
++    <string name="alize_select_pc_note">Dans le menu X, « Options » ouvre le PC\nà la place des options.</string>
++    <string name="alize_select_money">Argent au maximum</string>
++    <string name="alize_select_money_note">9 999 999 d\'un coup. Sauvegarde avant : on ne peut pas\nrevenir en arrière.</string>
++    <string name="alize_select_items">Objets du Sac ×99</string>
++    <string name="alize_select_items_note">Objets, soins et Baies que tu as déjà.\nSauvegarde avant : on ne peut pas revenir en arrière.</string>
++    <string name="alize_select_reset">Relancer le jeu</string>
++    <string name="alize_select_reset_note">Retour à l\'écran titre. Ce qui n\'est pas sauvegardé\nest perdu : appuie deux fois.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -28194,10 +29099,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..481d713
+index 0000000..048f9a2
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,181 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -28341,6 +29246,43 @@ index 0000000..481d713
 +    <string name="alize_option_buttons">Button Mode</string>
 +    <string name="alize_option_save">Forced Save</string>
 +    <string name="alize_option_ok">OK</string>
++    <string-array name="alize_values_speed"><item>Slow</item><item>Normal</item><item>Fast</item></string-array>
++    <string-array name="alize_values_battle"><item>On</item><item>Off</item></string-array>
++    <string-array name="alize_values_style"><item>Switch</item><item>Shift</item><item>Set</item></string-array>
++    <string-array name="alize_values_buttons"><item>Normal</item><item>Default</item><item>L = A</item></string-array>
++    <string-array name="alize_values_save"><item>On</item><item>Off</item></string-array>
++    <string name="alize_select_title">Alizé menu</string>
++    <string name="alize_select_on">On</string>
++    <string name="alize_select_off">Off</string>
++    <string name="alize_select_done">Done</string>
++    <string name="alize_select_sure">Sure?</string>
++    <string name="alize_select_refused">Not 1.4</string>
++    <string name="alize_select_shiny">Shiny odds</string>
++    <string name="alize_select_shiny_note">For Pokémon met from now on. 1/4096 is the game\'s own;\nabove it, the Shiny Charm adds nothing more.</string>
++    <string name="alize_select_wide">Picture shape</string>
++    <string name="alize_select_wide_note">16:9: the view is really wider, not stretched.\nThe game\'s menus get a little longer.</string>
++    <string name="alize_select_smooth">60 fps (trial)</string>
++    <string name="alize_select_smooth_note">The game\'s own 60 fps switch. If it goes too fast,\nturn it off again.</string>
++    <string name="alize_select_double">Speed ×2</string>
++    <string name="alize_select_double_note">The whole game goes twice as fast.\nStops when you close the game.</string>
++    <string name="alize_select_outlines">Black outlines</string>
++    <string name="alize_select_outlines_note">The black line around characters and Pokémon.\nChanges when they next load.</string>
++    <string name="alize_select_text">Fast battle texts</string>
++    <string name="alize_select_text_note">Messages in battles show faster.</string>
++    <string name="alize_select_catch">Sure catch</string>
++    <string name="alize_select_catch_note">Every Ball catches the Pokémon.</string>
++    <string name="alize_select_repel">Endless Repel</string>
++    <string name="alize_select_repel_note">Use a Repel once: it doesn\'t wear off\nwhile this is on.</string>
++    <string name="alize_select_eggs">Quick Eggs</string>
++    <string name="alize_select_eggs_note">The party\'s Eggs hatch within a few steps.</string>
++    <string name="alize_select_pc">PC anywhere</string>
++    <string name="alize_select_pc_note">In the X menu, Options opens the PC\ninstead of the options.</string>
++    <string name="alize_select_money">Most money</string>
++    <string name="alize_select_money_note">9,999,999 at once. Save first:\nthis can\'t be undone.</string>
++    <string name="alize_select_items">Bag items ×99</string>
++    <string name="alize_select_items_note">Items, medicine and Berries you already have.\nSave first: this can\'t be undone.</string>
++    <string name="alize_select_reset">Restart the game</string>
++    <string name="alize_select_reset_note">Back to the title. What isn\'t saved is lost:\npress twice.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
@@ -28625,10 +29567,10 @@ index 25a4447..3e39fc1 100644
      SwitchableSetting<double, true> frame_limit{100, 0, 1000, Keys::frame_limit};
      SwitchableSetting<double, true> turbo_limit{200, 0, 1000, Keys::turbo_limit};
 diff --git a/src/core/frontend/emu_window.cpp b/src/core/frontend/emu_window.cpp
-index d09b804..19bd611 100644
+index d09b804..3f6238c 100644
 --- a/src/core/frontend/emu_window.cpp
 +++ b/src/core/frontend/emu_window.cpp
-@@ -290,6 +290,24 @@ void EmuWindow::UpdateCurrentFramebufferLayout(u32 width, u32 height, bool is_po
+@@ -290,6 +290,27 @@ void EmuWindow::UpdateCurrentFramebufferLayout(u32 width, u32 height, bool is_po
          }
      }
  #ifdef ANDROID
@@ -28637,6 +29579,9 @@ index d09b804..19bd611 100644
 +        switch (Layout::g_two_screens.mode.load()) {
 +        case Mode::Window:
 +            layout = Layout::BottomWindowLayout(width, height);
++            break;
++        case Mode::Page:
++            layout = Layout::BottomPageLayout(width, height);
 +            break;
 +        case Mode::LargeAndSmall:
 +            layout = Layout::LargeFrameLayout(width, height, false, false, 2.25f,
@@ -28654,7 +29599,7 @@ index d09b804..19bd611 100644
          layout = Layout::AndroidSecondaryLayout(width, height);
      }
 diff --git a/src/core/frontend/framebuffer_layout.cpp b/src/core/frontend/framebuffer_layout.cpp
-index 3a31142..d70265e 100644
+index 3a31142..2a07eb9 100644
 --- a/src/core/frontend/framebuffer_layout.cpp
 +++ b/src/core/frontend/framebuffer_layout.cpp
 @@ -2,6 +2,7 @@
@@ -28665,15 +29610,28 @@ index 3a31142..d70265e 100644
  #include <cmath>
  
  #include "common/assert.h"
-@@ -146,6 +147,21 @@ FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool swapped, bool up
+@@ -146,6 +147,34 @@ FramebufferLayout SingleFrameLayout(u32 width, u32 height, bool swapped, bool up
      }
  }
  
++FramebufferLayout BottomPageLayout(u32 width, u32 height) {
++    const auto& p = g_two_screens;
++    FramebufferLayout res = BottomWindowLayout(width, height);
++    const Common::Rectangle<u32> area{0, 0, width, height};
++    const auto page = MaxRectangle(area, BOT_SCREEN_ASPECT_RATIO);
++    res.top_screen = res.bottom_screen; // where the window would be
++    res.top_screen_enabled = p.window_open.load();
++    res.bottom_screen_enabled = true;
++    res.bottom_screen = page.TranslateX((width - page.GetWidth()) / 2)
++                            .TranslateY((height - page.GetHeight()) / 2);
++    return res;
++}
++
 +FramebufferLayout BottomWindowLayout(u32 width, u32 height) {
 +    const auto& p = g_two_screens;
 +    FramebufferLayout res{width, height, true, p.window_open.load(), {}, {}, true};
 +    const Common::Rectangle<u32> area{0, 0, width, height};
-+    const auto top = MaxRectangle(area, TOP_SCREEN_ASPECT_RATIO);
++    const auto top = MaxRectangle(area, TOP_SCREEN_ASPECT_RATIO / p.Widening());
 +    res.top_screen = top.TranslateX((width - top.GetWidth()) / 2)
 +                         .TranslateY((height - top.GetHeight()) / 2);
 +    const u32 w = std::clamp(static_cast<u32>(p.w.load() * width), 1u, width);
@@ -28688,32 +29646,43 @@ index 3a31142..d70265e 100644
                                     float scale_factor,
                                     Settings::SmallScreenPosition small_screen_position) {
 diff --git a/src/core/frontend/framebuffer_layout.h b/src/core/frontend/framebuffer_layout.h
-index dd1cefe..d3f482c 100644
+index dd1cefe..a5f0ff1 100644
 --- a/src/core/frontend/framebuffer_layout.h
 +++ b/src/core/frontend/framebuffer_layout.h
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,9 @@
  
  #pragma once
  
++#include <algorithm>
 +#include <atomic>
 +
  #include "common/math_util.h"
  #include "common/settings.h"
  
-@@ -53,6 +55,20 @@ struct FramebufferLayout {
+@@ -53,6 +56,30 @@ struct FramebufferLayout {
      Settings::StereoRenderOption render_3d_mode = Settings::values.render_3d.GetValue();
  };
  
 +/// Alizé: how games without their own one-screen menus show the 3DS's two screens in landscape.
 +/// Set by the Android app for each game; Off leaves the layout to the settings.
 +struct TwoScreenMode {
-+    enum : int { Off = 0, Window = 1, LargeAndSmall = 2, SideBySide = 3 };
++    enum : int { Off = 0, Window = 1, LargeAndSmall = 2, SideBySide = 3, Page = 4 };
 +    std::atomic<int> mode{Off};
 +    std::atomic<bool> window_open{false};
 +    // The bottom screen's window, as fractions of the picture's area
 +    std::atomic<float> x{0.6f}, y{0.2f}, w{0.3f}, h{0.5f};
++    // The main screen's width for its height in Window; what is in perspective is widened to match
++    std::atomic<float> ratio{5.0f / 3.0f};
++
++    float Widening() const {
++        return mode == Window ? std::max(1.0f, ratio * 3.0f / 5.0f) : 1.0f;
++    }
 +};
 +inline TwoScreenMode g_two_screens;
++
++/// The bottom screen as large as it fits, in the middle; the top one, or nothing, where the window
++/// would be: for pages that are all on the bottom screen.
++FramebufferLayout BottomPageLayout(u32 width, u32 height);
 +
 +/// Top screen as large as it fits, the bottom screen in a window over it (or hidden).
 +FramebufferLayout BottomWindowLayout(u32 width, u32 height);
@@ -28819,6 +29788,34 @@ index 0000000..a12ff1f
 +inline State g_state;
 +
 +} // namespace AlizeEyes
+diff --git a/src/video_core/rasterizer_accelerated.cpp b/src/video_core/rasterizer_accelerated.cpp
+index d094b67..74d093c 100644
+--- a/src/video_core/rasterizer_accelerated.cpp
++++ b/src/video_core/rasterizer_accelerated.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ 
++#include "core/frontend/framebuffer_layout.h"
+ #include "common/alignment.h"
+ #include "common/math_util.h"
+ #include "core/memory.h"
+@@ -150,6 +151,15 @@ void RasterizerAccelerated::SyncDrawUniforms() {
+     const bool prev_flipped = std::exchange(vs_data.flip_viewport, is_flipped);
+     vs_data_dirty = is_flipped != prev_flipped;
+ 
++    // Alizé: a wider main screen. Only what is drawn for it, by its size (it lies on its side)
++    const int across = static_cast<int>(
++        f24::FromRaw(regs.rasterizer.viewport_size_x).ToFloat32() * 2.0f + 0.5f);
++    const int along = static_cast<int>(
++        f24::FromRaw(regs.rasterizer.viewport_size_y).ToFloat32() * 2.0f + 0.5f);
++    const bool main_screen = (across == 240 && along == 400) || (across == 480 && along == 800);
++    const float widen = main_screen ? 1.0f / Layout::g_two_screens.Widening() : 1.0f;
++    vs_data_dirty |= std::exchange(vs_data.widen, widen) != widen;
++
+     // Sync clip plane uniforms
+     if (dirty.CheckClipping()) {
+         const auto raw_clip_coef = regs.rasterizer.GetClipCoef();
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 index 902bf1c..538188c 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
@@ -29096,3 +30093,58 @@ index 3773d37..726984d 100644
      std::vector<Frame> swap_chain;
      std::queue<Frame*> free_queue;
      std::queue<Frame*> present_queue;
+diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
+index 68b3902..3083602 100644
+--- a/src/video_core/shader/generator/glsl_shader_gen.cpp
++++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
+@@ -34,6 +34,7 @@ layout (binding = 1, std140) uniform vs_data {
+ #endif
+     bool enable_clip1;
+     bool flip_viewport;
++    float widen;
+     vec4 clip_coef;
+ };
+ 
+@@ -132,6 +133,10 @@ void main() {
+     if (flip_viewport) {
+         vtx_pos.y = -vtx_pos.y;
+     }
++    // The 3DS's screens lie on their side. What is flat (menus, texts) has the same w everywhere
++    if (widen < 0.9999 && abs(vtx_pos.w - 1.0) > 0.00001) {
++        vtx_pos.y *= widen;
++    }
+     gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);
+ )";
+     if (use_clip_planes) {
+@@ -255,6 +260,9 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
+         out += "    if (flip_viewport) {\n";
+         out += "        vtx_pos.y = -vtx_pos.y;\n";
+         out += "    }\n";
++        out += "    if (widen < 0.9999 && abs(vtx_pos.w - 1.0) > 0.00001) {\n";
++        out += "        vtx_pos.y *= widen;\n";
++        out += "    }\n";
+         out += "    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);\n";
+         if (extra.use_clip_planes) {
+             out += "    gl_ClipDistance[0] = -vtx_pos.z;\n"; // fixed PICA clipping plane z <= 0
+@@ -357,6 +365,9 @@ struct Vertex {
+     out += "    if (flip_viewport) {\n";
+     out += "        vtx_pos.y = -vtx_pos.y;\n";
+     out += "    }\n";
++    out += "    if (widen < 0.9999 && abs(vtx_pos.w - 1.0) > 0.00001) {\n";
++    out += "        vtx_pos.y *= widen;\n";
++    out += "    }\n";
+     out += "    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);\n";
+     if (extra.use_clip_planes) {
+         out += "    gl_ClipDistance[0] = -vtx_pos.z;\n"; // fixed PICA clipping plane z <= 0
+diff --git a/src/video_core/shader/generator/shader_uniforms.h b/src/video_core/shader/generator/shader_uniforms.h
+index 3487e2a..4c1a78a 100644
+--- a/src/video_core/shader/generator/shader_uniforms.h
++++ b/src/video_core/shader/generator/shader_uniforms.h
+@@ -71,6 +71,7 @@ static_assert(sizeof(FSUniformData) < 16384,
+ struct VSUniformData {
+     u32 enable_clip1;
+     u32 flip_viewport;
++    float widen; // Alizé: along the screen's length, for what is in perspective; 1 leaves it
+     alignas(16) Common::Vec4f clip_coef;
+ };
+ static_assert(sizeof(VSUniformData) == 32,
