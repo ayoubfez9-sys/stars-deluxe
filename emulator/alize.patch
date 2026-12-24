@@ -43592,10 +43592,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..ec0ff14
+index 0000000..387fe94
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1487 @@
+@@ -0,0 +1,1491 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -43810,28 +43810,25 @@ index 0000000..ec0ff14
 +        written = texts
 +        said = texts.filter { !it.other }
 +        said.forEach { if (it.age < 20000L) menu.heard(it.raw) }
-+        if (!menu.inBattle) battleAt = 0L
-+        else said.firstOrNull { menu.asks(it.raw) }?.let { battleAt = it.at }
-+        val time = SystemClock.uptimeMillis()
-+        val now = battleSource()
-+        if (now?.raw.orEmpty() != battleRaw) {
-+            battleRaw = now?.raw.orEmpty()
-+            battleRawAt = time - (now?.age ?: 0L)
++        if (!menu.inBattle) {
++            talk.clear()
++            battleAt = 0L
++        } else {
++            talk.hear(said, SystemClock.uptimeMillis())
++            if (talk.at != 0L) battleAt = talk.at
 +        }
 +        // By themselves too: the pictures may be late, or not come
 +        if (menu.inBattle) showTexts(lastSeen, false)
 +    }
 +
-+    private var battleRaw = "" // the last message of the battle, and since when it is there
-+    private var battleRawAt = 0L
++    private val talk = AlizeTalk(menu::asks, menu::names)
 +    private var bandSeenAt = 0L
 +    private var lastSeen: AlizePlates.Seen? = null
 +
-+    /** Where the battle writes; before its first question, what is new and about someone in it. */
++    /** The battle's message to show, once it is known where they are. */
 +    private fun battleSource(): AlizeMessage.Source? =
-+        if (!menu.inBattle) null
-+        else if (battleAt != 0L) said.firstOrNull { it.at == battleAt }
-+        else said.firstOrNull { s -> s.age < 1200L && menu.names().any { it.length > 2 && it in s.raw } }
++        if (!menu.inBattle || talk.shown.isEmpty()) null
++        else AlizeMessage.Source(talk.at, SystemClock.uptimeMillis() - talk.since, talk.shown)
 +
 +    /**
 +     * The battle's band: as it is in the picture; or, when a message is there and no band was seen for
@@ -43839,9 +43836,16 @@ index 0000000..ec0ff14
 +     */
 +    private fun battleBand(now: AlizePlates.Seen?): AlizePlates.TextBox? {
 +        val time = SystemClock.uptimeMillis()
++        val battleRaw = talk.shown
++        val battleRawAt = talk.since
 +        now?.band?.let {
 +            bandSeenAt = time
-+            return it
++            // The game is at the next one: what is written there says nothing about ours
++            return if (menu.inBattle && talk.late) {
++                AlizePlates.TextBox(it.left, it.right, it.top, it.bottom, false, -1, -1, null)
++            } else {
++                it
++            }
 +        }
 +        if (!menu.inBattle || battleRaw.isBlank() || menu.asks(battleRaw) || gamePage != AlizeBattleMenu.NONE ||
 +            pageShown || open || now?.nav == true || now?.frame != null || now?.bubble != null
@@ -43850,7 +43854,7 @@ index 0000000..ec0ff14
 +        }
 +        val since = time - battleRawAt
 +        val seen = bandSeenAt >= battleRawAt - 40L
-+        val long = if (seen) 350L + battleRaw.length * 16L else (1100L + battleRaw.length * 38L).coerceAtMost(6000L)
++        val long = if (seen) 500L + battleRaw.length * 22L else (1100L + battleRaw.length * 38L).coerceAtMost(6000L)
 +        return if (since in (if (seen) 0L else 130L)..long) UNREAD else null
 +    }
 +
@@ -45864,12 +45868,107 @@ index 0000000..3446b38
 +        ids.fill(0)
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTalk.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTalk.kt
+new file mode 100644
+index 0000000..4cbe1e5
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTalk.kt
+@@ -0,0 +1,89 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++/**
++ * What a battle says, one message after the other. The game keeps its message in more than one place: one
++ * has them all, others only some, or the last one for ever. The one that changed most is the one shown.
++ * Each stays long enough to be read, even when the game is faster; a question to the player never waits.
++ */
++class AlizeTalk(private val asks: (String) -> Boolean, private val names: () -> List<String>) {
++    private class Place(var raw: String) {
++        var changes = 0
++        var changedAt = 0L
++    }
++
++    private val places = HashMap<Long, Place>()
++    private val waiting = ArrayDeque<String>()
++    private var heard = ""
++
++    /** Where this battle's messages are, 0 until one was recognised. */
++    var at = 0L
++        private set
++
++    /** The message to show, since when, and whether the game is already further. */
++    var shown = ""
++        private set
++    var since = 0L
++        private set
++    val late get() = waiting.isNotEmpty() || (shown != heard)
++
++    fun clear() {
++        places.clear()
++        waiting.clear()
++        heard = ""
++        at = 0L
++        shown = ""
++        since = 0L
++    }
++
++    private fun sentence(raw: String) = raw.length > 8 && raw.any { it in ENDS }
++
++    fun hear(said: List<AlizeMessage.Source>, time: Long) {
++        val here = said.mapTo(HashSet()) { it.at }
++        places.keys.retainAll(here)
++        for (s in said) {
++            val old = places[s.at]
++            if (old != null && old.raw == s.raw) continue
++            val p = old ?: Place("").also { places[s.at] = it }
++            p.raw = s.raw
++            // What was there before the battle is not of it
++            if (s.age > 1500L && !asks(s.raw)) continue
++            if (sentence(s.raw) && (p.changes > 0 || names().any { it.length > 2 && it in s.raw })) {
++                p.changes++
++                p.changedAt = time - s.age
++            }
++        }
++        val known = places.filterValues { it.changes > 0 }
++        val best = known.maxWithOrNull(
++            compareBy({ it.value.changes }, { it.value.changedAt }, { if (it.key == at) 1 else 0 })
++        )
++        // A question elsewhere, newer than all that is there: the battle's messages have moved
++        val moved = known.filter { asks(it.value.raw) && it.value.changedAt > (best?.value?.changedAt ?: 0L) + 300L }
++            .maxByOrNull { it.value.changedAt }
++        val main = moved ?: best
++        at = main?.key ?: 0L
++        val raw = main?.value?.raw.orEmpty()
++        if (raw != heard) {
++            heard = raw
++            if (raw.isNotBlank()) waiting.addLast(raw)
++        }
++        // No use in telling an old turn
++        if (waiting.isNotEmpty() && asks(waiting.last())) while (waiting.size > 1) waiting.removeFirst()
++        while (waiting.size > 4) waiting.removeFirst()
++        val next = waiting.firstOrNull() ?: return
++        val enough = if (shown.isEmpty() || asks(shown) || asks(next)) 0L else reading(shown) / waiting.size
++        if (time - since >= enough) {
++            waiting.removeFirst()
++            shown = next
++            since = time
++        }
++    }
++
++    private fun reading(raw: String) = (380L + raw.length * 13L).coerceIn(500L, 1100L)
++
++    private companion object {
++        const val ENDS = ".!?…。！？"
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..a85f91a
+index 0000000..231cb49
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,448 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -45972,7 +46071,7 @@ index 0000000..a85f91a
 +            }
 +            // A text that came after this one, as this one's letters went: the next message
 +            val mine = texts.firstOrNull { it.at == source }
-+            if (ink < lastInk - 12 && mine != null && texts.any { it.age < 700L && it.age < mine.age }) {
++            if (sure == null && ink < lastInk - 12 && mine != null && texts.any { it.age < 700L && it.age < mine.age }) {
 +                message = null
 +            }
 +            lastInk = ink
@@ -45999,7 +46098,7 @@ index 0000000..a85f91a
 +        }
 +        message?.let {
 +            if (first > 0 && fresh) misfit = if (it.canBe(first, second, ::gameWidth)) 0 else misfit + 1
-+            if (firm && misfit > 25) { // it is another place after all
++            if (firm && misfit > 90) { // it is another place after all
 +                doubted = it.raw
 +                message = null
 +                misfit = 0
@@ -46125,7 +46224,7 @@ index 0000000..a85f91a
 +        }
 +        val unread = b.first < 0 || (firm && (m.wrong || misfit > 3))
 +        if (unread) { // in our own time
-+            written = minOf(all.toFloat(), written + ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f) * 48f)
++            written = minOf(all.toFloat(), written + ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f) * (if (inBattle) 95f else 48f))
 +            drawnAt = now
 +            if (written >= all && now - changedAt > 900L + all * 40L && m.turn()) {
 +                written = 0f
@@ -46133,6 +46232,12 @@ index 0000000..a85f91a
 +                changedAt = now
 +            }
 +            return written < all || m.page < m.pages.size - 1
++        }
++        if (inBattle && firm) { // known from the game's memory: no need to spell it out of its picture
++            val dt = ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f)
++            drawnAt = now
++            written = minOf(all.toFloat(), written + dt * 95f)
++            return written < all
 +        }
 +        val target = when {
 +            m.whole || m.rests || b.mark -> all
