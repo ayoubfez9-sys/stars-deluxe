@@ -30,10 +30,17 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          disable-animations: false
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: sh .github/try/bank.sh
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: try
-          path: out
+      - name: What was seen
+        if: always()
+        run: |
+          grep -E "FATAL|AndroidRuntime|alizebank|DEBUG  :|Fatal signal|BankActivity|has died|lowmemory" out/log.txt | cut -c1-240 | head -80
+          sudo apt-get install -y imagemagick > /dev/null 2>&1
+          for i in out/*.png; do
+            [ -s "$i" ] || continue
+            convert "$i" -resize 420x -quality 60 "$i.jpg" && echo "PICTURE $(basename $i) $(base64 -w0 $i.jpg)"
+          done

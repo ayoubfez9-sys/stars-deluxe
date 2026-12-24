@@ -1,18 +1,16 @@
 #!/bin/sh
+# Never waits for ever: the virtual phone may go away
 mkdir -p out
 P=io.github.ayoubfez9.alize
-set -x
-timeout 30 adb root; sleep 6; timeout 60 adb wait-for-device
-timeout 20 adb shell id
-timeout 30 adb shell getprop ro.product.cpu.abilist
-timeout 200 adb install -g app.apk 2>&1 | tail -2
-timeout 30 adb shell settings put system user_rotation 0
-timeout 30 adb logcat -c
-timeout 60 adb shell am start -n $P/org.citra.citra_emu.bank.BankActivity 2>&1 | tail -5
-sleep 25; timeout 30 adb exec-out screencap -p > out/1.png
-timeout 30 adb shell input keyevent 4; sleep 3; timeout 30 adb exec-out screencap -p > out/2.png
-timeout 30 adb shell 'ps -A | grep alize'
-timeout 30 adb shell run-as $P ls 2>/dev/null
-timeout 30 adb shell ls -la /data/data/$P/files/alize-bank
-timeout 30 adb logcat -d > out/log.txt
-grep -E "FATAL|AndroidRuntime|alizebank|F DEBUG|Fatal signal" out/log.txt | head -40
+a() { timeout 40 adb "$@"; }
+a root; sleep 6; timeout 60 adb wait-for-device
+timeout 300 adb install -g app.apk 2>&1 | tail -1
+a logcat -c
+adb logcat > out/log.txt 2>/dev/null &
+a shell am start -n $P/org.citra.citra_emu.bank.BankActivity | tail -3
+for i in 1 2 3; do sleep 10; a exec-out screencap -p > out/$i.png; a shell 'ps -A | grep alize'; done
+a shell input keyevent 4; sleep 3
+a shell ls -la /data/data/$P/files/alize-bank
+a exec-out screencap -p > out/4.png
+kill %1 2>/dev/null
+exit 0
