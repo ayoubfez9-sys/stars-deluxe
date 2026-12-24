@@ -34896,7 +34896,7 @@ index 0000000..3f4b1e4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
 new file mode 100644
-index 0000000..9a218df
+index 0000000..a0f2878
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
 @@ -0,0 +1,444 @@
@@ -35230,7 +35230,7 @@ index 0000000..9a218df
 +        val r = spot?.let { residentAt(it) }
 +        val fresh = words.isNotEmpty() && SystemClock.uptimeMillis() - saidAt < 4200L
 +        AlizeLook.panel(c, 6f, low, if (r != null) w - 162f else w - 98f, low + high, 9f)
-+        val room = (if (r != null) w - 162f else w - 98f) - 20f
++        val room = (if (r != null) w - 162f else w - 98f) - 28f
 +        val y = low + high / 2 + 3.4f
 +        when {
 +            fresh -> menu.write(c, words, 13f, y, 9f, room, DARK, 0xFFFFE9A8.toInt())
