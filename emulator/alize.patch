@@ -37625,6 +37625,378 @@ index f028f7c..17c3fd5 100644
                      R.string.welcome,
                      R.string.welcome_description,
                      0,
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeAttack.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeAttack.kt
+new file mode 100644
+index 0000000..6014a4d
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeAttack.kt
+@@ -0,0 +1,366 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.Picture
++import android.graphics.RadialGradient
++import android.graphics.RectF
++import android.graphics.Shader
++import androidx.core.graphics.ColorUtils
++import kotlin.math.PI
++import kotlin.math.cos
++import kotlin.math.sin
++
++/**
++ * A move's button: a cut crystal of its type's colour with the type in a stone, to go with the Mega
++ * Evolution button. What doesn't move is recorded once and played back, which spares slower phones.
++ */
++class AlizeAttack(private val menu: AlizeBattleMenu) {
++    /** What a button says; [effect] is null when it can't be known. */
++    data class Face(
++        val type: Int, val colour: Int, val name: String, val pp: Int, val full: Int, val effect: Float?
++    )
++
++    private class Kept(val face: Face, val place: RectF) {
++        val back = Picture()
++        val front = Picture()
++    }
++
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        strokeJoin = Paint.Join.ROUND
++        strokeCap = Paint.Cap.ROUND
++    }
++    private val path = Path()
++    private val clip = Path()
++    private val box = RectF()
++    private val kept = arrayOfNulls<Kept>(4)
++
++    private fun mix(a: Int, b: Int, t: Float) = ColorUtils.blendARGB(a, b, t)
++    private fun fade(c: Int, a: Float) = ColorUtils.setAlphaComponent(c, (a * 255).toInt().coerceIn(0, 255))
++
++    private fun fill(color: Int) {
++        paint.style = Paint.Style.FILL
++        paint.shader = null
++        paint.color = color
++    }
++
++    private fun stroke(color: Int, width: Float) {
++        paint.style = Paint.Style.STROKE
++        paint.shader = null
++        paint.strokeWidth = width
++        paint.color = color
++    }
++
++    private fun shade(s: Shader) {
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = s
++    }
++
++    private fun down(top: Float, bottom: Float, at: FloatArray, vararg colours: Int) =
++        LinearGradient(0f, top, 0f, bottom, colours, at, Shader.TileMode.CLAMP)
++
++    /** The crystal's outline, larger all round by [g]. */
++    private fun slab(p: Path, r: RectF, g: Float) {
++        p.rewind()
++        p.moveTo(r.left + CUT - g * 0.3f, r.top - g)
++        p.lineTo(r.right - CUT + g * 0.3f, r.top - g)
++        p.lineTo(r.right + g, r.centerY())
++        p.lineTo(r.right - CUT + g * 0.3f, r.bottom + g)
++        p.lineTo(r.left + CUT - g * 0.3f, r.bottom + g)
++        p.lineTo(r.left - g, r.centerY())
++        p.close()
++    }
++
++    private fun slant(c: Canvas, r: RectF, x: Float, w: Float, lean: Float, color: Int) {
++        path.rewind()
++        path.moveTo(x + lean, r.top)
++        path.lineTo(x + w + lean, r.top)
++        path.lineTo(x + w, r.bottom)
++        path.lineTo(x, r.bottom)
++        path.close()
++        fill(color)
++        c.drawPath(path, paint)
++    }
++
++    private fun back(c: Canvas, r: RectF, f: Face) {
++        val base = f.colour
++        val hot = mix(base, Color.WHITE, 0.45f)
++        c.save()
++        c.translate(0f, 2.2f)
++        slab(path, r, 0.8f)
++        fill(mix(base, Color.BLACK, 0.78f))
++        paint.setShadowLayer(3.5f, 0f, 1f, 0xA0020A14.toInt())
++        c.drawPath(path, paint)
++        paint.clearShadowLayer()
++        c.restore()
++        slab(clip, r, 0f)
++        shade(
++            LinearGradient(
++                r.left, 0f, r.right, 0f,
++                intArrayOf(mix(base, Color.WHITE, 0.1f), base, mix(base, NIGHT, 0.62f)),
++                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
++            )
++        )
++        c.drawPath(clip, paint)
++        shade(down(r.top, r.bottom, floatArrayOf(0f, 0.46f, 0.5f, 1f), 0x42FFFFFF, 0x05FFFFFF, 0x1A000000, 0x57000000))
++        c.drawPath(clip, paint)
++        paint.shader = null
++        c.save()
++        c.clipPath(clip)
++        menu.typeIcon(c, f.type, r.right - 20f, r.centerY(), 17f, 0x21FFFFFF)
++        slant(c, r, r.left + 30f, 15f, 14f, 0x21FFFFFF)
++        slant(c, r, r.left + 52f, 5f, 14f, 0x17FFFFFF)
++        slant(c, r, r.left + 68f, 10f, 14f, 0x1AFFFFFF)
++        c.restore()
++        slab(path, r, 0.4f)
++        stroke(Color.WHITE, 1.6f)
++        paint.shader = down(r.top, r.bottom, floatArrayOf(0f, 0.5f, 1f), mix(hot, Color.WHITE, 0.55f), hot, base)
++        c.drawPath(path, paint)
++        slab(path, r, -1.8f)
++        stroke(0x52FFFFFF, 0.5f)
++        c.drawPath(path, paint)
++    }
++
++    private fun stone(c: Canvas, r: RectF, f: Face) {
++        val base = f.colour
++        val x = r.left + STONE
++        val y = r.centerY()
++        fill(0xFF26324C.toInt())
++        c.drawCircle(x, y, RING, paint)
++        shade(
++            down(
++                y - RING, y + RING, floatArrayOf(0f, 0.4f, 0.75f, 1f), Color.WHITE, 0xFFC9D6EA.toInt(),
++                0xFF7486A6.toInt(), 0xFFE8F0FF.toInt()
++            )
++        )
++        c.drawCircle(x, y, RING - 0.6f, paint)
++        fill(mix(base, Color.BLACK, 0.75f))
++        c.drawCircle(x, y, RING - 2.8f, paint)
++        val q = RING - 3.4f
++        shade(
++            RadialGradient(
++                x - q * 0.35f, y - q * 0.45f, q * 1.5f,
++                intArrayOf(mix(base, Color.WHITE, 0.75f), mix(base, Color.WHITE, 0.15f), mix(base, NIGHT, 0.6f)),
++                floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP
++            )
++        )
++        c.drawCircle(x, y, q, paint)
++        paint.shader = null
++        menu.typeIcon(c, f.type, x, y + 0.9f, 6.4f, fade(mix(base, Color.BLACK, 0.7f), 0.8f))
++        menu.typeIcon(c, f.type, x, y, 6.4f, Color.WHITE)
++        fill(0x57FFFFFF)
++        box.set(x - 1f - q * 0.66f, y - q * 0.84f, x - 1f + q * 0.66f, y - q * 0.2f)
++        c.drawOval(box, paint)
++    }
++
++    private fun front(c: Canvas, r: RectF, f: Face) {
++        stone(c, r, f)
++        val y = r.centerY()
++        val dark = mix(f.colour, 0xFF08021C.toInt(), 0.8f)
++        val x = r.left + STONE + RING + 4.4f
++        menu.write(c, f.name, x, y - 0.6f, 11.6f, r.right - 9f - x, dark)
++        val ink = when {
++            f.pp == 0 -> 0xFFFFB0B0.toInt()
++            f.pp * 4 <= f.full -> 0xFFFFE07A.toInt()
++            else -> 0xFFF2F6FF.toInt()
++        }
++        menu.write(c, "${f.pp}/${f.full}", x, y + 10.6f, 8.6f, 26f, dark, ink)
++        // What is left, as a gauge
++        val from = x + 28f
++        val wide = 23f
++        fill(fade(dark, 0.85f))
++        box.set(from, y + 5.2f, from + wide, y + 9.4f)
++        c.drawRoundRect(box, 2.1f, 2.1f, paint)
++        if (f.pp > 0 && f.full > 0) {
++            val part = (f.pp / f.full.toFloat()).coerceAtMost(1f)
++            fill(if (f.pp * 4 <= f.full) ink else mix(f.colour, Color.WHITE, 0.82f))
++            box.set(from + 0.7f, y + 5.9f, from + 0.7f + ((wide - 1.4f) * part).coerceAtLeast(2.8f), y + 8.7f)
++            c.drawRoundRect(box, 1.4f, 1.4f, paint)
++        }
++        f.effect?.let { mark(c, r.right - 14.5f, y + 7f, it, dark) }
++    }
++
++    /** Two golden arrows up: super effective; one down: not very; a cross: no effect. */
++    private fun mark(c: Canvas, x: Float, y: Float, by: Float, dark: Int) {
++        if (by == 1f) return
++        path.rewind()
++        when {
++            by == 0f -> {
++                path.moveTo(x - 2.7f, y - 2.7f)
++                path.lineTo(x + 2.7f, y + 2.7f)
++                path.moveTo(x + 2.7f, y - 2.7f)
++                path.lineTo(x - 2.7f, y + 2.7f)
++            }
++            by < 1f -> {
++                path.moveTo(x - 3.4f, y - 1.7f)
++                path.lineTo(x, y + 1.7f)
++                path.lineTo(x + 3.4f, y - 1.7f)
++            }
++            else -> for (k in 0 until 2) {
++                val at = y + 3f - k * 3.4f
++                path.moveTo(x - 3.4f, at)
++                path.lineTo(x, at - 3.4f)
++                path.lineTo(x + 3.4f, at)
++            }
++        }
++        stroke(dark, 3.2f)
++        c.drawPath(path, paint)
++        stroke(if (by > 1f) AlizeBattleMenu.GOLD else 0xFFDCE6F4.toInt(), 1.6f)
++        c.drawPath(path, paint)
++    }
++
++    /** At rest, wherever it is asked for: a Pokémon's page has its moves too. */
++    fun still(c: Canvas, r: RectF, f: Face) {
++        back(c, r, f)
++        front(c, r, f)
++    }
++
++    /** In the battle's menu, [i]th of four; [on] goes from 0 to 1 as it is picked; [now] in seconds. */
++    fun draw(c: Canvas, i: Int, r: RectF, f: Face, on: Float, now: Float) {
++        val k = kept[i]?.takeIf { it.face == f && it.place == r } ?: Kept(f, RectF(r)).also {
++            back(it.back.beginRecording(WIDE, HIGH), r, f)
++            it.back.endRecording()
++            front(it.front.beginRecording(WIDE, HIGH), r, f)
++            it.front.endRecording()
++            kept[i] = it
++        }
++        val hot = mix(f.colour, Color.WHITE, 0.45f)
++        c.save()
++        val size = 1f + 0.03f * on
++        c.scale(size, size, r.centerX(), r.centerY())
++        if (on > 0f) {
++            slab(path, r, 1f)
++            for (w in 0 until 3) {
++                stroke(fade(hot, GLOW_ALPHA[w] * on), GLOW[w])
++                c.drawPath(path, paint)
++            }
++        }
++        c.drawPicture(k.back)
++        slab(clip, r, 0f)
++        c.save()
++        c.clipPath(clip)
++        if (on > 0f) slant(c, r, r.left - 200f, 400f, 0f, fade(Color.WHITE, 0.08f * on))
++        if (!AlizeLook.calm) {
++            drift(c, i, r, f.type, mix(hot, Color.WHITE, 0.5f), on, now)
++            if (on > 0f) slant(c, r, r.left - 33f + now * 0.7f % 1f * 170f, 9f, 13f, fade(Color.WHITE, 0.38f * on))
++        }
++        c.restore()
++        if (on > 0f) {
++            val shine = IntArray(9) {
++                mix(AlizeBattleMenu.GOLD, Color.WHITE, (0.5f + 0.5f * sin(it * 0.785f - now * 5f)) * 0.85f)
++            }
++            slab(path, r, 0.8f)
++            stroke(Color.WHITE, 4.6f)
++            paint.shader = LinearGradient(r.left, 0f, r.right, 0f, shine, null, Shader.TileMode.CLAMP)
++            paint.alpha = (90 * on).toInt()
++            c.drawPath(path, paint)
++            paint.strokeWidth = 2.4f
++            paint.alpha = (255 * on).toInt()
++            c.drawPath(path, paint)
++            paint.shader = null
++            rays(c, r, mix(hot, Color.WHITE, 0.35f), on, now)
++        }
++        c.drawPicture(k.front)
++        if (on > 0f) { // its ring turns to gold
++            val x = r.left + STONE
++            val y = r.centerY()
++            stroke(fade(0xFF5A3604.toInt(), on), 3.4f)
++            c.drawCircle(x, y, RING - 1.1f, paint)
++            stroke(Color.WHITE, 2.4f)
++            paint.shader = down(
++                y - RING, y + RING, floatArrayOf(0f, 0.4f, 0.75f, 1f), 0xFFFFF8D0.toInt(), AlizeBattleMenu.GOLD,
++                0xFFC07A10.toInt(), 0xFFFFE08A.toInt()
++            )
++            paint.alpha = (255 * on).toInt()
++            c.drawCircle(x, y, RING - 1.3f, paint)
++            paint.shader = null
++        }
++        c.restore()
++    }
++
++    private fun rays(c: Canvas, r: RectF, color: Int, on: Float, now: Float) {
++        val x = r.left + STONE
++        val y = r.centerY()
++        path.rewind()
++        for (k in 0 until 12) {
++            val a = k * PI.toFloat() / 6 + now * 0.7f
++            val far = RING + ((if (k % 2 == 1) 8f else 5f) + sin(now * 4f + k)) * on
++            path.moveTo(x + cos(a - 0.12f) * (RING - 2f), y + sin(a - 0.12f) * (RING - 2f))
++            path.lineTo(x + cos(a) * far, y + sin(a) * far)
++            path.lineTo(x + cos(a + 0.12f) * (RING - 2f), y + sin(a + 0.12f) * (RING - 2f))
++            path.close()
++        }
++        fill(fade(color, 0.85f * on))
++        c.drawPath(path, paint)
++    }
++
++    /** What the move is made of, going through the crystal: flames rise, drops fall, the rest blows by. */
++    private fun drift(c: Canvas, i: Int, r: RectF, type: Int, color: Int, on: Float, now: Float) {
++        val h = r.height()
++        val rises = type in RISING
++        val falls = type in FALLING
++        for (k in 0 until if (on > 0.5f) 8 else 4) {
++            // Each speed divides the clock's loop evenly enough not to be seen
++            val t = (now * (if (on > 0.5f) 0.32f else 0.14f) + k * 0.2137f + i * 0.31f) % 1f
++            var x = r.left + 30f + (k * 41.3f + i * 17f) % (r.width() - 32f)
++            val y = when {
++                rises -> r.bottom + 3f - t * (h + 8f)
++                falls -> r.top - 3f + t * (h + 8f)
++                else -> {
++                    x = r.left + 24f + (t + k * 0.11f) % 1f * (r.width() - 26f)
++                    r.centerY() + 9f * sin(now * 1.3f + k * 2)
++                }
++            }
++            c.save()
++            c.translate(x, y)
++            c.rotate((now * 69f + k * 57f) % 360f * (if (type in TURNING) 1f else 0.08f))
++            menu.typeIcon(c, type, 0f, 0f, 2.2f + k % 3 * 0.7f, fade(color, (0.42f + 0.33f * on) * sin(PI.toFloat() * t)))
++            c.restore()
++        }
++    }
++
++    /** The move is launched: a flash, a wave of light and a burst of what it is made of; [u] from 0 to 1. */
++    fun burst(c: Canvas, r: RectF, type: Int, colour: Int, u: Float) {
++        val left = 1f - u
++        val far = 1f - left * left * left
++        val hot = mix(colour, Color.WHITE, 0.4f)
++        slab(path, r, 0f)
++        fill(fade(Color.WHITE, 0.85f * left * left))
++        c.drawPath(path, paint)
++        slab(path, r, 16f * far)
++        stroke(fade(hot, left), 4f * left + 0.4f)
++        c.drawPath(path, paint)
++        for (k in 0 until 20) {
++            val a = k * 0.571f
++            val q = (26f + k * 37 % 46) * far
++            c.save()
++            c.translate(r.centerX() + cos(a) * q * 1.35f, r.centerY() + sin(a) * q * 0.8f)
++            c.rotate((a + u * 3f) * 57.3f)
++            menu.typeIcon(c, type, 0f, 0f, (3f + k % 3 * 1.6f) * (1f - u * 0.6f), fade(hot, left))
++            c.restore()
++        }
++    }
++
++    companion object {
++        private const val WIDE = 400
++        private const val HIGH = 240
++        private const val CUT = 11f
++        private const val STONE = 17f
++        private const val RING = 13.2f
++        private const val NIGHT = 0xFF0A0430.toInt()
++        private val GLOW = floatArrayOf(13f, 9f, 6f)
++        private val GLOW_ALPHA = floatArrayOf(0.10f, 0.14f, 0.20f)
++
++        // By type, 0 Normal ... 17 Fairy
++        private val RISING = setOf(1, 3, 7, 9, 12, 15, 16, 17)
++        private val FALLING = setOf(4, 5, 10, 14)
++        private val TURNING = setOf(0, 5, 8, 11, 14)
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt
 new file mode 100644
 index 0000000..31e34f1
@@ -38147,10 +38519,10 @@ index 0000000..bdf759a
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..32ff0fa
+index 0000000..b1744fa
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1205 @@
+@@ -0,0 +1,1184 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -38343,6 +38715,11 @@ index 0000000..32ff0fa
 +    private var megaOn = false
 +    private var megaAt = 0L // chosen, or not any more, since
 +    private val megaArt = AlizeMega(context, this)
++    private val attacks = AlizeAttack(this)
++    private var launchedAt = 0L // the last move sent, for its burst of light
++    private val launchPlace = RectF()
++    private var launchType = 0
++    private var launchColour = 0
 +
 +    private fun toggleMega() {
 +        megaOn = !megaOn
@@ -38667,6 +39044,13 @@ index 0000000..32ff0fa
 +            if (i == BAG || i == TEAM) openGamePage()
 +        } else {
 +            lastMove[activeKey] = i
++            val move = current()?.moves?.getOrNull(i)
++            if (move != null && move.pp > 0 && !AlizeLook.calm) {
++                place(i, launchPlace)
++                launchType = shapeOf(move)
++                launchColour = TYPE_COLOURS[launchType]
++                launchedAt = SystemClock.uptimeMillis()
++            }
 +            // The game's list goes left to right, then down; on the diamond the first is on top
 +            // and the others follow clockwise, as in the Ultra Sun menu.
 +            tap(MOVE_X[i % 2], MOVE_Y[i / 2])
@@ -38716,23 +39100,24 @@ index 0000000..32ff0fa
 +
 +    private fun place(i: Int, out: RectF) {
 +        val moves = drawn == MOVES
-+        val w = if (moves) 96f else 84f
-+        val h = if (moves) 30f else 26f
++        val w = if (moves) 106f else 84f
++        val h = if (moves) 31f else 26f
 +        val x = if (moves) 277f else 290f
-+        val y = if (moves) 190f else 198f
++        val y = if (moves) 189f else 198f
++        val gap = if (moves) 3f else 2f
 +        when (i) {
-+            0 -> out.set(x - w / 2, y - h / 2 - 2 - h, x + w / 2, y - h / 2 - 2)
-+            1 -> out.set(x + 2, y - h / 2, x + 2 + w, y + h / 2)
-+            2 -> out.set(x - w / 2, y + h / 2 + 2, x + w / 2, y + h / 2 + 2 + h)
-+            else -> out.set(x - 2 - w, y - h / 2, x - 2, y + h / 2)
++            0 -> out.set(x - w / 2, y - h / 2 - gap - h, x + w / 2, y - h / 2 - gap)
++            1 -> out.set(x + gap, y - h / 2, x + gap + w, y + h / 2)
++            2 -> out.set(x - w / 2, y + h / 2 + gap, x + w / 2, y + h / 2 + gap + h)
++            else -> out.set(x - gap - w, y - h / 2, x - gap, y + h / 2)
 +        }
 +    }
 +
 +    private fun placeOther(id: Int, out: RectF) {
 +        when (id) {
-+            BACK -> out.set(329f, 213f, 375f, 230f)
++            BACK -> out.set(338f, 214f, 384f, 231f)
 +            MEGA -> out.set(AlizeMega.LEFT, AlizeMega.TOP, AlizeMega.RIGHT, AlizeMega.BOTTOM)
-+            else -> out.set(232f, 122f, 322f, 137f)
++            else -> out.set(232f, 120f, 322f, 135f)
 +        }
 +    }
 +
@@ -38915,9 +39300,12 @@ index 0000000..32ff0fa
 +        val since = (now - changedAt).toFloat()
 +        val showing = page != NONE
 +        val veil = if (showing) (since / 160f).coerceIn(0f, 1f) else 1f - (since / 120f).coerceIn(0f, 1f)
-+        if (!showing && veil <= 0f) return
++        val launch = (now - launchedAt) / LAUNCH_MS
++        val launching = launchedAt != 0L && launch < 1f
++        if (!showing && veil <= 0f && !launching) return
 +        val grand = grandAt == changedAt && showing && since < GRAND_MS
-+        var moving = if (showing) since < 330f || grand else true
++        val crystals = drawn == MOVES && showing && !AlizeLook.calm
++        var moving = if (showing) since < (if (crystals) 620f else 330f) || grand else true
 +
 +        canvas.save()
 +        val scale = width / (RIGHT - LEFT)
@@ -38975,17 +39363,21 @@ index 0000000..32ff0fa
 +                val size = 0.55f + 0.45f * spring(t)
 +                canvas.scale(size, size, box.centerX(), box.centerY())
 +                if (t <= 0f) canvas.clipRect(0f, 0f, 0f, 0f)
++            } else if (crystals && since < 620f) { // the moves come from the four sides too, quicker
++                val left = 1f - spring(((since - i * 60f) / 400f).coerceIn(0f, 1f))
++                canvas.translate(FROM_X[i] * left, FROM_Y[i] * left)
 +            } else if (showing) { // each button slides in from the corner, one just after the other
 +                val t = ease(((since - i * 35f) / 220f).coerceIn(0f, 1f))
 +                canvas.translate((1f - t) * 26f, (1f - t) * 8f)
 +            }
 +            if (pressed == i) canvas.scale(0.95f, 0.95f, box.centerX(), box.centerY())
-+            if (drawn == COMMANDS) drawCommand(canvas, i) else member?.let { drawMove(canvas, i, it) }
++            if (drawn == COMMANDS) drawCommand(canvas, i) else member?.let { drawMove(canvas, i, it, lit(i, now), now % 1_000_000L / 1000f) }
 +            canvas.restore()
 +        }
 +
-+        // The gold ring glides from one button to the next
-+        if (showing && present(cursor) && (!grand || since > 480f)) {
++        if (drawn == MOVES && now - glideAt < 160L) moving = true
++        // The gold ring glides from one button to the next; a move's crystal has its own
++        if (drawn == COMMANDS && showing && present(cursor) && (!grand || since > 480f)) {
 +            val t = ease(((now - glideAt) / 120f).coerceIn(0f, 1f))
 +            if (t < 1f) moving = true
 +            place(glideFrom, box)
@@ -39023,9 +39415,10 @@ index 0000000..32ff0fa
 +            }
 +        }
 +        canvas.restoreToCount(whole)
++        if (launching) attacks.burst(canvas, launchPlace, launchType, launchColour, launch.coerceAtLeast(0f))
 +        canvas.restore()
 +        if (moving || (mega && drawn == MOVES && now - megaAt < 800L)) postInvalidateOnAnimation()
-+        else beat.next(if (mega && drawn == MOVES) 25L else 40L)
++        else beat.next(if (drawn == MOVES) 25L else 40L)
 +    }
 +
 +    private fun drawCommand(c: Canvas, i: Int) {
@@ -39047,7 +39440,7 @@ index 0000000..32ff0fa
 +    fun paintMove(c: Canvas, place: RectF, i: Int, member: Member): Boolean {
 +        if ((member.moves.getOrNull(i)?.id ?: 0) == 0) return false
 +        box.set(place)
-+        drawMove(c, i, member)
++        attacks.still(c, box, face(member.moves[i]))
 +        return true
 +    }
 +
@@ -39058,68 +39451,25 @@ index 0000000..32ff0fa
 +        return (table[m.level + 1] - m.exp).takeIf { it > 0 }
 +    }
 +
-+    private fun drawMove(c: Canvas, i: Int, member: Member) {
-+        val move = member.moves[i]
-+        val type = types.getOrElse(move.id) { 1 }.coerceIn(1, 18) - 1
-+        val base = if (move.pp == 0) 0xFF6E7A8C.toInt() else TYPE_COLOURS[type]
-+        val r = RectF(box)
-+        val h = r.height()
-+        pill(c, r, base, i == cursor)
-+        // The type's symbol, large and quiet, cropped by the right end
-+        c.save()
-+        clip.rewind()
-+        clip.addRoundRect(r, h / 2, h / 2, Path.Direction.CW)
-+        c.clipPath(clip)
-+        val tone = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(base, Color.BLACK, 0.3f), 0x90)
-+        typeIcon(c, type, r.right - h * 0.62f, r.centerY(), h * 0.62f, tone)
-+        c.restore()
-+        // and small on a disc at the left
-+        fill(ColorUtils.setAlphaComponent(ColorUtils.blendARGB(base, Color.BLACK, 0.43f), 0xC0))
-+        c.drawCircle(r.left + h / 2 + 0.5f, r.centerY(), h / 2 - 3.5f, paint)
-+        typeIcon(c, type, r.left + h / 2 + 0.5f, r.centerY(), h * 0.21f, Color.WHITE)
-+
-+        val x = r.left + h + 2f
-+        val dark = ColorUtils.blendARGB(base, Color.BLACK, 0.6f)
-+        val name = names.getOrNull(move.id)?.ifEmpty { null } ?: "#${move.id}"
-+        write(c, name, x, r.top + 14f, 12.4f, r.right - 9f - x, dark)
-+        val pp = when {
-+            move.pp == 0 -> 0xFFFFB0B0.toInt()
-+            move.pp * 4 <= move.full -> 0xFFFFE07A.toInt()
-+            else -> 0xFFF2F6FF.toInt()
-+        }
-+        write(c, "PP ${move.pp}/${move.full}", x, r.top + 24.6f, 9.4f, r.right - 24f - x, dark, pp)
-+        effect(move)?.let { effectMark(c, r.right - 14f, r.top + 21.4f, 4.6f, it, base) }
++    /** How much the [i]th move is lit, from 0 to 1, as the choice goes from one to the next. */
++    private fun lit(i: Int, now: Long): Float {
++        val t = ease(((now - glideAt) / 140f).coerceIn(0f, 1f))
++        return if (i == cursor) (if (glideFrom == cursor) 1f else t) else if (i == glideFrom) 1f - t else 0f
 +    }
 +
-+    /** A ring: normal; with a dot: super effective; a triangle: not very; a cross: no effect. */
-+    private fun effectMark(c: Canvas, x: Float, y: Float, r: Float, by: Float, base: Int) {
-+        fill(ColorUtils.setAlphaComponent(ColorUtils.blendARGB(base, Color.BLACK, 0.5f), 0xD0))
-+        c.drawCircle(x, y, r + 1.4f, paint)
-+        val ink = if (by > 1f) GOLD else Color.WHITE
-+        val u = r * 0.72f
-+        when {
-+            by == 0f -> {
-+                stroke(ink, 1.3f)
-+                c.drawLine(x - u * 0.7f, y - u * 0.7f, x + u * 0.7f, y + u * 0.7f, paint)
-+                c.drawLine(x + u * 0.7f, y - u * 0.7f, x - u * 0.7f, y + u * 0.7f, paint)
-+            }
-+            by < 1f -> {
-+                path.rewind()
-+                path.moveTo(x, y - u)
-+                path.lineTo(x + u * 0.92f, y + u * 0.62f)
-+                path.lineTo(x - u * 0.92f, y + u * 0.62f)
-+                path.close()
-+                stroke(ink, 1.1f)
-+                c.drawPath(path, paint)
-+            }
-+            else -> {
-+                ring(c, x, y, u + 0.4f, 1.1f, ink)
-+                if (by > 1f) {
-+                    fill(ink)
-+                    c.drawCircle(x, y, u * 0.42f, paint)
-+                }
-+            }
-+        }
++    private fun shapeOf(move: Move) = types.getOrElse(move.id) { 1 }.coerceIn(1, 18) - 1
++
++    private fun face(move: Move): AlizeAttack.Face {
++        val type = shapeOf(move)
++        return AlizeAttack.Face(
++            type, if (move.pp == 0) 0xFF6E7A8C.toInt() else TYPE_COLOURS[type],
++            names.getOrNull(move.id)?.ifEmpty { null } ?: "#${move.id}", move.pp, move.full, effect(move)
++        )
++    }
++
++    private fun drawMove(c: Canvas, i: Int, member: Member, on: Float, now: Float) {
++        val move = member.moves.getOrNull(i) ?: return
++        attacks.draw(c, i, RectF(box), face(move), on, now)
 +    }
 +
 +    // Touch: only on the buttons, so the pad's own ones around them keep working
@@ -39185,6 +39535,7 @@ index 0000000..32ff0fa
 +        const val NONE = 0
 +        const val COMMANDS = 1
 +        private const val GRAND_MS = 800f
++        private const val LAUNCH_MS = 650f
 +        private val FROM_X = floatArrayOf(0f, 95f, 0f, -110f)
 +        private val FROM_Y = floatArrayOf(-85f, 0f, 60f, 0f)
 +        const val MOVES = 2
