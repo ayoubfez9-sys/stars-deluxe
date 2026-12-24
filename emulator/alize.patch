@@ -3778,10 +3778,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..58fa513 100644
+index 8cb95dd..aeffd05 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,117 @@ object NativeLibrary {
+@@ -241,6 +241,120 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3828,6 +3828,9 @@ index 8cb95dd..58fa513 100644
 +
 +    /** Whether the game may write in other letters than the Latin ones. */
 +    external fun gameAllScripts(all: Boolean)
++
++    /** Reads one of the game's pictures out of [every]. */
++    external fun eyesPace(every: Int)
 +
 +    /** How wide the main screen is for its height; more than 5/3 widens the game's view too. */
 +    external fun pictureShape(ratio: Float)
@@ -7431,10 +7434,10 @@ index 0000000..12a90df
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 new file mode 100644
-index 0000000..682b87c
+index 0000000..8405bf4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
-@@ -0,0 +1,210 @@
+@@ -0,0 +1,217 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7498,6 +7501,13 @@ index 0000000..682b87c
 +        if (fits(pages[page], first, second, width)) return
 +        val next = (page + 1 until pages.size).firstOrNull { fits(pages[it], first, second, width) }
 +        if (next != null) page = next else if (steady > (if (mark) 14 else 50)) wrong = true
++    }
++
++    /** To the next page, when the game's own can't be followed; false on the last one. */
++    fun turn(): Boolean {
++        if (page >= pages.size - 1) return false
++        page++
++        return true
 +    }
 +
 +    /** What is written so far, [first] and [second], can be the start of one of the pages. */
@@ -8641,10 +8651,10 @@ index 0000000..f18feca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..8049a9e
+index 0000000..458d8f8
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1272 @@
+@@ -0,0 +1,1307 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8745,7 +8755,31 @@ index 0000000..8049a9e
 +    /** Pictures are read before they are shown. */
 +    @Volatile var early = false
 +        private set
-+    val delay get() = if (early) DELAY else 0
++    val delay get() = if (early) wait else 0
++
++    // How long a picture is held back: more on a phone that needs more to read one
++    @Volatile private var wait = DELAY
++    private var pace = 1
++    private var late = 0f // how long after it was drawn a picture is read, in ms
++    private var measuredAt = 0L
++
++    /** On the reader's thread, for each picture. */
++    private fun measure(lag: Float) {
++        late = if (late == 0f) lag else late * 0.92f + lag * 0.08f
++        val now = SystemClock.uptimeMillis()
++        if (now - measuredAt < 1500L) return
++        measuredAt = now
++        if (late < wait - 12f) return
++        if (pace == 1) {
++            pace = 2 // half of them are enough
++            NativeLibrary.eyesPace(pace)
++        } else if (wait < MOST_DELAY) {
++            wait = (late.toInt() + 24).coerceIn(wait + 8, MOST_DELAY)
++            NativeLibrary.eyesOpen(true, wait)
++        }
++        note("a slow phone: ${late.toInt()} ms, one in $pace, held $wait ms")
++        late = 0f
++    }
 +
 +    /** Battles are looked at often, the field less so until something is up. */
 +    @Volatile var battle = false
@@ -8811,7 +8845,8 @@ index 0000000..8049a9e
 +    }
 +
 +    private fun lookEarly() {
-+        NativeLibrary.eyesOpen(true, DELAY)
++        NativeLibrary.eyesPace(pace)
++        NativeLibrary.eyesOpen(true, wait)
 +        val me = thread(start = false, name = "AlizeEyes", priority = Thread.MAX_PRIORITY) {
 +            val both = IntArray(720 * 240)
 +            var idle = 0
@@ -8830,7 +8865,10 @@ index 0000000..8049a9e
 +                        stride = 720
 +                        read()
 +                    }
-+                    if (worker === Thread.currentThread()) arrived.add(Due(time + DELAY, seen))
++                    if (worker === Thread.currentThread()) {
++                        arrived.add(Due(time + wait, seen))
++                        measure((SystemClock.uptimeMillis() - time).toFloat())
++                    }
 +                } catch (e: Exception) {
 +                    note("reader: $e")
 +                }
@@ -8877,7 +8915,7 @@ index 0000000..8049a9e
 +        due.clear()
 +        told = null
 +        changed(NOTHING)
-+        NativeLibrary.eyesOpen(true, DELAY)
++        NativeLibrary.eyesOpen(true, wait)
 +        arrivedAt = now
 +        shownThen = NativeLibrary.eyesShown()
 +        if (++stalls > 3) { // from the surface then, until some come again
@@ -8943,10 +8981,16 @@ index 0000000..8049a9e
 +        val frame = view.holder.surfaceFrame
 +        val both = sideBySide
 +        val across = if (both) 720 else 400
-+        val unit = minOf(frame.width() / across.toFloat(), frame.height() / 240f)
-+        val left = ((frame.width() - across * unit) / 2).toInt()
++        // 16:9 makes the main screen longer
++        val long = if (!both && AlizeSelect.wide(surface.context)) {
++            minOf(16f / 9f, maxOf(5f / 3f, frame.width() / frame.height().toFloat())) * 3f / 5f
++        } else {
++            1f
++        }
++        val unit = minOf(frame.width() / (across * long), frame.height() / 240f)
++        val left = ((frame.width() - across * unit * long) / 2).toInt()
 +        val top = ((frame.height() - 240 * unit) / 2).toInt()
-+        val area = Rect(left, top, left + (across * unit).toInt(), top + (240 * unit).toInt())
++        val area = Rect(left, top, left + (across * unit * long).toInt(), top + (240 * unit).toInt())
 +        busy = true
 +        busySince = SystemClock.uptimeMillis()
 +        try {
@@ -9898,6 +9942,7 @@ index 0000000..8049a9e
 +        private const val EXP_END = 133
 +        /** How long a picture is held back to be read: two of the game's at most, and the drawing. */
 +        private const val DELAY = 64
++        private const val MOST_DELAY = 112
 +        private const val LINGER = 34L
 +        const val LOW_BAND = 212
 +        private val ITEM_Y = listOf(134, 164, 194, 224)
@@ -10762,10 +10807,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..e9e4825
+index 0000000..b5fe18a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1402 @@
+@@ -0,0 +1,1450 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -10981,6 +11026,59 @@ index 0000000..e9e4825
 +        said.forEach { if (it.age < 20000L) menu.heard(it.raw) }
 +        if (!menu.inBattle) battleAt = 0L
 +        else said.firstOrNull { menu.asks(it.raw) }?.let { battleAt = it.at }
++        val time = SystemClock.uptimeMillis()
++        val now = battleSource()
++        if (now?.raw.orEmpty() != battleRaw) {
++            battleRaw = now?.raw.orEmpty()
++            battleRawAt = time - (now?.age ?: 0L)
++        }
++        // By themselves too: the pictures may be late, or not come
++        if (menu.inBattle) showTexts(lastSeen, false)
++    }
++
++    private var battleRaw = "" // the last message of the battle, and since when it is there
++    private var battleRawAt = 0L
++    private var bandSeenAt = 0L
++    private var lastSeen: AlizePlates.Seen? = null
++
++    /** Where the battle writes; before its first question, what is new and about someone in it. */
++    private fun battleSource(): AlizeMessage.Source? =
++        if (!menu.inBattle) null
++        else if (battleAt != 0L) said.firstOrNull { it.at == battleAt }
++        else said.firstOrNull { s -> s.age < 1200L && menu.names().any { it.length > 2 && it in s.raw } }
++
++    /**
++     * The battle's band: as it is in the picture; or, when a message is there and no band was seen for
++     * it, or it was lost before it could be written, one of our own for as long as it takes to read.
++     */
++    private fun battleBand(now: AlizePlates.Seen?): AlizePlates.TextBox? {
++        val time = SystemClock.uptimeMillis()
++        now?.band?.let {
++            bandSeenAt = time
++            return it
++        }
++        if (!menu.inBattle || battleRaw.isBlank() || menu.asks(battleRaw) || gamePage != AlizeBattleMenu.NONE ||
++            pageShown || open || now?.nav == true || now?.frame != null || now?.bubble != null
++        ) {
++            return null
++        }
++        val since = time - battleRawAt
++        val seen = bandSeenAt >= battleRawAt - 40L
++        val long = if (seen) 350L + battleRaw.length * 16L else (1100L + battleRaw.length * 38L).coerceAtMost(6000L)
++        return if (since in (if (seen) 0L else 130L)..long) UNREAD else null
++    }
++
++    private fun showTexts(now: AlizePlates.Seen?, fresh: Boolean) {
++        val band = battleBand(now)
++        when {
++            band != null -> {
++                texts.show(band, AlizeTextView.BAND, said, battleAt, fresh, menu::sideOf, battleSource())
++                if (battleAt == 0L && menu.inBattle) battleAt = texts.source
++            }
++            now?.frame != null ->
++                texts.show(now.frame, AlizeTextView.FRAME, said, 0L, fresh, menu::sideOf)
++            else -> texts.show(now?.bubble, AlizeTextView.BUBBLE, said, 0L, fresh, menu::sideOf)
++        }
 +    }
 +
 +    /** A page with an HD version, which is then shown. */
@@ -11257,15 +11355,8 @@ index 0000000..e9e4825
 +        menu.mega = now.mega && gamePage == AlizeBattleMenu.MOVES
 +        battlePage(now)
 +        showCards()
-+        when {
-+            now.band != null -> {
-+                texts.show(now.band, AlizeTextView.BAND, said, battleAt, now.fresh, menu::sideOf)
-+                if (battleAt == 0L && menu.inBattle) battleAt = texts.source
-+            }
-+            now.frame != null ->
-+                texts.show(now.frame, AlizeTextView.FRAME, said, 0L, now.fresh, menu::sideOf)
-+            else -> texts.show(now.bubble, AlizeTextView.BUBBLE, said, 0L, now.fresh, menu::sideOf)
-+        }
++        lastSeen = now
++        showTexts(now, now.fresh)
 +
 +        if (!now.menu) menuGone = true
 +        if (now.menu && !dockOpen && menuGone && !open) {
@@ -12081,6 +12172,8 @@ index 0000000..e9e4825
 +        const val MODE_LARGE_SMALL = 2
 +        const val MODE_SIDE_BY_SIDE = 3
 +        private const val LENS_MS = 260L
++        /** A battle's band that no picture showed. */
++        private val UNREAD = AlizePlates.TextBox(10, 390, 196, 239, false, -1, -1, null)
 +        private const val MODE_PAGE = 4 // the bottom screen alone, large; never kept
 +
 +        private val OPTION_VALUES = intArrayOf(
@@ -12915,10 +13008,10 @@ index 0000000..af802df
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..52fed74
+index 0000000..d711cb4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,417 @@
+@@ -0,0 +1,450 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -12960,6 +13053,8 @@ index 0000000..52fed74
 +    private var lostAt = 0L // since when something is written that no text fits
 +    private var written = 0f // letters shown of the page, following the game's
 +    private var drawnAt = 0L
++    private var firm = false // the message is known from its place
++    private var doubted = "" // one that wasn't, all the same
 +    private val refused = HashSet<String>() // don't fit the box that is up
 +    private val read = HashMap<String, AlizeMessage>()
 +
@@ -12979,11 +13074,12 @@ index 0000000..52fed74
 +    /**
 +     * [newBox]: the game's box of the [newKind], as it is in its picture. [texts]: all its messages,
 +     * the last to change first; [likely]: where the one for this box was before, if known.
-+     * [sideOf]: whom a battle's message is about.
++     * [sideOf]: whom a battle's message is about. [sure]: a battle's messages are all in one place, so
++     * what is there is the message, whether the box could be read or not (its first line is -1 then).
 +     */
 +    fun show(
 +        newBox: AlizePlates.TextBox?, newKind: Int, texts: List<AlizeMessage.Source>, likely: Long,
-+        fresh: Boolean, sideOf: (String) -> Int
++        fresh: Boolean, sideOf: (String) -> Int, sure: AlizeMessage.Source? = null
 +    ) {
 +        val now = SystemClock.uptimeMillis()
 +        if (newBox == null) {
@@ -13023,20 +13119,39 @@ index 0000000..52fed74
 +            }
 +            lastInk = ink
 +        }
-+        val here = texts.firstOrNull { it.at == source }
-+        if (message != null && texts.isNotEmpty() && here?.raw != message?.raw) {
++        if (sure != null && sure.raw != doubted) {
++            // The place still has the last message for an instant as the next one's box opens
++            val old = sure.raw == lastRaw && message == null && now - typedAt < 140L && first >= 0
++            if (!old && (message == null || source != sure.at || message?.raw != sure.raw)) {
++                message = AlizeMessage(sure.raw)
++                source = sure.at
++                lastRaw = sure.raw
++                shownPage = -1
++                misfit = 0
++                whose = sideOf(sure.raw)
++            }
++            firm = message != null
++        } else {
++            firm = false
++        }
++        val here = if (firm) null else texts.firstOrNull { it.at == source }
++        if (!firm && message != null && texts.isNotEmpty() && here?.raw != message?.raw) {
 +            message = null
 +            misfit = 0
 +        }
 +        message?.let {
 +            if (first > 0 && fresh) misfit = if (it.canBe(first, second, ::gameWidth)) 0 else misfit + 1
-+            if (misfit > 2 || it.wrong) {
++            if (firm && misfit > 25) { // it is another place after all
++                doubted = it.raw
++                message = null
++                misfit = 0
++            } else if (!firm && (misfit > 2 || it.wrong)) {
 +                refused.add(it.raw)
 +                message = null
 +                misfit = 0
 +            }
 +        }
-+        if (message == null) choose(texts, likely, first, second, now)?.let {
++        if (message == null && (sure == null || sure.raw == doubted)) choose(texts, likely, first, second, now)?.let {
 +            val again = AlizeMessage(it.raw)
 +            message = again
 +            source = it.at
@@ -13092,7 +13207,7 @@ index 0000000..52fed74
 +        // Something is written that isn't in memory as we know it: better the game's than nothing
 +        if (m == null && lostAt != 0L && SystemClock.uptimeMillis() - lostAt > 450L) return
 +        if (m == null && b.first < 0 && SystemClock.uptimeMillis() - openedAt > 1500L) return
-+        if (m != null && m.wrong) return
++        if (m != null && m.wrong && !firm) return
 +        val scale = width / 400f
 +        canvas.save()
 +        canvas.scale(scale, scale)
@@ -13111,7 +13226,7 @@ index 0000000..52fed74
 +        val first = if (inBattle) 209f else if (lines.size > 1) area.top + 23.5f else area.centerY() + 4.6f
 +        if (inBattle) {
 +            battleCard(canvas, lines, shown, if (b.top >= AlizePlates.LOW_BAND) 219f else 211f)
-+        } else if (b.first >= 0) {
++        } else if (b.first >= 0 || firm) {
 +            val size = sizeFor(lines, room) // the same for both lines
 +            var before = 0
 +            lines.forEachIndexed { i, line ->
@@ -13149,6 +13264,17 @@ index 0000000..52fed74
 +                if (gameWidth(line.substring(0, mid)) <= ink + 2f) low = mid else high = mid - 1
 +            }
 +            return low
++        }
++        val unread = b.first < 0 || (firm && (m.wrong || misfit > 3))
++        if (unread) { // in our own time
++            written = minOf(all.toFloat(), written + ((now - drawnAt) / 1000f).coerceIn(0f, 0.05f) * 48f)
++            drawnAt = now
++            if (written >= all && now - changedAt > 900L + all * 40L && m.turn()) {
++                written = 0f
++                shownPage = m.page
++                changedAt = now
++            }
++            return written < all || m.page < m.pages.size - 1
 +        }
 +        val target = when {
 +            m.whole || m.rests || b.mark -> all
@@ -16393,7 +16519,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..3d64b9c 100644
+index 7b45154..833b21f 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -16905,7 +17031,7 @@ index 7b45154..3d64b9c 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1398,310 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1398,322 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -17076,6 +17202,11 @@ index 7b45154..3d64b9c 100644
 +    eyes.wanted = on;
 +}
 +
++void Java_org_citra_citra_1emu_NativeLibrary_eyesPace([[maybe_unused]] JNIEnv* env,
++                                                       [[maybe_unused]] jobject obj, jint every) {
++    AlizeEyes::g_state.every = every;
++}
++
 +jlong Java_org_citra_citra_1emu_NativeLibrary_eyesNext(JNIEnv* env, [[maybe_unused]] jobject obj,
 +                                                       jintArray pixels, jint wait) {
 +    auto& eyes = AlizeEyes::g_state;
@@ -17085,6 +17216,13 @@ index 7b45154..3d64b9c 100644
 +        if (!eyes.ready.wait_for(lock, std::chrono::milliseconds(wait),
 +                                 [&eyes] { return !eyes.pictures.empty(); })) {
 +            return 0;
++        }
++        // The newest: one that waited says what the game no longer shows
++        while (eyes.pictures.size() > 1) {
++            if (eyes.spare.size() < 6) {
++                eyes.spare.push_back(std::move(eyes.pictures.front().pixels));
++            }
++            eyes.pictures.pop_front();
 +        }
 +        picture = std::move(eyes.pictures.front());
 +        eyes.pictures.pop_front();
@@ -38999,10 +39137,10 @@ index 528072c..9573462 100644
      pica/geometry_pipeline.cpp
 diff --git a/src/video_core/alize_eyes.h b/src/video_core/alize_eyes.h
 new file mode 100644
-index 0000000..a12ff1f
+index 0000000..cfab17f
 --- /dev/null
 +++ b/src/video_core/alize_eyes.h
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,81 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -39034,6 +39172,7 @@ index 0000000..a12ff1f
 +struct State {
 +    std::atomic<bool> wanted{false};
 +    std::atomic<int> delay_ms{0};
++    std::atomic<int> every{1}; // one picture out of so many, for a phone that can't follow
 +    std::atomic<u64> shown{0}; // pictures sent to the screen, read or not
 +    std::mutex mutex;
 +    std::condition_variable ready;
@@ -39112,7 +39251,7 @@ index d094b67..74d093c 100644
      if (dirty.CheckClipping()) {
          const auto raw_clip_coef = regs.rasterizer.GetClipCoef();
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
-index 902bf1c..538188c 100644
+index 902bf1c..6bba68f 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 +++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 @@ -9,6 +9,7 @@
@@ -39123,7 +39262,15 @@ index 902bf1c..538188c 100644
  #include "video_core/gpu.h"
  #include "video_core/pica/pica_core.h"
  #include "video_core/renderer_vulkan/renderer_vulkan.h"
-@@ -140,6 +141,7 @@ RendererVulkan::~RendererVulkan() {
+@@ -23,6 +24,7 @@
+ #include "video_core/host_shaders/vulkan_cursor_frag.h"
+ #include "video_core/host_shaders/vulkan_cursor_vert.h"
+ 
++#include <algorithm>
+ #include <vk_mem_alloc.h>
+ #if defined(__APPLE__) && !defined(HAVE_LIBRETRO)
+ #include "common/apple_utils.h"
+@@ -140,6 +142,7 @@ RendererVulkan::~RendererVulkan() {
      scheduler.Finish();
      main_present_window.WaitPresent();
      device.waitIdle();
@@ -39131,7 +39278,7 @@ index 902bf1c..538188c 100644
  
      device.destroyShaderModule(present_vertex_shader);
      for (u32 i = 0; i < PRESENT_PIPELINES; i++) {
-@@ -263,6 +265,15 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+@@ -263,6 +266,18 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
          clear_color.float32[2] = Settings::values.bg_blue.GetValue();
          clear_color.float32[3] = 1.0f;
  
@@ -39141,13 +39288,16 @@ index 902bf1c..538188c 100644
 +        }
 +        if (&window == &main_present_window && AlizeEyes::g_state.wanted) {
 +            const auto now = std::chrono::steady_clock::now();
-+            TakeEyes(now);
++            static u32 turn = 0;
++            if (++turn % static_cast<u32>(std::max(1, AlizeEyes::g_state.every.load())) == 0) {
++                TakeEyes(now);
++            }
 +            frame->present_at = now + std::chrono::milliseconds(AlizeEyes::g_state.delay_ms);
 +        }
          DrawScreens(frame, layout, flipped);
          scheduler.Flush(frame->render_ready);
          window.Present(frame);
-@@ -1158,6 +1169,7 @@ void RendererVulkan::SwapBuffers() {
+@@ -1158,6 +1173,7 @@ void RendererVulkan::SwapBuffers() {
  #endif
  
      const Layout::FramebufferLayout& layout = render_window.GetFramebufferLayout();
@@ -39155,7 +39305,7 @@ index 902bf1c..538188c 100644
      PrepareRendertarget();
      RenderScreenshot();
      isSecondaryWindow = false;
-@@ -1197,6 +1209,126 @@ void RendererVulkan::SwapBuffers() {
+@@ -1197,6 +1213,126 @@ void RendererVulkan::SwapBuffers() {
      EndFrame();
  }
  
