@@ -48,9 +48,9 @@ sleep 25; see 1; a shell cat /data/data/$P/shared_prefs/${P}_preferences.xml; a 
 a shell input tap 135 455; sleep 2; see 2       # the first of the box
 a shell input tap 855 2310; sleep 3; see 3      # to the bank
 a shell input tap 747 189; sleep 3; see 4       # save
-press 1; sleep 10; see 5
+a shell input tap 840 1392; sleep 12; see 5
 a shell input tap 135 1445; sleep 2             # the first of the bank
-a shell input tap 135 1445; sleep 4; see 6      # its page
+a shell input tap 135 1445; sleep 6; see 6      # its page
 a shell ls -la /data/data/$P/files/alize-bank /data/data/$P/files/alize-bank/copies
 a pull "$TITLES/0011c500/data/00000001/main" after/as > /dev/null
 a pull "$TITLES/001b5000/data/00000001/main" after/us > /dev/null
