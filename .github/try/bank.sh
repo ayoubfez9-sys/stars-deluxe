@@ -43,6 +43,7 @@ a shell "chown system:system /data/system/urigrants.xml; chmod 600 /data/system/
 a shell start
 for i in $(seq 1 40); do sleep 3; [ "$(a shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; done
 sleep 15; a shell input keyevent 82
+a shell appops set --uid $P MANAGE_EXTERNAL_STORAGE allow   # asked for in the app's first steps
 a shell cmd locale set-app-locales $P --user 0 --locales fr-FR; a logcat -c
 adb logcat > out/log.txt 2>/dev/null &
 a shell am start -n $P/org.citra.citra_emu.ui.main.MainActivity | tail -1
