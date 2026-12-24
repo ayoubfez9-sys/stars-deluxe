@@ -7048,10 +7048,10 @@ index 0000000..548f6a0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..92378b6
+index 0000000..1819d35
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,590 @@
+@@ -0,0 +1,650 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7185,6 +7185,66 @@ index 0000000..92378b6
 +    }
 +
 +    private fun pictureOf(m: AlizeBattleMenu.Member) = pictures[m.key]?.takeIf { it.pixels != null }
++
++    val ready get() = visibility == VISIBLE && page != NONE
++
++    /** Follows the changes; [active] is who is out, when that is known. */
++    fun track(members: List<AlizeBattleMenu.Member>, active: Long?) {
++        val keys = members.map { it.key }
++        if (keys.isEmpty()) {
++            order.clear()
++            return
++        }
++        if (order.size != keys.size || !order.containsAll(keys)) {
++            order.clear()
++            order.addAll(keys)
++        }
++        val at = order.indexOf(active ?: return)
++        if (at > 0) {
++            order[at] = order[0]
++            order[0] = active
++        }
++    }
++
++    fun inOrder(members: List<AlizeBattleMenu.Member>) =
++        order.mapNotNull { key -> members.firstOrNull { it.key == key } }
++
++    /**
++     * The members in the places of the game's page, as its picture shows them ([slots]: how long the
++     * names are, how full the bars); null unless there is exactly one way to read it. A wrong name
++     * here would send the wrong Pokémon.
++     */
++    fun inPlace(
++        slots: List<AlizePlates.Slot>, members: List<AlizeBattleMenu.Member>,
++        first: List<AlizeBattleMenu.Member>?, width: (String) -> Float
++    ): List<AlizeBattleMenu.Member>? {
++        if (slots.size != members.size || members.any { it.name.isEmpty() }) return null
++        fun fits(s: AlizePlates.Slot, m: AlizeBattleMenu.Member): Boolean {
++            val w = width(m.name)
++            return abs(s.name - w) <= 6f + w * 0.07f &&
++                abs(s.hp - m.hp.toFloat() / m.maxHp.coerceAtLeast(1)) <= 0.1f
++        }
++        val expected = first ?: order.mapNotNull { key -> members.firstOrNull { it.key == key } }
++        if (expected.size == slots.size && slots.indices.all { fits(slots[it], expected[it]) }) {
++            return expected
++        }
++        var found: List<AlizeBattleMenu.Member>? = null
++        var ways = 0
++        fun next(done: List<AlizeBattleMenu.Member>) {
++            if (ways > 1) return
++            if (done.size == slots.size) {
++                ways++
++                found = done
++                return
++            }
++            for (m in members) if (m !in done && fits(slots[done.size], m)) next(done + m)
++        }
++        next(emptyList())
++        if (ways != 1) return null
++        order.clear()
++        found?.forEach { order.add(it.key) }
++        return found
++    }
 +
 +    private var info = false // our own page about the chosen one, over the game's
 +
