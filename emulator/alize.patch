@@ -7277,10 +7277,10 @@ index 0000000..5b09a2e
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
 new file mode 100644
-index 0000000..33f4617
+index 0000000..12a90df
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,117 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7322,18 +7322,19 @@ index 0000000..33f4617
 +
 +    override fun onAttachedToWindow() {
 +        super.onAttachedToWindow()
-+        current = this
++        all.add(this)
 +    }
 +
 +    override fun onDetachedFromWindow() {
-+        if (current === this) current = null
++        all.remove(this)
 +        super.onDetachedFromWindow()
 +    }
 +
 +    companion object {
-+        /** The one on the page, for the pad to be drawn again when a button is pressed. */
-+        var current: AlizeFrame? = null
-+            private set
++        private val all = ArrayList<AlizeFrame>()
++
++        /** A button of the pad was pressed or let go: it is drawn over these too. */
++        fun padChanged() = all.forEach { if (it.visibility == VISIBLE) it.postInvalidateOnAnimation() }
 +    }
 +
 +    override fun onDraw(canvas: Canvas) {
@@ -10730,10 +10731,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..ab08a09
+index 0000000..e9e4825
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1323 @@
+@@ -0,0 +1,1402 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -10809,7 +10810,10 @@ index 0000000..ab08a09
 +        val now = if (pageShown && !pagesOpen && AlizePages.covers(pages.current)) pages.current else AlizePages.NONE
 +        if (now == cover) return
 +        // The pictures on their way were drawn with the screens where they were
-+        if (lensOf(cover) != null && now == AlizePages.NONE) hideFor(SWAP_MS)
++        if (now == AlizePages.NONE) {
++            hideFor(SWAP_MS)
++            settle()
++        }
 +        cover = now
 +        coverAt = SystemClock.uptimeMillis()
 +        frame.removeCallbacks(openLens)
@@ -10861,11 +10865,74 @@ index 0000000..ab08a09
 +    private var dockOpen = false
 +    private var dockSince = 0L
 +    private var chosenAt = 0L
-+    private val curtain = View(parent.context).apply {
-+        setBackgroundColor(0xFF000000.toInt())
++    // Our sea over everything while the game goes from a page to another: neither its two screens nor
++    // a page half drawn are seen, only what comes next
++    private val curtain = AlizeFrame(
++        parent.context, parent.findViewById<View>(R.id.surface_input_overlay) as? InputOverlay
++    ).apply {
++        places = emptyList()
 +        visibility = View.GONE
 +    }
-+    private val liftCurtain = Runnable { curtain.visibility = View.GONE }
++    private var veiledAt = 0L // since when it is there, 0 when it isn't
++    private var veilUntil = 0L // not before that
++    private var settling = false // until it is known what the game shows, not only for a time
++    private var stillSince = 0L // a page of its own, that has stopped changing its kind
++    private val liftCurtain = object : Runnable {
++        override fun run() {
++            if (veiledAt == 0L) return
++            val now = SystemClock.uptimeMillis()
++            val longest = settling && now - veiledAt < VEIL_MOST
++            if (now < veilUntil || longest) curtain.postDelayed(this, 40L) else lift()
++        }
++    }
++
++    private fun veil() {
++        if (veiledAt == 0L) {
++            veiledAt = SystemClock.uptimeMillis()
++            stillSince = 0L
++        }
++        curtain.animate().cancel()
++        curtain.alpha = 1f
++        curtain.visibility = View.VISIBLE
++        curtain.removeCallbacks(liftCurtain)
++        curtain.postDelayed(liftCurtain, 40L)
++    }
++
++    private fun lift() {
++        veiledAt = 0L
++        settling = false
++        curtain.removeCallbacks(liftCurtain)
++        curtain.animate().alpha(0f).setDuration(150L).withEndAction {
++            if (veiledAt == 0L) curtain.visibility = View.GONE
++        }.start()
++    }
++
++    /** The game is on its way to another page: the sea until it is there. */
++    private fun settle() {
++        if (!hdBattle || mode != MODE_WINDOW || menu.inBattle || title != null) return
++        settling = true
++        veil()
++    }
++
++    /** With each picture: whether what the game was going to is there. */
++    private fun settled(now: AlizePlates.Seen) {
++        val time = SystemClock.uptimeMillis()
++        if (veiledAt == 0L) {
++            if (pagesOpen && (now.dark || now.black) && now.fresh) settle() // from one of its pages to another
++            return
++        }
++        if (!settling) return
++        // The X menu is still there for a moment after a choice in it
++        val leaving = dockOpen && dock.leaving && time - chosenAt < 1500L
++        val arrived = pageShown || menu.inBattle || (now.nav && !pagesOpen) || (now.menu && !leaving) ||
++            now.own != null || now.foe != null
++        val still = pagesOpen && now.busy && !now.dark && !now.black
++        stillSince = if (!still) 0L else if (stillSince == 0L) time else stillSince
++        if (arrived || (stillSince != 0L && time - stillSince > 260L)) {
++            settling = false
++            veilUntil = maxOf(veilUntil, time + 30L)
++        }
++    }
 +    private var title: AlizeTitle? = null
 +    private val frame = AlizeFrame(parent.context, parent.findViewById<View>(R.id.surface_input_overlay) as? InputOverlay)
 +
@@ -11027,10 +11094,12 @@ index 0000000..ab08a09
 +        }
 +        if (strangeSince == 0L) {
 +            strangeSince = time
-+        } else if (time - strangeSince > (if (wholeOf(now.page) != AlizePages.NONE) 40L else if (asked) 300L else 900L)) {
++        } else if (time - strangeSince > (if (wholeOf(now.page) != AlizePages.NONE) 40L else if (asked) 650L else 1000L)) {
 +            AlizePlates.note("a page of the bottom screen")
 +            strangeSince = 0L
 +            showPages(false)
++        } else if (asked && time - strangeSince > 120L) {
++            settle() // likely a page on its way: not both screens until that is sure
 +        }
 +    }
 +
@@ -11187,8 +11256,13 @@ index 0000000..ab08a09
 +                    dockOpen = false
 +                    menuGone = false
 +                    place()
-+                } else if (going || SystemClock.uptimeMillis() - chosenAt > 900L) {
-+                    showPages(going)
++                } else if (going || !now.menu) {
++                    // Its page is loading. If it is none of ours, [fieldPage] will show it as it is
++                    dockOpen = false
++                    menuGone = false
++                    choiceAt = SystemClock.uptimeMillis()
++                    settle()
++                    place()
 +                }
 +            } else if (!now.menu) {
 +                dockOpen = false
@@ -11209,6 +11283,7 @@ index 0000000..ab08a09
 +            fieldSeen = if (field) fieldSeen + 1 else 0
 +            if (fieldSeen > 4) closePages()
 +        }
++        settled(now)
 +    }
 +
 +    private fun closePages() {
@@ -11219,18 +11294,20 @@ index 0000000..ab08a09
 +
 +    /** The game's pictures already on their way still have the old arrangement: not seen. */
 +    private fun hideFor(ms: Long) {
-+        curtain.removeCallbacks(liftCurtain)
-+        curtain.visibility = View.VISIBLE
-+        curtain.postDelayed(liftCurtain, ms + plates.delay)
++        veilUntil = maxOf(veilUntil, SystemClock.uptimeMillis() + ms + plates.delay)
++        veil()
 +    }
 +
 +    private fun openEntry(x: Float, y: Float) {
 +        tapGame(x, y)
 +        chosenAt = SystemClock.uptimeMillis()
-+        dock.postDelayed({ if (dockOpen && dock.leaving) showPages(false) }, 1300L)
++        settle()
++        // Nothing came of it: the game's own menu, with both screens
++        dock.postDelayed({ if (dockOpen && dock.leaving) showPages(false) }, 2600L)
 +    }
 +
 +    private fun showPages(loading: Boolean) {
++        settling = false
 +        hideFor(if (loading) SWAP_MS else SWAP_MS / 2)
 +        dockOpen = false
 +        pagesOpen = true
@@ -11356,12 +11433,12 @@ index 0000000..ab08a09
 +        frame.visibility = View.GONE
 +        val controls = parent.findViewById<View>(R.id.surface_input_overlay) ?: surface
 +        parent.addView(frame, parent.indexOfChild(controls) + 1, ViewGroup.LayoutParams(1, 1))
++        parent.addView(curtain, parent.indexOfChild(frame) + 1, ViewGroup.LayoutParams(1, 1)) // under the messages
 +        parent.addView(window, ViewGroup.LayoutParams(1, 1))
 +        cards.visibility = View.GONE
 +        parent.addView(cards, ViewGroup.LayoutParams(1, 1))
 +        texts.visibility = View.GONE
 +        parent.addView(texts, ViewGroup.LayoutParams(1, 1))
-+        parent.addView(curtain, ViewGroup.LayoutParams(1, 1))
 +        menu.visibility = View.GONE
 +        parent.addView(menu, ViewGroup.LayoutParams(1, 1))
 +        pages.visibility = View.GONE
@@ -11383,6 +11460,8 @@ index 0000000..ab08a09
 +        parent.removeView(select)
 +        parent.removeView(pages)
 +        parent.removeView(frame)
++        curtain.animate().cancel()
++        curtain.removeCallbacks(liftCurtain)
 +        parent.removeView(curtain)
 +        title?.let { parent.removeView(it) }
 +        title = null
@@ -11985,6 +12064,7 @@ index 0000000..ab08a09
 +        private var titleDone = false
 +        private var startedAt = 0L
 +
++        private const val VEIL_MOST = 3000L // whatever happens, the game is seen again
 +        private const val SWAP_MS = 60L // how long a change of arrangement takes, besides the delay
 +        private const val PREF_TEAM = "alize_last_team"
 +        private const val PREF_MODE = "alize_screen_mode"
@@ -13474,7 +13554,7 @@ index 0000000..a3faff9
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-index 6c4c063..ad72bd4 100644
+index 6c4c063..63fc452 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 @@ -44,6 +44,11 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
@@ -13493,7 +13573,7 @@ index 6c4c063..ad72bd4 100644
          drawControls(canvas)
          // Stars Deluxe: StarsOverlayView draws these again over its menus; keep it in step.
          if (onTopOfMenus()) StarsOverlayView.current?.postInvalidateOnAnimation()
-+        AlizeFrame.current?.takeIf { it.visibility == VISIBLE }?.postInvalidateOnAnimation()
++        AlizeFrame.padChanged()
      }
  
      fun drawControls(canvas: Canvas) {
