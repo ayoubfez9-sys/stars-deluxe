@@ -251,7 +251,14 @@ public sealed partial class Desk
     public void Run(JsonElement q, Utf8JsonWriter w)
     {
         if (q.TryGetProperty("language", out var l))
+        {
             language = l.GetString() ?? "en";
+            if (GameInfo.CurrentLanguage != language)
+            {
+                GameInfo.CurrentLanguage = language;
+                GameInfo.Strings = GameInfo.GetStrings(language); // the places too
+            }
+        }
         switch (q.GetProperty("do").GetString())
         {
             case "about": About(q.GetProperty("name").GetString()!, w); break;

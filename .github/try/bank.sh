@@ -66,10 +66,11 @@ a shell input tap 540 636; sleep 3
 a shell input tap 893 285; sleep 3; see 10      # made
 a shell input tap 330 519; sleep 4; see 11
 a shell input tap 860 1560; sleep 5; see 12
-a shell input keyevent 4; sleep 1; a shell input keyevent 4; sleep 1; a shell input keyevent 4; sleep 2; see 13
+a shell input keyevent 4; sleep 1; a shell input keyevent 4; sleep 2; see 13
 a shell input tap 747 189; sleep 3              # save
 a shell input tap 840 1392; sleep 12; see 14
 a shell settings put system accelerometer_rotation 0; a shell settings put system user_rotation 1; sleep 8; see 15
+a shell input tap 1690 124; sleep 5; see 16
 a shell ls -la /data/data/$P/files/alize-bank /data/data/$P/files/alize-bank/copies
 a pull "$TITLES/0011c500/data/00000001/main" after/as > /dev/null
 a pull "$TITLES/001b5000/data/00000001/main" after/us > /dev/null

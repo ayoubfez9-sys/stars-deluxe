@@ -35856,10 +35856,10 @@ index 0000000..53a5f7c
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankWorld.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankWorld.kt
 new file mode 100644
-index 0000000..c192a1d
+index 0000000..284e55a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankWorld.kt
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,540 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -35905,7 +35905,8 @@ index 0000000..c192a1d
 +) {
 +    val shiny get() = flags and 1 != 0
 +    val legal get() = flags and 2 != 0
-+    val event get() = flags and 4 != 0
++    /** A title in letters that are not ours says nothing here: its kind does. */
++    val told = name.count { it in 'A'..'ɏ' } * 2 > name.length
 +}
 +
 +/**
@@ -36072,7 +36073,7 @@ index 0000000..c192a1d
 +        cells = when {
 +            here != null -> here.map { Cell(it.species, 1, null, it) }
 +            page == Page.MAKE -> (1..807).filter { (named == null || it in named) && (game != 1 || it <= 721) }.map { Cell(it, 0, null, null) }
-+            page == Page.EVENTS -> list.filter { it.event && fits(it) && (named == null || it.species in named || wanted in plain(it.name)) }.map { Cell(it.species, 1, it, null) }
++            page == Page.EVENTS -> list.filter { it.from == 'e' && fits(it) && (named == null || it.species in named || wanted in plain(it.name)) }.map { Cell(it.species, 1, it, null) }
 +            kind != 0 -> list.filter { it.species == kind && fits(it) }.map { Cell(it.species, 1, it, null) }
 +            else -> {
 +                val n = IntArray(808)
@@ -36261,7 +36262,7 @@ index 0000000..c192a1d
 +        } else if (z.count > 0) {
 +            menu.write(c, "${z.count}", b.right - 3f, b.top + 7.4f, 6.8f, 18f, DARK, 0xFF9FE0FF.toInt(), Paint.Align.RIGHT)
 +        }
-+        var name = g?.name ?: if (f == null || (page == Page.EVENTS && f.name.isEmpty())) kinds.getOrElse(z.species) { "" } else f.name
++        var name = g?.name ?: if (f == null || (page == Page.EVENTS && !f.told)) kinds.getOrElse(z.species) { "" } else f.name
 +        if (name.length > 20) name = name.take(19) + "…"
 +        menu.write(c, name, x, b.bottom - 2.6f, 7f, b.width() - 3f, DARK, align = Paint.Align.CENTER)
 +    }
