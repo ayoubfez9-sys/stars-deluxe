@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, alize]
-    paths: ["emulator/**", "plugin/**", ".github/workflows/android.yml"]
+    paths: ["emulator/**", "plugin/**", "bank/**", ".github/workflows/android.yml"]
 
 permissions:
   contents: write
@@ -76,6 +76,20 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y ccache
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "cmake;3.30.3" "ndk;27.3.13750724" > /dev/null
+      # The Bank's engine (bank/README.md): built once for each change of that folder
+      - name: The Bank's library from an earlier run
+        id: bank
+        uses: actions/cache@v4
+        with:
+          path: bank/out/libs
+          key: bank-${{ hashFiles('bank/**') }}
+      - uses: actions/setup-dotnet@v4
+        if: steps.bank.outputs.cache-hit != 'true'
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the Bank's library
+        if: steps.bank.outputs.cache-hit != 'true'
+        run: ANDROID_NDK_ROOT="$ANDROID_SDK_ROOT/ndk/27.3.13750724" bank/build.sh "$PWD/bank/out/libs"
       - name: Get Azahar 2126.2 and apply the patches
         run: |
           git clone --depth 1 -b 2126.2 --recurse-submodules --shallow-submodules https://github.com/azahar-emu/azahar.git .local/azahar-src
@@ -91,6 +105,8 @@ jobs:
           mkdir -p $assets/plugin $assets/lang
           cp ../../plugin/usum-onescreen.3gx $assets/plugin/
           cp ../../plugin/lang/*.json $assets/lang/
+          mkdir -p src/android/app/src/main/jniLibs
+          cp -r ../../bank/out/libs/arm64-v8a src/android/app/src/main/jniLibs/
       - name: Build the APK
         working-directory: .local/azahar-src/src/android
         env:
@@ -105,6 +121,7 @@ jobs:
           if unzip -l app/build/outputs/apk/vanilla/release/app-vanilla-release.apk | grep -q 'title/logo.png'; then
             echo "::error::the old logo is in the APK"; exit 1
           fi
+          unzip -l app/build/outputs/apk/vanilla/release/app-vanilla-release.apk | grep libalizebank
           cp app/build/outputs/apk/vanilla/release/app-vanilla-release.apk "$GITHUB_WORKSPACE/dist/Alize-$STARS_VERSION.apk"
       - name: Publish on the Releases page
         env:
