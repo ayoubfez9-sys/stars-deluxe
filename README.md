@@ -58,3 +58,7 @@ Stars Deluxe is an unofficial, non-commercial fan project. It is not affiliated 
 Nintendo, The Pokémon Company, Creatures Inc., GAME FREAK inc. or the Azahar project. Pokémon and
 Pokémon Ultra Sun are trademarks of their owners. No game code, data or assets are included; you
 must use your own legally obtained copy.
+
+The Alizé build also contains, unchanged, the 60 pictures per second runtime for Omega Ruby and Alpha
+Sapphire 1.4 of [ctr-smooth](https://github.com/mathis-ait/ctr-smooth) by Thisma, under the GNU GPL v3,
+and names and tables from [PokeAPI](https://github.com/PokeAPI/pokeapi).
