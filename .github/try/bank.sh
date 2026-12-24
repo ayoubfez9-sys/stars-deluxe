@@ -22,9 +22,11 @@ for s in "as 0011c500" "us 001b5000"; do
   a shell "mkdir -p '$TITLES/$2/data/00000001'"
   a push "saves/$1" "$TITLES/$2/data/00000001/main" > /dev/null
 done
+a shell mkdir -p /sdcard/Alize/roms
+for g in us um; do a push $g.cxi /sdcard/Alize/roms/$g.cxi; done
 cat > prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map><string name="CITRA_DIRECTORY">$TREE</string></map>
+<map><string name="CITRA_DIRECTORY">$TREE</string><string name="game_path">$TREE</string><boolean name="FirstApplicationLaunch" value="false" /></map>
 X
 a push prefs.xml /data/local/tmp/prefs.xml > /dev/null
 a shell "mkdir -p /data/data/$P/shared_prefs; cp /data/local/tmp/prefs.xml /data/data/$P/shared_prefs/${P}_preferences.xml; chown -R \$(stat -c %u:%g /data/data/$P) /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
@@ -43,14 +45,23 @@ for i in $(seq 1 40); do sleep 3; [ "$(a shell getprop sys.boot_completed | tr -
 sleep 15; a shell input keyevent 82
 a shell cmd locale set-app-locales $P --user 0 --locales fr-FR; a logcat -c
 adb logcat > out/log.txt 2>/dev/null &
-a shell am start -n $P/org.citra.citra_emu.bank.BankActivity | tail -3
-sleep 25; see 1; a shell cat /data/data/$P/shared_prefs/${P}_preferences.xml; a shell dumpsys activity permissions | grep -A6 $P | head -20; press 1; sleep 2
-a shell input tap 135 455; sleep 2; see 2       # the first of the box
-a shell input tap 855 2310; sleep 3; see 3      # to the bank
-a shell input tap 747 189; sleep 3; see 4       # save
+a shell am start -n $P/org.citra.citra_emu.ui.main.MainActivity | tail -1
+sleep 25; see 0; a shell ls -la /data/data/$P/files/alize-icons; a shell cat /data/data/$P/files/alize-icons/why.txt
+# Ultra Moon is in the library and has no save
+a shell am start -n $P/org.citra.citra_emu.bank.BankActivity --ela installed 1125899908632576,1125899908632832 | tail -1
+sleep 20; see 1
+a shell input tap 540 288; sleep 3; see 2       # Ultra Moon: why it is not open
+a shell input keyevent 4; sleep 2
+a shell input tap 888 288; sleep 3; see 3       # Alpha Sapphire
+a shell input tap 135 529; sleep 2
+a shell input tap 855 2310; sleep 3; see 4      # to the bank
+a shell input tap 747 189; sleep 3              # save
 a shell input tap 840 1392; sleep 12; see 5
-a shell input tap 135 1445; sleep 2             # the first of the bank
-a shell input tap 135 1445; sleep 6; see 6      # its page
+a shell input tap 190 288; sleep 3              # Ultra Sun again
+a shell input tap 330 529; sleep 2
+a shell input tap 330 529; sleep 6; see 6       # a page
+a shell input keyevent 4; sleep 2
+a shell settings put system accelerometer_rotation 0; a shell settings put system user_rotation 1; sleep 8; see 7
 a shell ls -la /data/data/$P/files/alize-bank /data/data/$P/files/alize-bank/copies
 a pull "$TITLES/0011c500/data/00000001/main" after/as > /dev/null
 a pull "$TITLES/001b5000/data/00000001/main" after/us > /dev/null

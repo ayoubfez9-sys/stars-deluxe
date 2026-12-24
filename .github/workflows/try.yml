@@ -30,6 +30,9 @@ jobs:
           mkdir -p saves
           dotnet run --project bank/tests -c Release -- make "$PWD/saves"
           ls -la saves
+          pip install -q pillow
+          python3 .github/try/game.py 00040000001B5000 us.cxi
+          python3 .github/try/game.py 00040000001B5100 um.cxi
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -50,7 +53,7 @@ jobs:
       - name: What was seen
         if: always()
         run: |
-          grep -E "FATAL|AndroidRuntime|alizebank|DEBUG  :|Fatal signal|BankActivity|has died|lowmemory|FileUtil|DocumentsTree|SecurityException|Permission Denial|UriGrants|citra|azahar" -i out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync" | cut -c1-330 | head -60
+          grep -E "Alizé|FATAL|AndroidRuntime|alizebank|DEBUG  :|Fatal signal|BankActivity|has died|lowmemory|FileUtil|DocumentsTree|SecurityException|Permission Denial|UriGrants|citra|azahar" -i out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync" | cut -c1-330 | head -60
           sudo apt-get install -y imagemagick > /dev/null 2>&1
           for i in out/*.png; do
             [ -s "$i" ] || continue

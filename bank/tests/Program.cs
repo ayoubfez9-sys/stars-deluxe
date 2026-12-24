@@ -114,6 +114,26 @@ foreach (var sav in new[] { sapphire, sun })
 // For the trial on a phone (.github/try): "make" writes the two saves there, "look" says what is in them now
 if (args.Length > 1 && args[0] is "make" or "look")
 {
+    // Many kinds, forms, a female who has her own picture, a shiny one and an egg: each must show its own
+    (ushort Kind, byte Form, byte Gender)[] many =
+    [
+        (25, 0, 0), (3, 0, 0), (201, 0, 2), (201, 5, 2), (741, 0, 0), (741, 1, 1), (741, 2, 0), (741, 3, 1), (745, 0, 0), (745, 1, 0), (745, 2, 0), (521, 0, 0),
+        (521, 0, 1), (6, 0, 0), (94, 0, 1), (143, 0, 0), (445, 0, 0), (658, 0, 0), (700, 0, 1), (725, 0, 0), (728, 0, 1), (778, 0, 0), (807, 0, 2),
+    ];
+    for (int i = 0; i < many.Length && args[0] == "make"; i++)
+    {
+        var pk = (PK7)seventh.Clone();
+        (pk.Species, pk.Form, pk.Gender) = many[i];
+        pk.PID = 1000u + (uint)i * 7919;
+        pk.CurrentLevel = (byte)(5 + i * 4);
+        pk.SetNickname(SpeciesName.GetSpeciesNameGeneration(pk.Species, (int)LanguageID.French, 7));
+        if (i == 13)
+            pk.SetShiny();
+        if (i == 14)
+            pk.IsEgg = true;
+        pk.RefreshChecksum();
+        sun.SetBoxSlotAtIndex(pk, 0, i + 1);
+    }
     foreach (var (name, sav) in new[] { ("as", sapphire), ("us", sun) })
     {
         var path = Path.Combine(args[1], name);
