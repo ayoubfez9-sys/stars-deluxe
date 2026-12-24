@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>alizebank</AssemblyName>
+    <RootNamespace>Alize.Bank</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>14</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot Condition="'$(ForAndroid)' == 'true'">true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <StackTraceSupport>true</StackTraceSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../.pkhex/PKHeX.Core/PKHeX.Core.csproj" />
+    <!-- Phones don't let a program reserve as much room as it does on a computer -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="402653184" />
+  </ItemGroup>
+</Project>
