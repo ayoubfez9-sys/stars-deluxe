@@ -51,20 +51,28 @@ sleep 30; see 0; a shell am start -n $P/org.citra.citra_emu.ui.main.MainActivity
 # Ultra Moon is in the library and has no save
 a shell am start -n $P/org.citra.citra_emu.bank.BankActivity --ela installed 1125899908632576,1125899908632832 | tail -1
 sleep 20; see 1
-a shell input tap 540 288; sleep 3; see 2       # Ultra Moon: why it is not open
-a shell input keyevent 4; sleep 2
-a shell input tap 888 288; sleep 3; see 3       # Alpha Sapphire
+a shell input tap 768 288; sleep 3              # Alpha Sapphire
 a shell input tap 135 529; sleep 2
-a shell input tap 855 2310; sleep 3; see 4      # to the bank
+a shell input tap 855 2310; sleep 3; see 2      # to the bank
+a shell input tap 985 288; sleep 7; see 3       # the planet
+a shell input swipe 540 1900 540 700 300; sleep 3; see 4
+a shell input swipe 540 700 540 2200 100; sleep 3
+a shell input tap 128 519; sleep 3; see 5       # the first kind
+a shell input tap 128 519; sleep 9; see 6       # one of them, from the internet
+a shell input tap 540 636; sleep 3; see 7       # into the bank
+a shell input tap 540 285; sleep 3; see 8       # the events
+a shell input tap 128 519; sleep 6; see 9
+a shell input tap 540 636; sleep 3
+a shell input tap 893 285; sleep 3; see 10      # made
+a shell input tap 330 519; sleep 4; see 11
+a shell input tap 860 1560; sleep 5; see 12
+a shell input keyevent 4; sleep 1; a shell input keyevent 4; sleep 1; a shell input keyevent 4; sleep 2; see 13
 a shell input tap 747 189; sleep 3              # save
-a shell input tap 840 1392; sleep 12; see 5
-a shell input tap 190 288; sleep 3              # Ultra Sun again
-a shell input tap 330 529; sleep 2
-a shell input tap 330 529; sleep 6; see 6       # a page
-a shell input keyevent 4; sleep 2
-a shell settings put system accelerometer_rotation 0; a shell settings put system user_rotation 1; sleep 8; see 7
+a shell input tap 840 1392; sleep 12; see 14
+a shell settings put system accelerometer_rotation 0; a shell settings put system user_rotation 1; sleep 8; see 15
 a shell ls -la /data/data/$P/files/alize-bank /data/data/$P/files/alize-bank/copies
 a pull "$TITLES/0011c500/data/00000001/main" after/as > /dev/null
 a pull "$TITLES/001b5000/data/00000001/main" after/us > /dev/null
+a pull /data/data/$P/files/alize-bank/bank.dat after/bank > /dev/null
 kill %1 2>/dev/null
 exit 0

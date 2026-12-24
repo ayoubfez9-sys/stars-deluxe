@@ -151,6 +151,18 @@ if (args.Length > 1 && args[0] is "make" or "look")
                 Console.WriteLine($"FOUND {name} box {b} slot {i}: {one.GetProperty("name").GetString()} level {one.GetProperty("level").GetInt32()} format {one.GetProperty("format").GetInt32()}");
         }
     }
+    if (args[0] == "look" && File.Exists(Path.Combine(args[1], "bank")))
+    {
+        var kept = Bank.Read(File.ReadAllBytes(Path.Combine(args[1], "bank")));
+        for (int b = 0; b < Bank.Boxes; b++)
+        {
+            for (int s = 0; s < Bank.PerBox; s++)
+            {
+                if (kept[b, s] is { } pk)
+                    Console.WriteLine($"FOUND bank box {b} slot {s}: {pk.Nickname} {pk.Species}-{pk.Form} level {pk.CurrentLevel} format {pk.Format} of {pk.OriginalTrainerName}, legal {new LegalityAnalysis(pk).Valid}");
+            }
+        }
+    }
     return 0;
 }
 
