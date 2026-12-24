@@ -154,6 +154,10 @@ if (args.Length > 1 && args[0] is "make" or "look")
     return 0;
 }
 
+// "world <folder of the collections> <file>": the list of what is in the banks on the internet (bank/world)
+if (args.Length > 2 && args[0] == "world")
+    return Alize.Bank.Tests.Catalogue.Make(args[1], args[2]);
+
 var sapphireFile = sapphire.Write().ToArray();
 var sunFile = sun.Write().ToArray();
 Check("the size of the files", sapphireFile.Length == 0x76000 && sunFile.Length == 0x6CC00, $"{sapphireFile.Length:X} {sunFile.Length:X}");
@@ -163,6 +167,7 @@ desk.Load("bank", []);
 Console.WriteLine(Ask("{\"do\":\"about\",\"name\":\"as\"}"));
 Console.WriteLine(Ask("{\"do\":\"about\",\"name\":\"us\"}"));
 Console.WriteLine(Ask("{\"do\":\"one\",\"language\":\"fr\",\"name\":\"as\",\"box\":-1,\"slot\":0}"));
+Alize.Bank.Tests.Outside.Try(desk, Check, args.Contains("system"));
 Check("unchanged, the file is the same", desk.Export("as").SequenceEqual(sapphireFile));
 Check("French names", One("as", 2, 7).GetProperty("kind").GetString() == "Gobou" && One("as", 2, 7).GetProperty("nature").GetString() == "Hardi",
     One("as", 2, 7).GetRawText());

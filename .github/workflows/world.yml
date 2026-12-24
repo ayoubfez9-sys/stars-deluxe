@@ -1,0 +1,44 @@
+# The list of the banks on the internet (bank/world/world.bin): what each file is, not the files. Written again
+# when what makes it changes, or by hand, and put in this branch.
+name: World
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alize]
+    paths: ["bank/tests/Catalogue.cs", ".github/workflows/world.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: world
+
+jobs:
+  world:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: The collections, as they are today
+        run: |
+          mkdir -p "$RUNNER_TEMP/from"; cd "$RUNNER_TEMP/from"
+          git config --global core.longpaths true
+          get() { git clone -q --depth 1 "https://github.com/$2.git" "$1"; git -C "$1" rev-parse HEAD > "$1.commit"; rm -rf "$1/.git"; }
+          get r ReignOfComputer/RoCs-PC
+          get s Retrosol/COMPETITIVE-DATABASE-USUM
+          get g projectpokemon/EventsGallery
+      - name: What is in them
+        run: |
+          bank/build.sh > /dev/null || true
+          dotnet run --project bank/tests -c Release -- world "$RUNNER_TEMP/from" "$PWD/bank/world/world.bin"
+      - name: Keep the list
+        run: |
+          git add -f bank/world/world.bin
+          git diff --cached --quiet && exit 0
+          git -c user.name="ayoubfez9-sys" -c user.email="ayoubfez9-sys@users.noreply.github.com" commit -qm "Bank: the list of the banks on the internet [skip ci]"
+          git pull -q --rebase && git push -q

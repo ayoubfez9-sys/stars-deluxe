@@ -14,7 +14,7 @@ public sealed class Refused(string why) : Exception(why);
 /// The saved games that are open and the bank, and what can be done with them. Nothing is written here: the app
 /// asks for the bytes, which are read again and compared before they are given.
 /// </summary>
-public sealed class Desk
+public sealed partial class Desk
 {
     public const string BankName = "bank";
     private readonly Dictionary<string, SaveFile> saves = [];
@@ -82,6 +82,8 @@ public sealed class Desk
     {
         public static Place Of(JsonElement e) => new(e.GetProperty("name").GetString()!, e.GetProperty("box").GetInt32(), e.GetProperty("slot").GetInt32());
         public bool InBank => Name == BankName;
+        public bool Guest => Name == GuestName;
+        public bool InGame => !InBank && !Guest;
         public bool InTeam => Box < 0;
     }
 
@@ -89,6 +91,8 @@ public sealed class Desk
     {
         if (p.InBank)
             return bank[p.Box, p.Slot];
+        if (p.Guest)
+            return guests[p.Slot].Clone();
         var sav = saves[p.Name];
         if (p.InTeam)
             return p.Slot < sav.PartyCount ? Present(sav.GetPartySlotAtIndex(p.Slot)) : null;
@@ -100,6 +104,12 @@ public sealed class Desk
         if (p.InBank)
         {
             bank[p.Box, p.Slot] = pk;
+            return;
+        }
+        if (p.Guest)
+        {
+            if (pk is not null)
+                guests[p.Slot] = pk.Clone(); // one that is taken stays there too: it was only looked at
             return;
         }
         var sav = saves[p.Name];
@@ -120,7 +130,7 @@ public sealed class Desk
 
     private void Unlocked(Place p)
     {
-        if (p.InBank || p.InTeam)
+        if (!p.InGame || p.InTeam)
             return;
         var sav = saves[p.Name];
         if (sav.IsBoxSlotLocked(p.Box, p.Slot) || sav.IsBoxSlotOverwriteProtected(p.Box, p.Slot))
@@ -186,7 +196,11 @@ public sealed class Desk
         if (from == to)
             return;
         var a = Get(from) ?? throw new Refused("empty");
+        if (to.Guest)
+            throw new Refused("what");
         var b = Get(to);
+        if (from.Guest && b is not null)
+            throw new Refused("full");
         if (from.InTeam && b is null && FightersLeft(saves[from.Name], from.Slot) == 0)
             throw new Refused("last");
         if (to.InTeam && b is not null && a.IsEgg && FightersLeft(saves[to.Name], to.Slot) == 0)
@@ -257,6 +271,12 @@ public sealed class Desk
             case "rename": bank.Rename(q.GetProperty("box").GetInt32(), q.GetProperty("text").GetString() ?? ""); break;
             case "edit": Edit(Place.Of(q), q.GetProperty("set")); One(Place.Of(q), w); break;
             case "names": Names(q, w); break;
+            case "kinds": Kinds(w); break;
+            case "forms": Forms(q, w); break;
+            case "event": Event(q, w); break;
+            case "make": Make(q, w); break;
+            case "bring": Bring(q, w); break;
+            case "paste": Paste(q, w); break;
             case "close": saves.Remove(q.GetProperty("name").GetString()!); break;
             default: throw new Refused("what");
         }
@@ -370,7 +390,7 @@ public sealed class Desk
         w.WriteString("met", pk.GetLocationString(false));
         w.WriteNumber("metLevel", pk.MetLevel);
         w.WriteBoolean("canGoBack", pk.Format == 7 && bank.Before.ContainsKey(Bank.KeyOf(pk)));
-        if (!p.InBank)
+        if (p.InGame)
             ParseSettings.InitFromSaveFileData(saves[p.Name]);
         var la = new LegalityAnalysis(pk);
         w.WriteBoolean("legal", la.Valid);
@@ -450,7 +470,7 @@ public sealed class Desk
     private static ReadOnlySpan<int> Order => [0, 1, 2, 4, 5, 3];
 
     private ReadOnlySpan<ushort> Held(Place p, PKM pk)
-        => p.InBank ? (pk.Format == 6 ? ItemStorage6AO.GetAllHeld() : ItemStorage7USUM.GetAllHeld()) : saves[p.Name].HeldItems;
+        => !p.InGame ? (pk.Format == 6 ? ItemStorage6AO.GetAllHeld() : ItemStorage7USUM.GetAllHeld()) : saves[p.Name].HeldItems;
 
     /// <summary> What can be chosen in a list, by name. </summary>
     private void Names(JsonElement q, Utf8JsonWriter w)
@@ -461,7 +481,7 @@ public sealed class Desk
         switch (q.GetProperty("of").GetString())
         {
             case "moves":
-                for (int i = 1; i <= Math.Min((int)pk.MaxMoveID, p.InBank ? int.MaxValue : saves[p.Name].MaxMoveID); i++)
+                for (int i = 1; i <= Math.Min((int)pk.MaxMoveID, !p.InGame ? int.MaxValue : saves[p.Name].MaxMoveID); i++)
                     list.Add((At(Strings.movelist, i), i));
                 break;
             case "items":
