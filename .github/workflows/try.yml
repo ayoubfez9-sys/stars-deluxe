@@ -53,7 +53,7 @@ jobs:
       - name: What was seen
         if: always()
         run: |
-          grep -E "Alizé|FATAL|AndroidRuntime|alizebank|DEBUG  :|Fatal signal|BankActivity|has died|lowmemory|FileUtil|DocumentsTree|SecurityException|Permission Denial|UriGrants|citra|azahar" -i out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync" | cut -c1-330 | head -60
+          grep -E "Alizé|FATAL|AndroidRuntime|alizebank|DEBUG  :|Fatal signal|BankActivity|has died|lowmemory|FileUtil|DocumentsTree|SecurityException|Permission Denial|UriGrants|citra|azahar" -i out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync" | cut -c1-330 | grep -v 'logDeviceInfo\|Log_info' | head -90
           sudo apt-get install -y imagemagick > /dev/null 2>&1
           for i in out/*.png; do
             [ -s "$i" ] || continue

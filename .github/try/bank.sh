@@ -22,7 +22,7 @@ for s in "as 0011c500" "us 001b5000"; do
   a shell "mkdir -p '$TITLES/$2/data/00000001'"
   a push "saves/$1" "$TITLES/$2/data/00000001/main" > /dev/null
 done
-a shell "mkdir -p /sdcard/Alize/roms /sdcard/Alize/config; echo '[Core]' > /sdcard/Alize/config/config.ini"
+a shell "mkdir -p /sdcard/Alize/roms /sdcard/Alize/config /sdcard/Alize/nand/data/$ZERO/sysdata/00010017/00000000; echo '[Core]' > /sdcard/Alize/config/config.ini"
 for g in us um; do a push $g.cxi /sdcard/Alize/roms/$g.cxi; done
 cat > prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -46,7 +46,7 @@ sleep 15; a shell input keyevent 82
 a shell cmd locale set-app-locales $P --user 0 --locales fr-FR; a logcat -c
 adb logcat > out/log.txt 2>/dev/null &
 a shell am start -n $P/org.citra.citra_emu.ui.main.MainActivity | tail -1
-sleep 25; see 0; a shell ls -la /data/data/$P/files/alize-icons; a shell cat /data/data/$P/files/alize-icons/why.txt
+sleep 30; see 0; a shell am start -n $P/org.citra.citra_emu.ui.main.MainActivity | tail -1; sleep 25; a shell find /sdcard/Alize -maxdepth 8 | head -40; a shell ls -la /data/data/$P/files/alize-icons; a shell cat /data/data/$P/files/alize-icons/why.txt
 # Ultra Moon is in the library and has no save
 a shell am start -n $P/org.citra.citra_emu.bank.BankActivity --ela installed 1125899908632576,1125899908632832 | tail -1
 sleep 20; see 1
