@@ -6796,10 +6796,10 @@ index 0000000..548f6a0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..7ec678a
+index 0000000..f91dfc7
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,739 @@
+@@ -0,0 +1,770 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7099,24 +7099,25 @@ index 0000000..7ec678a
 +    private fun read(): Seen {
 +        val menu = menuBar()
 +        val bottom = stride == 720
-+        val nav = bottom && !menu && nav()
++        val nav = bottom && !menu && navSide()
 +        val quiet = sideBySide || menu
 +        val frame = if (quiet) null else framed()
 +        val bubble = if (quiet || frame != null) null else speech()
 +        // The game's plates and its band are only ever seen without all of those
 +        val fight = !menu && !nav && frame == null && bubble == null && (bottom || battle)
++        val idle = bottom && fight && resting()
 +        val seen = Seen(
 +            if (fight) plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true) else null,
 +            if (fight) plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false) else null,
-+            if (fight) message() else null,
++            if (fight && (battle || idle || blackBelow())) message() else null,
 +            frame,
 +            bubble,
 +            menu,
-+            nav && Color.red(at(708, 120)) > 215,
++            nav && Color.red(at(700, 130)) > 215,
 +            if (bottom && menu) IntArray(6) { icon(27 + it % 2 * 160, 59 + it / 2 * 60) } else null,
 +            bottom && allBlack(),
 +            nav,
-+            bottom && fight && idle()
++            idle
 +        )
 +        noteSeen(seen)
 +        return seen
@@ -7186,24 +7187,28 @@ index 0000000..7ec678a
 +        return if (from < 0) 0 else to - from
 +    }
 +
-+    private fun deep(p: Int) = Color.red(p) < 85 && Color.blue(p) > 105 &&
-+        Color.blue(p) - Color.red(p) > 50 && Color.blue(p) >= Color.green(p) + 25
++    private fun deep(p: Int) = Color.red(p) < 95 && Color.blue(p) > 112 &&
++        Color.blue(p) - Color.red(p) > 55 && Color.blue(p) >= Color.green(p) + 22
 +
-+    /** The blue band along the bottom that tells what happens in a battle. */
++    /**
++     * The blue band along the bottom that tells what happens in a battle; a lower one asks what to
++     * do. Both are seen through a little: other colours over another picture.
++     */
 +    private fun message(): TextBox? {
-+        // Seen through a little: darker over a dark picture, most of all at the bottom
-+        for (x in intArrayOf(2, 8, 390, 396)) {
-+            if (!near(at(x, 200), 72, 150, 158, 34) || !near(at(x, 216), 64, 130, 165, 34) ||
-+                !deep(at(x, 236))
-+            ) {
-+                return null
-+            }
++        if (intArrayOf(2, 8, 60, 200, 340, 390, 396).any { !deep(at(it, 236)) }) return null
++        val ends = intArrayOf(2, 8, 390, 396)
++        if (ends.all { near(at(it, 200), 72, 150, 158, 34) && near(at(it, 216), 64, 130, 165, 34) }) {
++            return TextBox(
++                10, 390, 196, 239, mark(340, 398, 205, 238), ink(12, 380, 203, ::light),
++                ink(12, 380, 222, ::light), null
++            )
 +        }
-+        if (intArrayOf(60, 200, 340).any { !deep(at(it, 236)) }) return null
-+        return TextBox(
-+            10, 390, 196, 239, mark(340, 398, 205, 238), ink(12, 380, 203, ::light),
-+            ink(12, 380, 222, ::light), null
-+        )
++        if (ends.all { near(at(it, 216), 72, 150, 158, 24) && near(at(it, 226), 64, 140, 164, 26) }) {
++            return TextBox(
++                10, 390, LOW_BAND, 239, mark(340, 398, 212, 238), ink(12, 380, 219, ::light), 0, null
++            )
++        }
++        return null
 +    }
 +
 +    /** A white bubble with its light blue frame, at the top or at the bottom of the screen. */
@@ -7293,18 +7298,26 @@ index 0000000..7ec678a
 +    private fun side(p: Int) = Color.red(p) > 150 && Color.red(p) - Color.green(p) > 70 &&
 +        Color.red(p) - Color.blue(p) > 70
 +
-+    /** The box with a red frame as wide as the screen, at the bottom. */
++    /** The box with a red frame at the bottom, as wide as the screen or less. */
 +    private fun framed(): TextBox? {
 +        val across = intArrayOf(120, 200, 280)
 +        val top = (166..195).firstOrNull { y -> across.all { edge(at(it, y)) } } ?: return null
 +        val bottom = (238 downTo 213).firstOrNull { y -> across.all { edge(at(it, y)) } } ?: return null
 +        if (bottom - top !in 41..61) return null
-+        for (y in intArrayOf(top + 15, top + 25, top + 35)) {
-+            if ((2..6).none { side(at(it, y)) } || (393..397).none { side(at(it, y)) }) return null
++        val left = (2..69).firstOrNull { side(at(it, top + 25)) } ?: return null
++        val right = (397 downTo 330).firstOrNull { side(at(it, top + 25)) } ?: return null
++        if (abs(left + right - 399) > 6) return null
++        for (y in intArrayOf(top + 15, top + 35)) {
++            if ((maxOf(0, left - 2)..left + 3).none { side(at(it, y)) } ||
++                (right - 3..minOf(399, right + 2)).none { side(at(it, y)) }
++            ) {
++                return null
++            }
 +        }
 +        return TextBox(
-+            4, 395, top, bottom, mark(368, 391, bottom - 24, bottom - 6),
-+            ink(12, 388, top + 10, ::light), ink(12, 368, top + 30, ::light), null
++            left, right, top, bottom, mark(right - 27, right - 4, bottom - 24, bottom - 6),
++            ink(left + 8, right - 7, top + 10, ::light), ink(left + 8, right - 27, top + 30, ::light),
++            null
 +        )
 +    }
 +
@@ -7372,26 +7385,43 @@ index 0000000..7ec678a
 +    }
 +
 +    /** The PokéNav's orange side, on the bottom screen beside the top one: one colour, or dimmed. */
-+    private fun nav(): Boolean {
-+        val one = at(708, 120)
++    private fun navSide(): Boolean {
++        val one = at(700, 130)
 +        val r = Color.red(one)
 +        if (r < 40 || Color.green(one) * 100 !in r * 58..r * 76 ||
 +            Color.blue(one) * 100 !in r * 15..r * 36
 +        ) {
 +            return false
 +        }
-+        for (x in intArrayOf(700, 708, 714)) {
-+            for (y in intArrayOf(80, 120, 160)) {
++        for (x in intArrayOf(680, 700, 714)) {
++            for (y in intArrayOf(100, 130, 160, 185)) {
 +                if (!near(at(x, y), r, Color.green(one), Color.blue(one), 12)) return false
 +            }
 +        }
 +        return true
 +    }
 +
-+    /** In a battle, its bottom screen while a turn is played: the choices blurred, none over them. */
-+    private fun idle() = near(at(520, 60), 198, 34, 24, 24) && near(at(560, 60), 188, 32, 7, 24) &&
-+        near(at(415, 100), 182, 182, 182, 24) && near(at(705, 100), 182, 182, 182, 24) &&
-+        near(at(430, 205), 119, 96, 54, 24)
++    /**
++     * In a battle, its bottom screen while a turn is played: the choices blurred and more or less
++     * darkened, and none over them.
++     */
++    private fun resting(): Boolean {
++        val grey = at(415, 100)
++        val r = Color.red(grey)
++        if (r !in 27..196 || !near(grey, r, r, r, 8)) return false
++        val room = 10 + r * 14 / 182
++        fun like(x: Int, y: Int, red: Int, green: Int, blue: Int) =
++            near(at(x, y), red * r / 182, green * r / 182, blue * r / 182, room)
++        return like(520, 60, 198, 34, 24) && like(560, 60, 188, 32, 7) &&
++            like(705, 100, 182, 182, 182) && like(430, 205, 119, 96, 54)
++    }
++
++    private fun blackBelow(): Boolean {
++        for (y in 20 until 240 step 40) {
++            for (x in 420 until 720 step 40) if (!veryDark(at(x, y))) return false
++        }
++        return true
++    }
 +
 +    /**
 +     * One of the X menu's six places on the game's bottom screen (its middle in that screen's own
@@ -7531,6 +7561,7 @@ index 0000000..7ec678a
 +        /** How long a picture is held back to be read: two of the game's at most, and the drawing. */
 +        private const val DELAY = 64
 +        private const val LINGER = 34L
++        const val LOW_BAND = 212
 +
 +        private val ARROW = arrayOf(192 to 225, 208 to 225, 200 to 228, 200 to 232)
 +        private val BAR = arrayOf(150 to 232, 250 to 232, 185 to 232, 215 to 232, 20 to 220, 380 to 220)
@@ -7952,10 +7983,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..05228b4
+index 0000000..f67f793
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,831 @@
+@@ -0,0 +1,844 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8021,7 +8052,6 @@ index 0000000..05228b4
 +    }
 +    private val liftCurtain = Runnable { curtain.visibility = View.GONE }
 +    private var title: AlizeTitle? = null
-+    private var titleWaits = !NativeLibrary.isRunning()
 +
 +    /** For the opening page. */
 +    var gameName = R.string.alize_title_game
@@ -8132,11 +8162,16 @@ index 0000000..05228b4
 +
 +    /** Our opening page, once for each time the game is started. */
 +    private fun showTitle() {
-+        if (!titleWaits || !gameStarted || !hdBattle || surface.width <= surface.height) return
-+        titleWaits = false
++        if (titleDone || title != null || !gameStarted || !hdBattle) return
++        val now = SystemClock.uptimeMillis()
++        if (startedAt == 0L) startedAt = now
++        // The phone may still be turning, which makes this screen anew; long after, it is too late
++        if (now - startedAt > 40000L) titleDone = true
++        if (titleDone || surface.width <= surface.height) return
 +        title = AlizeTitle(parent.context, menu, gameName, prefs.getString(PREF_TEAM, "").orEmpty()) {
 +            title?.let { parent.removeView(it) }
 +            title = null
++            titleDone = true
 +            place()
 +        }.also {
 +            parent.addView(it, ViewGroup.LayoutParams(1, 1))
@@ -8227,6 +8262,10 @@ index 0000000..05228b4
 +        }
 +
 +    init {
++        if (!NativeLibrary.isRunning()) { // another start of the game
++            titleDone = false
++            startedAt = 0L
++        }
 +        parent.addView(window, ViewGroup.LayoutParams(1, 1))
 +        cards.visibility = View.GONE
 +        parent.addView(cards, ViewGroup.LayoutParams(1, 1))
@@ -8501,6 +8540,7 @@ index 0000000..05228b4
 +        button.invalidate()
 +
 +        ownsTouch = landscape && mode == MODE_WINDOW && !pagesOpen
++        if (title == null) showTitle()
 +        val cover = if (open && usable) {
 +            Rect(left, top, left + screenW, top + screenH + header).apply {
 +                // In the coordinates of the on-screen controls, which may start elsewhere
@@ -8727,6 +8767,10 @@ index 0000000..05228b4
 +        /** Pokémon Ultra Sun: the plugin's one-screen menus, not this window. */
 +        const val PLUGIN_TITLE = 0x00040000001B5000L
 +
++        // The opening page was used, or is too late, since this start of the game
++        private var titleDone = false
++        private var startedAt = 0L
++
 +        private const val SWAP_MS = 60L // how long a change of arrangement takes, besides the delay
 +        private const val PREF_TEAM = "alize_last_team"
 +        private const val PREF_MODE = "alize_screen_mode"
@@ -8789,10 +8833,10 @@ index 0000000..05228b4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..181be4c
+index 0000000..28cab4c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,325 @@
+@@ -0,0 +1,327 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8953,7 +8997,7 @@ index 0000000..181be4c
 +        canvas.save()
 +        canvas.scale(scale, scale)
 +        when (kind) {
-+            BAND -> band(canvas)
++            BAND -> band(canvas, if (b.top >= AlizePlates.LOW_BAND) 196f else 180f)
 +            FRAME -> frame(canvas, b)
 +            else -> bubble(canvas, b)
 +        }
@@ -8965,7 +9009,7 @@ index 0000000..181be4c
 +        val room = (if (inBattle) 374f else minOf(area.right - 14f, 392f)) - left
 +        val first = if (inBattle) 209f else if (lines.size > 1) area.top + 23.5f else area.centerY() + 4.6f
 +        if (inBattle) {
-+            battleCard(canvas, lines.map { it.trimEnd() }, shown)
++            battleCard(canvas, lines.map { it.trimEnd() }, shown, if (b.top >= AlizePlates.LOW_BAND) 219f else 211f)
 +        } else if (b.first >= 0) lines.forEachIndexed { i, line ->
 +            write(canvas, line.trimEnd(), left, first + i * 19f, room, shown)
 +        }
@@ -9004,22 +9048,22 @@ index 0000000..181be4c
 +    )
 +
 +    /** Over the game's band: a quiet ground for the card. */
-+    private fun band(c: Canvas) {
-+        area.set(0f, 180f, 400f, 240f)
++    private fun band(c: Canvas, top: Float) {
++        area.set(0f, top, 400f, 240f)
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
 +        paint.shader = LinearGradient(
-+            0f, 180f, 0f, 240f, 0xFF10304F.toInt(), 0xFF081A2E.toInt(), Shader.TileMode.CLAMP
++            0f, top, 0f, 240f, 0xFF10304F.toInt(), 0xFF081A2E.toInt(), Shader.TileMode.CLAMP
 +        )
 +        c.drawRect(area, paint)
 +        paint.shader = null
 +        paint.color = 0x60FFFFFF
-+        c.drawRect(0f, 180f, 400f, 180.8f, paint)
++        c.drawRect(0f, top, 400f, top + 0.8f, paint)
 +    }
 +
 +    /** Over the red frame: something received, a machine that speaks. */
 +    private fun frame(c: Canvas, b: AlizePlates.TextBox) {
-+        area.set(-1f, b.top - 5f, 401f, b.bottom + 6f)
++        area.set(b.left - 5f, b.top - 5f, b.right + 6f, b.bottom + 6f)
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
 +        paint.setShadowLayer(4f, 0f, -1f, 0xA0020A14.toInt())
@@ -9029,23 +9073,25 @@ index 0000000..181be4c
 +        paint.shader = LinearGradient(
 +            0f, area.top, 0f, area.top + 15f, 0x48FFFFFF, 0x06FFFFFF, Shader.TileMode.CLAMP
 +        )
-+        c.drawRoundRect(4f, area.top + 2f, 396f, area.top + 15f, 10f, 10f, paint)
++        c.drawRoundRect(area.left + 5f, area.top + 2f, area.right - 5f, area.top + 15f, 10f, 10f, paint)
 +        paint.shader = null
 +        paint.style = Paint.Style.STROKE
 +        paint.strokeWidth = 1.6f
 +        paint.color = AlizeBattleMenu.GOLD
-+        c.drawRoundRect(2f, area.top + 1.4f, 398f, area.bottom - 1.4f, 11f, 11f, paint)
++        c.drawRoundRect(
++            area.left + 3f, area.top + 1.4f, area.right - 3f, area.bottom - 1.4f, 11f, 11f, paint
++        )
 +        paint.style = Paint.Style.FILL
-+        area.set(6f, area.top, 402f, area.bottom)
++        area.set(area.left + 7f, area.top, area.right + 1f, area.bottom)
 +    }
 +
 +    /** One card as wide as its words, its edge in the colour of the side it is about. */
-+    private fun battleCard(c: Canvas, lines: List<String>, shown: Float) {
++    private fun battleCard(c: Canvas, lines: List<String>, shown: Float, middle: Float) {
 +        if (lines.isEmpty()) return
 +        text.textSize = 13.4f
 +        val wide = lines.maxOf { text.measureText(it) }.coerceIn(40f, 330f)
 +        val tall = 15f + lines.size * 17f
-+        val y = 211f - tall / 2f
++        val y = middle - tall / 2f
 +        val slide = (1f - shown) * 10f
 +        val left = 14f - slide
 +        val right = left + wide + 38f
