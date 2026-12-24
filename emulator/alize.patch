@@ -3762,15 +3762,22 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..9266e41 100644
+index 8cb95dd..f3ffb2f 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,61 @@ object NativeLibrary {
+@@ -241,6 +241,68 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
 +    /** Alizé, HD move list (Omega Ruby, Alpha Sapphire): reads the battle while on. */
 +    external fun battleHudEnable(on: Boolean)
++
++    /** Where this version of the game keeps its menu pages, as found in an earlier session (0: not
++     *  known). Before battleHudEnable. */
++    external fun battleHudUseVersion(version: Long)
++
++    /** The same, found in this session; 0 when it is the version the app was made for. */
++    external fun battleHudVersion(): Long
 +
 +    /** The menu's page (0 other, 1 commands, 2 moves), how many are the player's, then for each
 +     *  Pokémon in the battle, the player's first: key, level, HP, full HP, species, form byte, EXP
@@ -5726,10 +5733,10 @@ index 0000000..c1f6523
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..ac97069
+index 0000000..99f56fa
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,393 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -5869,16 +5876,28 @@ index 0000000..ac97069
 +    }
 +
 +    private var hudOn = false
++    private val versionKey = "alize_menu_version_${String.format("%016X", titleId)}"
++    private var version = 0L
 +
 +    private fun pollMoves() {
 +        val want = screens.hdBattle && step < 0 && screens.mode == AlizeScreens.MODE_WINDOW
 +        if (want != hudOn) {
 +            hudOn = want
++            if (want) {
++                version = prefs.getLong(versionKey, 0L)
++                NativeLibrary.battleHudUseVersion(version)
++            }
 +            NativeLibrary.battleHudEnable(want)
 +        }
 +        if (!want) {
 +            screens.showBattle(AlizeBattleMenu.NONE, emptyList(), emptyList())
 +            return
++        }
++        val found = NativeLibrary.battleHudVersion()
++        if (found != 0L && found != version) {
++            version = found
++            prefs.edit().putLong(versionKey, found).apply()
++            Log.info("[AlizeBattleWatch] menu pages of this version: ${String.format("%016X", found)}")
 +        }
 +        val numbers = NativeLibrary.battleHudNumbers()
 +        if (numbers.isEmpty()) return
@@ -7999,10 +8018,10 @@ index 251788e..00a1a40 100644
      applets/mii_selector.cpp
 diff --git a/src/android/app/src/main/jni/alize_battle6.h b/src/android/app/src/main/jni/alize_battle6.h
 new file mode 100644
-index 0000000..b238cfd
+index 0000000..bd138fc
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_battle6.h
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,354 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8045,6 +8064,7 @@ index 0000000..b238cfd
 +constexpr u32 PageGuess = 0x0820AE68;
 +constexpr u32 CommandPage = 0x006F7F68, CommandNumber = 5;
 +constexpr u32 MovePage = 0x006F86BC, MoveNumber = 3;
++constexpr u32 VersionRoom = 0x00040000; // how far an update may have moved these
 +
 +struct Move {
 +    u16 id;
@@ -8107,6 +8127,21 @@ index 0000000..b238cfd
 +    /// Everyone else in the battle, an ally's Pokémon included
 +    const std::vector<Fighter>& Foes() const {
 +        return foes;
++    }
++
++    /// The command page's kind in this version of the game, once found; to be given back next time
++    u32 Version() const {
++        return found_version ? command_page : 0;
++    }
++
++    void UseVersion(u32 commands, u32 moves) {
++        if (Near(commands) && Near(moves)) {
++            Learned(commands, moves);
++        }
++    }
++
++    u32 VersionMoves() const {
++        return found_version ? move_page : 0;
 +    }
 +
 +    Page Current() const {
@@ -8186,8 +8221,16 @@ index 0000000..b238cfd
 +                    if (ReadFighter(address + at, f)) {
 +                        all.push_back(f);
 +                    }
-+                } else if (v == CommandPage || v == MovePage) {
++                } else if (v == command_page || v == move_page) {
 +                    pages.emplace(address + at, false);
++                } else if (!page_seen && Near(v) && candidates.size() < 20000) {
++                    u32 number = 0;
++                    if (Read(address + at + 8, number) &&
++                        (number == CommandNumber || number == MoveNumber)) {
++                        candidates.try_emplace(address + at,
++                                               Candidate{number == CommandNumber ? v : 0,
++                                                         number == MoveNumber ? v : 0, number, 0});
++                    }
 +                }
 +            }
 +        }
@@ -8242,8 +8285,61 @@ index 0000000..b238cfd
 +        return false;
 +    }
 +
++    static bool Near(u32 kind) {
++        return kind % 4 == 0 && kind > CommandPage - VersionRoom && kind < CommandPage + VersionRoom;
++    }
++
++    void Learned(u32 commands, u32 moves) {
++        command_page = commands;
++        move_page = moves;
++        found_version = true;
++        candidates.clear();
++    }
++
++    /// Another version of the game (an update) has its pages elsewhere. The page object is then
++    /// told by what it does: on the same spot it goes from page 5 to page 3, its kind moving by the
++    /// usual distance, or by any small one if it also comes back exactly.
++    void Adapt() {
++        u32 kind = 0, number = 0;
++        if (Read(PageGuess, kind) && Read(PageGuess + 8, number) && Near(kind) &&
++            number == CommandNumber) {
++            pages.emplace(PageGuess, true);
++            Learned(kind, kind + (MovePage - CommandPage));
++            return;
++        }
++        for (auto it = candidates.begin(); it != candidates.end();) {
++            auto& c = it->second;
++            if (!Read(it->first, kind) || !Read(it->first + 8, number) || !Near(kind) ||
++                (number != CommandNumber && number != MoveNumber)) {
++                // Another page for a moment (the Bag, an animation)
++                it = ++c.away > 600 ? candidates.erase(it) : std::next(it);
++                continue;
++            }
++            c.away = 0;
++            u32& mine = number == CommandNumber ? c.commands : c.moves;
++            const bool turned = number != c.number;
++            c.number = number;
++            if (mine != 0 && mine != kind) {
++                it = candidates.erase(it);
++                continue;
++            }
++            const bool again = turned && mine == kind;
++            mine = kind;
++            if (c.commands && c.moves &&
++                (c.moves - c.commands == MovePage - CommandPage || again)) {
++                pages[it->first] = true;
++                Learned(c.commands, c.moves);
++                return;
++            }
++            ++it;
++        }
++    }
++
 +    void UpdatePage() {
 +        page = Page::None;
++        if (!page_seen && !team.empty()) {
++            Adapt();
++        }
 +        pages.emplace(PageGuess, true);
 +        // A freed object keeps its old contents, so one found by searching counts only once it was
 +        // seen as the command page: the real one goes back and forth.
@@ -8252,20 +8348,29 @@ index 0000000..b238cfd
 +            if (!Read(address, kind) || !Read(address + 8, number)) {
 +                continue;
 +            }
-+            if (kind == CommandPage && number == CommandNumber) {
++            if (kind == command_page && number == CommandNumber) {
 +                trusted = page_seen = true;
 +                page = std::max(page, Page::Commands);
-+            } else if (kind == MovePage && number == MoveNumber && trusted) {
++            } else if (trusted && number == MoveNumber && kind != command_page &&
++                       (kind == move_page || (found_version && Near(kind)))) {
++                move_page = kind;
 +                page_seen = true;
 +                page = Page::Moves;
 +            }
 +        }
 +    }
 +
++    struct Candidate {
++        u32 commands, moves, number, away;
++    };
++
 +    const PageMap* memory = nullptr;
 +    std::vector<Fighter> team, foes, found;
 +    u32 search_at = HeapBegin;
 +    std::map<u32, bool> pages;
++    std::map<u32, Candidate> candidates;
++    u32 command_page = CommandPage, move_page = MovePage;
++    bool found_version = false;
 +    bool page_seen = false;
 +    Page page = Page::None;
 +};
@@ -8961,7 +9066,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..8f6a768 100644
+index 7b45154..8db61dd 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -8983,7 +9088,7 @@ index 7b45154..8f6a768 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -208,6 +213,256 @@ static bool CheckMicPermission() {
+@@ -208,6 +213,268 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -9003,6 +9108,9 @@ index 7b45154..8f6a768 100644
 +std::string watch_probe_text; // guarded by watch_learner_mutex
 +AlizeBattle6::Reader hud_reader; // emulation thread only
 +std::atomic<bool> hud_on{false};
++std::atomic<bool> hud_restart{false};
++std::atomic<u64> hud_known_version{0}; // from an earlier session: the two pages' kinds
++std::atomic<u64> hud_found_version{0};
 +std::mutex hud_mutex; // guards the two below
 +std::vector<jlong> hud_numbers;
 +std::u16string hud_names;
@@ -9051,7 +9159,16 @@ index 7b45154..8f6a768 100644
 +}
 +
 +void HudTick(const AlizeWatch::PageMap& map) {
++    if (hud_restart.exchange(false)) {
++        hud_reader.Reset();
++        if (const u64 known = hud_known_version) {
++            hud_reader.UseVersion(static_cast<u32>(known >> 32), static_cast<u32>(known));
++        }
++    }
 +    hud_reader.Update(map, true);
++    if (hud_reader.Current() != AlizeBattle6::Page::None) {
++        hud_found_version = (static_cast<u64>(hud_reader.Version()) << 32) | hud_reader.VersionMoves();
++    }
 +    std::vector<jlong> numbers{static_cast<jlong>(hud_reader.Current()),
 +                               static_cast<jlong>(hud_reader.Team().size())};
 +    std::u16string names;
@@ -9240,7 +9357,7 @@ index 7b45154..8f6a768 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +622,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +634,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -9248,7 +9365,7 @@ index 7b45154..8f6a768 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1180,158 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1192,173 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -9278,12 +9395,27 @@ index 7b45154..8f6a768 100644
 +void Java_org_citra_citra_1emu_NativeLibrary_battleHudEnable([[maybe_unused]] JNIEnv* env,
 +                                                             [[maybe_unused]] jobject obj,
 +                                                             jboolean on) {
++    if (on && !hud_on) {
++        hud_restart = true;
++    }
 +    hud_on = on;
 +    if (!on) {
 +        std::scoped_lock lock{hud_mutex};
 +        hud_numbers.clear();
 +        hud_names.clear();
 +    }
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_battleHudUseVersion([[maybe_unused]] JNIEnv* env,
++                                                                  [[maybe_unused]] jobject obj,
++                                                                  jlong version) {
++    hud_known_version = static_cast<u64>(version);
++    hud_found_version = 0;
++}
++
++jlong Java_org_citra_citra_1emu_NativeLibrary_battleHudVersion([[maybe_unused]] JNIEnv* env,
++                                                               [[maybe_unused]] jobject obj) {
++    return static_cast<jlong>(hud_found_version.load());
 +}
 +
 +jlongArray Java_org_citra_citra_1emu_NativeLibrary_battleHudNumbers(JNIEnv* env,
