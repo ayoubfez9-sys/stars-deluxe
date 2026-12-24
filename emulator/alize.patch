@@ -7708,10 +7708,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..48966c8
+index 0000000..f06c66b
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,809 @@
+@@ -0,0 +1,795 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7876,20 +7876,6 @@ index 0000000..48966c8
 +        dock.postDelayed({
 +            NativeLibrary.onGamePadEvent(pad, b, NativeLibrary.ButtonState.RELEASED)
 +        }, 110L)
-+    }
-+
-+    private fun openEntry(x: Float, y: Float) {
-+        tapGame(x, y)
-+        dock.postDelayed({ showPages() }, 190L)
-+    }
-+
-+    private fun showPages() {
-+        dockOpen = false
-+        pagesOpen = true
-+        pagesSince = SystemClock.uptimeMillis()
-+        menuGone = false
-+        fieldSeen = 0
-+        place()
 +    }
 +
 +    private fun showCards() {
