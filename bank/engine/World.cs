@@ -206,7 +206,7 @@ public sealed partial class Desk
                     var like = EntityBlank.GetBlank(version.Generation);
                     like.Species = wish.Species;
                     like.Form = wish.Form;
-                    like.Gender = like.PersonalInfo.FixedGender();
+                    like.Gender = like.PersonalInfo.IsDualGender ? (byte)0 : like.PersonalInfo.FixedGender();
                     like.CurrentLevel = 100;
                     int tries = 0;
                     foreach (var way in EncounterMovesetGenerator.GenerateEncounters(like, player, wanted, version))
@@ -259,9 +259,8 @@ public sealed partial class Desk
             var at = Math.Clamp(pk.AbilityNumber >> 1, 0, 2);
             pk.Species = wish.Species;
             pk.Form = wish.Form;
-            var only = pk.PersonalInfo.FixedGender();
             if (!pk.PersonalInfo.IsDualGender)
-                pk.Gender = only;
+                pk.Gender = pk.PersonalInfo.FixedGender();
             pk.RefreshAbility(at);
             if (!pk.IsNicknamed)
                 pk.ClearNickname();
