@@ -3778,10 +3778,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..5cefdb7 100644
+index 8cb95dd..834358a 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,108 @@ object NativeLibrary {
+@@ -241,6 +241,111 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3819,6 +3819,9 @@ index 8cb95dd..5cefdb7 100644
 +
 +    /** 0 not answered yet, 1 done, -1 not that version of the game. */
 +    external fun gameOptionState(option: Int): Int
++
++    /** Why an option was refused: what is in the game where something else was expected. */
++    external fun gameOptionInfo(option: Int): String
 +
 +    /** How wide the main screen is for its height; more than 5/3 widens the game's view too. */
 +    external fun pictureShape(ratio: Float)
@@ -7265,10 +7268,10 @@ index 0000000..5b09a2e
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
 new file mode 100644
-index 0000000..47dc80b
+index 0000000..33f4617
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,116 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7284,13 +7287,14 @@ index 0000000..47dc80b
 +import android.graphics.RectF
 +import android.graphics.Shader
 +import android.view.View
++import org.citra.citra_emu.utils.EmulationMenuSettings
 +
 +/**
 + * Around the game's two screens when both are shown (the map, the Pokédex, the PC's boxes): our night
 + * sea instead of black, and a gold edge on each. Under the pad, and never takes a touch.
 + */
 +@SuppressLint("ViewConstructor")
-+class AlizeFrame(context: Context) : View(context) {
++class AlizeFrame(context: Context, private val pad: InputOverlay?) : View(context) {
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val around = Path()
 +    private val wave = Path()
@@ -7306,6 +7310,22 @@ index 0000000..47dc80b
 +    /** A square is a round window. */
 +    private fun roundness(s: RectF, r: Float) =
 +        if (kotlin.math.abs(s.width() - s.height()) < 1f) s.width() / 2f else minOf(r, s.height() / 2f)
++
++    override fun onAttachedToWindow() {
++        super.onAttachedToWindow()
++        current = this
++    }
++
++    override fun onDetachedFromWindow() {
++        if (current === this) current = null
++        super.onDetachedFromWindow()
++    }
++
++    companion object {
++        /** The one on the page, for the pad to be drawn again when a button is pressed. */
++        var current: AlizeFrame? = null
++            private set
++    }
 +
 +    override fun onDraw(canvas: Canvas) {
 +        val w = width.toFloat()
@@ -7352,6 +7372,14 @@ index 0000000..47dc80b
 +            wave.close()
 +            paint.color = 0x2EFFFFFF
 +            canvas.drawPath(wave, paint)
++        }
++        // The pad's buttons again: that view is a SurfaceView, which wipes out what is drawn before
++        // it in the window, so this one has to come after it and would hide them
++        pad?.takeIf { it.visibility == VISIBLE && EmulationMenuSettings.showOverlay }?.let {
++            canvas.save()
++            canvas.translate(it.x - x, it.y - y)
++            it.drawControls(canvas)
++            canvas.restore()
 +        }
 +        canvas.restore()
 +        paint.style = Paint.Style.STROKE
@@ -8506,10 +8534,10 @@ index 0000000..45b4760
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..81c3284
+index 0000000..36cdf82
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1259 @@
+@@ -0,0 +1,1264 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -9279,7 +9307,7 @@ index 0000000..81c3284
 +    /** The X menu's team page, by the bar at its bottom; who is there, in the team's order. */
 +    private fun fieldTeam(): List<Slot> {
 +        if (!nearBelow(200, 222, 61, 149, 124, 26) || !nearBelow(5, 232, 16, 71, 64, 26) ||
-+            !nearBelow(100, 222, 197, 193, 177, 34)
++            !beige(100, 222)
 +        ) {
 +            return emptyList()
 +        }
@@ -9288,8 +9316,8 @@ index 0000000..81c3284
 +            val left = i % 2 * 160
 +            val top = i / 2 * 65 + i % 2 * 10
 +            val p = at(400 + left + 130, top + 48)
-+            if (Color.green(p) - Color.red(p) > 60 && Color.red(p) < 95) continue // the page's green
-+            if (found.size != i) return emptyList()
++            // An empty place, green or its dark rim: nobody is after it
++            if (Color.red(p) < 130 && Color.green(p) - Color.red(p) > 25 && Color.green(p) > Color.blue(p)) break
 +            var from = -1
 +            var to = -1
 +            for (x in left + 38 until left + 128) {
@@ -9310,8 +9338,13 @@ index 0000000..81c3284
 +        return found
 +    }
 +
++    /** The ground of the game's round buttons, brighter or not where a line of the picture falls. */
++    private fun beige(x: Int, y: Int) = at(400 + x, y).let {
++        Color.red(it) > 160 && Color.green(it) > 155 && Color.blue(it) in 125..225 && Color.red(it) >= Color.blue(it) + 5
++    }
++
 +    private fun fieldMenu() = nearBelow(200, 222, 174, 214, 205, 22) && nearBelow(5, 232, 156, 176, 170, 22) &&
-+        nearBelow(100, 222, 194, 214, 207, 22)
++        whiteBelow(100, 222)
 +
 +    private fun itemPage() = nearBelow(20, 60, 194, 189, 192, 24) && nearBelow(20, 120, 174, 172, 177, 24) &&
 +        nearBelow(300, 60, 136, 138, 124, 30) && nearBelow(160, 150, 208, 93, 12, 34)
@@ -9457,23 +9490,23 @@ index 0000000..81c3284
 +    }
 +
 +    private fun savePage() = nearBelow(5, 100, 155, 143, 191, 22) && nearBelow(5, 232, 9, 67, 69, 20) &&
-+        nearBelow(30, 180, 221, 207, 199, 22)
++        nearBelow(30, 180, 221, 207, 199, 34)
 +
 +    private fun optionPage() = nearBelow(78, 8, 254, 175, 240, 24) && nearBelow(140, 8, 253, 174, 239, 24) &&
 +        nearBelow(200, 222, 242, 217, 168, 26)
 +
-+    private fun greenBar() = nearBelow(130, 234, 37, 78, 70, 18)
++    private fun greenBar() = nearBelow(130, 234, 37, 78, 70, 24)
 +
 +    private fun dexList() =
-+        greenBar() && nearBelow(300, 5, 224, 60, 27, 28) && nearBelow(150, 4, 67, 67, 67, 20)
++        greenBar() && nearBelow(300, 5, 224, 60, 27, 40) && nearBelow(150, 4, 67, 67, 67, 26)
 +
 +    /** The page before the Pokédex's list. */
 +    private fun dexPage() =
-+        nearBelow(200, 30, 233, 67, 31, 28) && nearBelow(300, 5, 8, 119, 207, 26) && nearBelow(316, 200, 16, 73, 202, 26)
++        nearBelow(200, 30, 233, 67, 31, 36) && nearBelow(300, 5, 8, 119, 207, 34) && nearBelow(316, 200, 16, 73, 202, 34)
 +
 +    /** A Pokémon's own page, with what it can do in battles. */
-+    private fun summaryPage() = greenBar() && high(at(405, 5)) < 100 && nearBelow(140, 100, 157, 182, 217, 30) &&
-+        nearBelow(140, 60, 142, 158, 224, 30) && high(at(405, 205)) < 75
++    private fun summaryPage() = greenBar() && high(at(405, 5)) < 100 && nearBelow(140, 100, 157, 182, 217, 34) &&
++        nearBelow(140, 60, 142, 158, 224, 34)
 +
 +    /** Its name and those of its moves, by their lengths. */
 +    private fun summaryNames(): List<Int> {
@@ -9489,7 +9522,7 @@ index 0000000..81c3284
 +    }
 +
 +    /** The PC's boxes, whatever their picture: the sea beside them. */
-+    private fun boxPage() = greenBar() && nearBelow(300, 5, 43, 184, 214, 22) && nearBelow(316, 200, 28, 171, 201, 22)
++    private fun boxPage() = greenBar() && nearBelow(300, 5, 43, 184, 214, 30) && nearBelow(316, 200, 28, 171, 201, 30)
 +
 +    private fun whiteBelow(x: Int, y: Int) = minOf(
 +        Color.red(at(400 + x, y)), Color.green(at(400 + x, y)), Color.blue(at(400 + x, y))
@@ -10614,10 +10647,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..d1e8ceb
+index 0000000..13b6e18
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1300 @@
+@@ -0,0 +1,1301 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -10750,7 +10783,7 @@ index 0000000..d1e8ceb
 +    }
 +    private val liftCurtain = Runnable { curtain.visibility = View.GONE }
 +    private var title: AlizeTitle? = null
-+    private val frame = AlizeFrame(parent.context)
++    private val frame = AlizeFrame(parent.context, parent.findViewById<View>(R.id.surface_input_overlay) as? InputOverlay)
 +
 +    /** For the opening page. */
 +    var gameName = R.string.alize_title_game
@@ -11218,7 +11251,8 @@ index 0000000..d1e8ceb
 +        }
 +        AlizeDex.load(parent.context)
 +        frame.visibility = View.GONE
-+        parent.addView(frame, parent.indexOfChild(surface) + 1, ViewGroup.LayoutParams(1, 1))
++        val controls = parent.findViewById<View>(R.id.surface_input_overlay) ?: surface
++        parent.addView(frame, parent.indexOfChild(controls) + 1, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(window, ViewGroup.LayoutParams(1, 1))
 +        cards.visibility = View.GONE
 +        parent.addView(cards, ViewGroup.LayoutParams(1, 1))
@@ -11920,10 +11954,10 @@ index 0000000..d1e8ceb
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
 new file mode 100644
-index 0000000..d0dc069
+index 0000000..0244f92
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
-@@ -0,0 +1,365 @@
+@@ -0,0 +1,373 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -12179,7 +12213,15 @@ index 0000000..d0dc069
 +        menu.round(canvas, RIGHT - 9f, LIST, 2.6f, rail, 1.3f, 0x30FFFFFF)
 +        menu.round(canvas, RIGHT - 9f, LIST + rail * first / rows.size, 2.6f, rail * SHOWN / rows.size, 1.3f, AlizeBattleMenu.GOLD)
 +
-+        val words = context.getString(rows[cursor].note).split('\n')
++        // A refused option says why, so that a picture of this menu is enough to put it right
++        val option = rows[cursor].option
++        val asked = option in SHINY..SMOOTH && value(option) != 0 || (option == MONEY || option == ITEMS) && done == cursor
++        val why = if (asked && NativeLibrary.gameOptionState(option) < 0) NativeLibrary.gameOptionInfo(option) else ""
++        val words = if (why.isEmpty()) {
++            context.getString(rows[cursor].note).split('\n')
++        } else {
++            listOf(context.getString(R.string.alize_select_why), why)
++        }
 +        words.take(2).forEachIndexed { i, line ->
 +            menu.write(canvas, line, LEFT + 13f, NOTE + 10f + i * 11.5f, 8.8f, RIGHT - LEFT - 26f, dark, 0xFFDCE8F4.toInt())
 +        }
@@ -13126,7 +13168,7 @@ index 0000000..a3faff9
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-index 6c4c063..afb39e1 100644
+index 6c4c063..ad72bd4 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 @@ -44,6 +44,11 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
@@ -13141,7 +13183,11 @@ index 6c4c063..afb39e1 100644
      private val overlayDpads: MutableSet<InputOverlayDrawableDpad> = HashSet()
      private val overlayJoysticks: MutableSet<InputOverlayDrawableJoystick> = HashSet()
      private var isInEditMode = false
-@@ -92,9 +97,13 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -89,12 +94,17 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+         drawControls(canvas)
+         // Stars Deluxe: StarsOverlayView draws these again over its menus; keep it in step.
+         if (onTopOfMenus()) StarsOverlayView.current?.postInvalidateOnAnimation()
++        AlizeFrame.current?.takeIf { it.visibility == VISIBLE }?.postInvalidateOnAnimation()
      }
  
      fun drawControls(canvas: Canvas) {
@@ -13155,7 +13201,7 @@ index 6c4c063..afb39e1 100644
      }
  
      /** Stars Deluxe: the buttons also drawn above the HD menus ("On-screen controls over menus"). */
-@@ -103,6 +112,10 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -103,6 +113,10 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              EmulationMenuSettings.controlsOverMenus
  
      private fun swapScreen() {
@@ -13166,7 +13212,7 @@ index 6c4c063..afb39e1 100644
          val isEnabled = !EmulationMenuSettings.swapScreens
          EmulationMenuSettings.swapScreens = isEnabled
          NativeLibrary.swapScreens(
-@@ -182,7 +195,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -182,7 +196,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
  
              val hasActiveOverlay = hasActiveButtons || hasActiveDpad || hasActiveJoystick
  
@@ -13177,7 +13223,7 @@ index 6c4c063..afb39e1 100644
                  if (isActionMove) {
                      NativeLibrary.onTouchMoved(xPosition.toFloat(), yPosition.toFloat())
                      continue
-@@ -219,7 +234,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -219,7 +235,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                          ComboHelper.comboActivate(button.status)
                      }
  
@@ -13186,7 +13232,7 @@ index 6c4c063..afb39e1 100644
                          NativeLibrary.TOUCHSCREEN_DEVICE,
                          button.id,
                          button.status
-@@ -243,22 +258,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -243,22 +259,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                      }
                      anyOverlayStateChanged = true
  
@@ -13213,7 +13259,7 @@ index 6c4c063..afb39e1 100644
                          NativeLibrary.TOUCHSCREEN_DEVICE,
                          dpad.rightId,
                          dpad.rightStatus
-@@ -282,7 +297,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -282,7 +298,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                      anyOverlayStateChanged = true
  
                      val axisID = joystick.joystickId
@@ -13222,7 +13268,7 @@ index 6c4c063..afb39e1 100644
                          NativeLibrary.TOUCHSCREEN_DEVICE,
                          axisID,
                          joystick.xAxis,
-@@ -297,7 +312,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -297,7 +313,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                  invalidate()
              }
  
@@ -13231,7 +13277,7 @@ index 6c4c063..afb39e1 100644
                  isActionDown &&
                  !anyOverlayStateChanged
              ) {
-@@ -446,8 +461,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -446,8 +462,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13242,7 +13288,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_A,
                      orientation
                  )
-@@ -457,8 +472,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -457,8 +473,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13253,7 +13299,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_B,
                      orientation
                  )
-@@ -468,8 +483,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -468,8 +484,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13264,7 +13310,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_X,
                      orientation
                  )
-@@ -479,8 +494,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -479,8 +495,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13275,7 +13321,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_Y,
                      orientation
                  )
-@@ -490,8 +505,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -490,8 +506,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13286,7 +13332,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.TRIGGER_L,
                      orientation
                  )
-@@ -501,8 +516,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -501,8 +517,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13297,7 +13343,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.TRIGGER_R,
                      orientation
                  )
-@@ -512,8 +527,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -512,8 +528,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13308,7 +13354,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_ZL,
                      orientation
                  )
-@@ -523,8 +538,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -523,8 +539,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13319,7 +13365,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_ZR,
                      orientation
                  )
-@@ -534,8 +549,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -534,8 +550,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13330,7 +13376,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_START,
                      orientation
                  )
-@@ -545,8 +560,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -545,8 +561,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13341,7 +13387,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_SELECT,
                      orientation
                  )
-@@ -556,9 +571,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -556,9 +572,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayDpads.add(
                  initializeOverlayDpad(
                      context,
@@ -13354,7 +13400,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.DPAD_UP,
                      NativeLibrary.ButtonType.DPAD_DOWN,
                      NativeLibrary.ButtonType.DPAD_LEFT,
-@@ -571,9 +586,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -571,9 +587,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayJoysticks.add(
                  initializeOverlayJoystick(
                      context,
@@ -13367,7 +13413,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.STICK_LEFT,
                      orientation
                  )
-@@ -583,9 +598,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -583,9 +599,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayJoysticks.add(
                  initializeOverlayJoystick(
                      context,
@@ -13380,7 +13426,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.STICK_C,
                      orientation
                  )
-@@ -595,8 +610,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -595,8 +611,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13391,7 +13437,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_HOME,
                      orientation
                  )
-@@ -607,8 +622,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -607,8 +623,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13402,7 +13448,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_SWAP,
                      orientation
                  )
-@@ -619,8 +634,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -619,8 +635,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -13413,7 +13459,7 @@ index 6c4c063..afb39e1 100644
                      NativeLibrary.ButtonType.BUTTON_TURBO,
                      orientation
                  )
-@@ -631,8 +646,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -631,8 +647,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -14728,10 +14774,10 @@ index 0000000..b331e1e
 +} // namespace AlizeBattle6
 diff --git a/src/android/app/src/main/jni/alize_cheats.h b/src/android/app/src/main/jni/alize_cheats.h
 new file mode 100644
-index 0000000..65e01e1
+index 0000000..62c5b6a
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_cheats.h
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,164 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -14741,6 +14787,7 @@ index 0000000..65e01e1
 +#include <atomic>
 +#include <cstdint>
 +#include <cstring>
++#include <initializer_list>
 +#include <map>
 +#include <vector>
 +
@@ -14796,7 +14843,7 @@ index 0000000..65e01e1
 +                                                      : std::vector<Word>{};
 +    }
 +    case NoOutlines:
-+        return {{0x0037A140, 0, 0xBF800000}, {0x0037A144, 0, 0x3F800000}};
++        return {{0x0037A140, 0, 0}, {0x0037A144, 0, 0}};
 +    case InstantText:
 +        return {{0x00419A34, 0xE3A04003, 0}, {0x0041A2A4, 0xE3A05003, 0}};
 +    case SureCatch:
@@ -14818,17 +14865,40 @@ index 0000000..65e01e1
 +public:
 +    Cheats(At at_, Changed changed_) : at{at_}, changed{changed_} {}
 +
-+    /// The two numbers behind the outlines are where 1.4 has them (0 once they are off)
++    /// Signs of 1.4, each at a place that another version has something else at. Two of them are
++    /// enough: the player may have changed one with a code of their own.
 +    bool RightVersion() const {
-+        u32 a = 1, b = 1;
-+        const u8* p = at(0x0037A140);
-+        const u8* q = at(0x0037A144);
-+        if (!p || !q) {
-+            return false;
++        const auto is = [this](u32 address, std::initializer_list<u32> values) {
++            u32 now = 1;
++            if (const u8* p = at(address)) {
++                std::memcpy(&now, p, 4);
++            }
++            for (const u32 v : values) {
++                if (now == v) {
++                    return 1;
++                }
++            }
++            return 0;
++        };
++        return is(0x0037A140, {0xBF800000, 0}) * is(0x0037A144, {0x3F800000, 0}) +
++                   is(0x003D8744, {0xE3A00004, 0xE3A00014}) +
++                   is(0x0016B810, {0xE5D00008, 0xEB1039E6}) +
++                   is(0x0010E52C, {0xE2661000, 0xE3500000}) +
++                   is(0x00376134, {0xE92D4FFF, 0xEA080F70}) + is(0x00393240, {0xE2804F52, 0xEB079B43}) >=
++               2;
++    }
++
++    /// What is at those signs, for when it is refused
++    std::vector<u32> Signs() const {
++        std::vector<u32> all;
++        for (const u32 address : {0x0037A140u, 0x003D8744u, 0x0016B810u, 0x0010E52Cu, 0x0014ED40u}) {
++            u32 now = 0;
++            if (const u8* p = at(address)) {
++                std::memcpy(&now, p, 4);
++            }
++            all.push_back(now);
 +        }
-+        std::memcpy(&a, p, 4);
-+        std::memcpy(&b, q, 4);
-+        return (a == 0xBF800000 && b == 0x3F800000) || (a == 0 && b == 0);
++        return all;
 +    }
 +
 +    /// False when the game isn't the version these are for: nothing is changed then
@@ -15877,7 +15947,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..bd8ca1a 100644
+index 7b45154..c3df620 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -15888,12 +15958,13 @@ index 7b45154..bd8ca1a 100644
  #include <algorithm>
  #include <cmath>
  #include <atomic>
-@@ -56,6 +57,14 @@
+@@ -56,6 +57,15 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
 +#include "jni/alize_bag6.h"
 +#include "jni/alize_battle6.h"
++#include "core/file_sys/alize_smooth_state.h"
 +#include "jni/alize_cheats.h"
 +#include "jni/alize_party6.h"
 +#include "jni/alize_probe.h"
@@ -15903,7 +15974,7 @@ index 7b45154..bd8ca1a 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -80,6 +89,7 @@
+@@ -80,6 +90,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -15911,7 +15982,7 @@ index 7b45154..bd8ca1a 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +218,458 @@ static bool CheckMicPermission() {
+@@ -208,6 +219,465 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -16069,6 +16140,8 @@ index 7b45154..bd8ca1a 100644
 +std::atomic<bool> cheat_again{false};
 +bool sixty_on = false; // twice the speed; emulation thread only, as the next
 +int smooth_looks = 0;
++std::mutex cheat_mutex; // guards the next
++std::string cheat_info; // what was found instead, when an option was refused
 +
 +/// The Select menu's options (alize_cheats.h): what was asked, and what has to be kept up
 +void CheatTick(Core::System& system, const AlizeWatch::PageMap& map) {
@@ -16173,6 +16246,11 @@ index 7b45154..bd8ca1a 100644
 +        const bool done = cheats.Apply(originals, i, wish);
 +        cheat_state[i] = done ? 1 : -1;
 +        applied[i] = wish;
++        if (!done) {
++            const auto v = cheats.Signs();
++            std::scoped_lock lock{cheat_mutex};
++            cheat_info = fmt::format("{:08X} {:08X} {:08X} {:08X} {:08X}", v[0], v[1], v[2], v[3], v[4]);
++        }
 +        LOG_INFO(Frontend, "option {} = {}: {}", i, wish, done ? "done" : "not this version");
 +    }
 +}
@@ -16370,7 +16448,7 @@ index 7b45154..bd8ca1a 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +829,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +837,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -16378,7 +16456,7 @@ index 7b45154..bd8ca1a 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1387,288 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1395,298 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -16472,6 +16550,16 @@ index 7b45154..bd8ca1a 100644
 +                                                              [[maybe_unused]] jobject obj,
 +                                                              jint option) {
 +    return option >= 0 && option < AlizeCheats::Count ? cheat_state[option].load() : -1;
++}
++
++jstring Java_org_citra_citra_1emu_NativeLibrary_gameOptionInfo(JNIEnv* env,
++                                                                [[maybe_unused]] jobject obj,
++                                                                jint option) {
++    if (option == AlizeCheats::Smooth) {
++        return env->NewStringUTF(AlizeSmooth::g_report.c_str());
++    }
++    std::scoped_lock lock{cheat_mutex};
++    return env->NewStringUTF(cheat_info.c_str());
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_pictureShape([[maybe_unused]] JNIEnv* env,
@@ -37182,10 +37270,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..a497200
+index 0000000..6153788
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,194 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -37339,7 +37427,7 @@ index 0000000..a497200
 +    <string name="alize_select_off">Non</string>
 +    <string name="alize_select_done">Fait</string>
 +    <string name="alize_select_sure">Sûr ?</string>
-+    <string name="alize_select_refused">Pas la 1.4</string>
++    <string name="alize_select_refused">Refusé</string>
 +    <string name="alize_select_shiny">Chances de shiny</string>
 +    <string name="alize_select_shiny_note">Pour les Pokémon rencontrés ensuite. 1/4096 est le réglage\ndu jeu ; au-dessus, le Charme Chroma n\'ajoute plus rien.</string>
 +    <string name="alize_select_wide">Format de l\'image</string>
@@ -37378,6 +37466,7 @@ index 0000000..a497200
 +    <string name="alize_stat_special">Atq. Spé.</string>
 +    <string name="alize_stat_guard">Déf. Spé.</string>
 +    <string name="alize_stat_speed">Vitesse</string>
++    <string name="alize_select_why">Refusé par le jeu. Envoie une capture de ce menu :</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -37455,10 +37544,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..445ddb0
+index 0000000..97a8c74
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,194 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -37612,7 +37701,7 @@ index 0000000..445ddb0
 +    <string name="alize_select_off">Off</string>
 +    <string name="alize_select_done">Done</string>
 +    <string name="alize_select_sure">Sure?</string>
-+    <string name="alize_select_refused">Not 1.4</string>
++    <string name="alize_select_refused">Refused</string>
 +    <string name="alize_select_shiny">Shiny odds</string>
 +    <string name="alize_select_shiny_note">For Pokémon met from now on. 1/4096 is the game\'s own;\nabove it, the Shiny Charm adds nothing more.</string>
 +    <string name="alize_select_wide">Picture shape</string>
@@ -37651,6 +37740,7 @@ index 0000000..445ddb0
 +    <string name="alize_stat_special">Sp. Atk</string>
 +    <string name="alize_stat_guard">Sp. Def</string>
 +    <string name="alize_stat_speed">Speed</string>
++    <string name="alize_select_why">Refused by the game. Send a picture of this menu:</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
@@ -37935,23 +38025,24 @@ index 25a4447..3e39fc1 100644
      SwitchableSetting<double, true> frame_limit{100, 0, 1000, Keys::frame_limit};
      SwitchableSetting<double, true> turbo_limit{200, 0, 1000, Keys::turbo_limit};
 diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
-index 37eee4f..93ba625 100644
+index 37eee4f..86e5b05 100644
 --- a/src/core/CMakeLists.txt
 +++ b/src/core/CMakeLists.txt
-@@ -83,6 +83,7 @@ add_library(citra_core STATIC EXCLUDE_FROM_ALL
+@@ -83,6 +83,8 @@ add_library(citra_core STATIC EXCLUDE_FROM_ALL
      file_sys/ivfc_archive.h
      file_sys/layered_fs.cpp
      file_sys/layered_fs.h
 +    file_sys/alize_smooth.h
++    file_sys/alize_smooth_state.h
      file_sys/ncch_container.cpp
      file_sys/ncch_container.h
      file_sys/otp.cpp
 diff --git a/src/core/file_sys/alize_smooth.h b/src/core/file_sys/alize_smooth.h
 new file mode 100644
-index 0000000..1a161e2
+index 0000000..4dc7811
 --- /dev/null
 +++ b/src/core/file_sys/alize_smooth.h
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,241 @@
 +// ctr-smooth: 60 pictures per second in Omega Ruby and Alpha Sapphire (European, update 1.4)
 +// Copyright 2026 Thisma (mathis-ait), https://github.com/mathis-ait/ctr-smooth
 +// Licensed under GPLv3 or any later version. Built from runtime/build/code-14.ips of that project,
@@ -37962,11 +38053,10 @@ index 0000000..1a161e2
 +
 +#pragma once
 +
-+#include <array>
 +#include <cstring>
 +#include <string>
 +#include <vector>
-+#include <cryptopp/sha.h>
++#include <fmt/format.h>
 +#include "common/common_types.h"
 +
 +namespace AlizeSmooth {
@@ -38133,59 +38223,125 @@ index 0000000..1a161e2
 +    {0x479EF0, Code12, sizeof(Code12)},
 +};
 +
-+/// Whether this is the program these places are for, to the byte: Omega Ruby or Alpha Sapphire 1.4
-+inline bool Fits(const std::vector<u8>& code) {
-+    constexpr const char* Known[] = {
-+        "ff2ce8f4e95ce7dd0448629be43a8e6524df8ed81a848f52bddc5da06ffd7e80",
-+        "d0e00228973241650f05a0dd01e4a2f798b23b58426521ea14195ce01caf938e",
++/// What is at the places of Hooks in Omega Ruby and Alpha Sapphire 1.4 (runtime/build.py)
++constexpr u32 Before[][2] = {
++    {0x0010E528, 0xE5D4000D}, {0x0010E52C, 0xE2661000}, {0x0010E530, 0xE1100001},
++    {0x0010E5A4, 0xEB0039A5}, {0x0010E614, 0xE320F000}, {0x0014D650, 0xE92D5FF0},
++    {0x002EC540, 0xE92D41F0}, {0x0036FDC0, 0xE2841098}, {0x00376134, 0xE92D4FFF},
++    {0x00393240, 0xE2804F52}, {0x0039B5C4, 0xE92D4FF8},
++};
++
++/// Whether this is the program these places are for: the instructions to change, the room for the
++/// new ones, and the two classes they look for. Empty when it is, else what isn't right. Not by a
++/// digest: the program has its empty memory behind it here, and may carry another change.
++inline std::string Wrong(const std::vector<u8>& code) {
++    constexpr u32 Base = 0x00100000, Room = 0x00579810, RoomEnd = 0x00579FA8;
++    const auto word = [&code](u32 address) {
++        u32 v = 0;
++        if (address - Base + 4 <= code.size()) {
++            std::memcpy(&v, code.data() + (address - Base), 4);
++        }
++        return v;
 +    };
-+    std::array<u8, CryptoPP::SHA256::DIGESTSIZE> digest;
-+    CryptoPP::SHA256().CalculateDigest(digest.data(), code.data(), code.size());
 +    std::string text;
-+    for (const u8 b : digest) {
-+        text += "0123456789abcdef"[b >> 4];
-+        text += "0123456789abcdef"[b & 15];
++    const auto note = [&text](u32 address, u32 value) {
++        if (text.size() < 60) {
++            text += fmt::format("{}{:06X}={:08X}", text.empty() ? "" : " ", address, value);
++        }
++    };
++    if (code.size() < 0x006AE640 + 0x400 - Base) {
++        return fmt::format("size {:X}", code.size());
 +    }
-+    return text == Known[0] || text == Known[1];
++    for (const auto& [address, value] : Before) {
++        if (word(address) != value) {
++            note(address, word(address));
++        }
++    }
++    for (u32 a = Room; a < RoomEnd; a += 4) {
++        if (word(a)) {
++            note(a, word(a));
++            break;
++        }
++    }
++    for (const u32 a : {0x005DBCA8u, 0x005DB66Cu}) {
++        if (word(a) < Base || word(a) >= Room) {
++            note(a, word(a));
++        }
++    }
++    return text;
 +}
 +
-+inline bool Apply(std::vector<u8>& code) {
-+    if (!Fits(code)) {
-+        return false;
-+    }
-+    for (const auto& piece : Pieces) {
-+        if (piece.at + piece.size > code.size()) {
-+            return false;
-+        }
++/// Puts it in; says "ok" or what was wrong, and then nothing is changed
++inline std::string Apply(std::vector<u8>& code) {
++    const std::string wrong = Wrong(code);
++    if (!wrong.empty()) {
++        return wrong;
 +    }
 +    for (const auto& piece : Pieces) {
 +        std::memcpy(code.data() + piece.at, piece.data, piece.size);
 +    }
-+    return true;
++    return "ok";
 +}
 +
 +} // namespace AlizeSmooth
+diff --git a/src/core/file_sys/alize_smooth_state.h b/src/core/file_sys/alize_smooth_state.h
+new file mode 100644
+index 0000000..574b361
+--- /dev/null
++++ b/src/core/file_sys/alize_smooth_state.h
+@@ -0,0 +1,12 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <string>
++
++namespace AlizeSmooth {
++/// What became of the 60 pictures per second when the game was loaded, for the Select menu: "ok", or
++/// where the program isn't the one expected. Written before the game runs, read afterwards.
++inline std::string g_report;
++} // namespace AlizeSmooth
 diff --git a/src/core/file_sys/ncch_container.cpp b/src/core/file_sys/ncch_container.cpp
-index 666d603..d8855ae 100644
+index 666d603..0f421ab 100644
 --- a/src/core/file_sys/ncch_container.cpp
 +++ b/src/core/file_sys/ncch_container.cpp
-@@ -12,6 +12,7 @@
+@@ -12,6 +12,8 @@
  #include "common/file_derived.h"
  #include "common/logging/log.h"
  #include "core/core.h"
 +#include "core/file_sys/alize_smooth.h"
++#include "core/file_sys/alize_smooth_state.h"
  #include "core/file_sys/layered_fs.h"
  #include "core/file_sys/ncch_container.h"
  #include "core/file_sys/patch.h"
-@@ -553,6 +554,12 @@ Loader::ResultStatus NCCHContainer::ApplyCodePatch(std::vector<u8>& code) const
+@@ -537,6 +539,7 @@ Loader::ResultStatus NCCHContainer::ApplyCodePatch(std::vector<u8>& code) const
+         {filepath + ".exefsdir/code.bps", Patch::ApplyBpsPatch},
+     }};
+ 
++    AlizeSmooth::g_report = "";
+     for (const PatchLocation& info : patch_paths) {
+         FileUtil::IOFile patch_file{info.path, "rb"};
+         if (!patch_file)
+@@ -547,12 +550,22 @@ Loader::ResultStatus NCCHContainer::ApplyCodePatch(std::vector<u8>& code) const
+             return Loader::ResultStatus::ErrorPatches;
+ 
+         LOG_INFO(Service_FS, "File {} patching code.bin", info.path);
++        AlizeSmooth::g_report = "code.ips"; // the player's own change comes first
+         auto patch_result = info.patch_fn(patch, code);
+         if (patch_result != Loader::ResultStatus::Success)
+             return patch_result;
  
          return Loader::ResultStatus::Success;
      }
 +    // Alizé: 60 pictures per second at the game's own speed; it is turned on and off while it runs
 +    const u64 title = GetModId(ncch_header.program_id);
-+    if ((title == 0x000400000011C400 || title == 0x000400000011C500) && AlizeSmooth::Apply(code)) {
-+        LOG_INFO(Service_FS, "ctr-smooth is in the game's code");
-+        return Loader::ResultStatus::Success;
++    if (title == 0x000400000011C400 || title == 0x000400000011C500) {
++        AlizeSmooth::g_report = AlizeSmooth::Apply(code);
++        LOG_INFO(Service_FS, "ctr-smooth in the game's code: {}", AlizeSmooth::g_report);
++        if (AlizeSmooth::g_report == "ok") {
++            return Loader::ResultStatus::Success;
++        }
 +    }
      return Loader::ResultStatus::ErrorNotUsed;
  }
