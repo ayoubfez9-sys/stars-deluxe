@@ -4634,10 +4634,10 @@ index f028f7c..17c3fd5 100644
                      0,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..efec4b7
+index 0000000..8d59d27
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,231 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4661,62 +4661,86 @@ index 0000000..efec4b7
 +import org.citra.citra_emu.R
 +
 +/**
-+ * Name, level, HP and EXP of the Pokémon in battle, drawn over the game's own plates while the
-+ * player chooses. During the turn the game's plates are left as they are: its messages come there.
-+ * A side whose Pokémon isn't known for sure keeps the game's plate. Never takes a touch.
++ * Name, level, HP and EXP of the Pokémon in battle, drawn over the game's own plates whenever they
++ * are on screen (AlizePlates) and moving with them. Their bars follow the game's, so a hit shows
++ * when the game shows it. A side whose Pokémon isn't known for sure keeps the game's plate. Never
++ * takes a touch.
 + */
 +@SuppressLint("ViewConstructor")
 +class AlizeBattleCards(context: Context, private val menu: AlizeBattleMenu) : View(context) {
-+    private var shown = false
-+    private var changedAt = 0L
-+    private var own: AlizeBattleMenu.Member? = null
-+    private var foe: AlizeBattleMenu.Member? = null
++    private class Side {
++        var member: AlizeBattleMenu.Member? = null
++        var plate: AlizePlates.Plate? = null
++        var shown = false
++        var leftAt = 0L
++    }
++
++    private val own = Side()
++    private val foe = Side()
 +    private val bars = HashMap<Long, Float>()
 +    private val box = RectF()
 +    private val bar = RectF()
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +
-+    fun show(on: Boolean, own: AlizeBattleMenu.Member?, foe: AlizeBattleMenu.Member?) {
-+        if (on) {
-+            this.own = own
-+            this.foe = foe
++    fun show(
++        ownMember: AlizeBattleMenu.Member?, ownPlate: AlizePlates.Plate?,
++        foeMember: AlizeBattleMenu.Member?, foePlate: AlizePlates.Plate?
++    ) {
++        val a = set(own, ownMember, ownPlate)
++        val b = set(foe, foeMember, foePlate)
++        if (a || b) invalidate()
++    }
++
++    private fun set(
++        side: Side, member: AlizeBattleMenu.Member?, plate: AlizePlates.Plate?
++    ): Boolean {
++        val on = member != null && plate != null
++        if (!on) {
++            if (!side.shown) return false
++            side.shown = false
++            side.leftAt = SystemClock.uptimeMillis()
++            return true
 +        }
-+        if (on != shown) {
-+            shown = on
-+            changedAt = SystemClock.uptimeMillis()
-+        }
-+        invalidate()
++        val old = side.plate
++        val same = side.shown && side.member === member && old != null && old.dx == plate!!.dx &&
++            old.dy == plate.dy && old.hp == plate.hp
++        side.shown = true
++        side.member = member
++        side.plate = plate
++        return !same
 +    }
 +
 +    override fun onDraw(canvas: Canvas) {
 +        if (width == 0) return
-+        val since = (SystemClock.uptimeMillis() - changedAt).toFloat()
-+        val t = if (shown) (since / 180f).coerceIn(0f, 1f) else 1f - (since / 110f).coerceIn(0f, 1f)
-+        if (t <= 0f) return
 +        val scale = width / 400f
 +        canvas.save()
 +        canvas.scale(scale, scale)
-+        val layer = if (t < 1f) {
-+            canvas.saveLayerAlpha(0f, 0f, 400f, 240f, (t * 255).toInt())
-+        } else {
-+            canvas.save()
-+        }
-+        var moving = t < 1f
-+        own?.let {
-+            box.set(16f, 201f, 158f, 239.6f)
-+            moving = card(canvas, it, true) || moving
-+        }
-+        foe?.let {
-+            box.set(256f, 2f, 393f, 34f)
-+            moving = card(canvas, it, false) || moving
-+        }
-+        canvas.restoreToCount(layer)
++        var moving = side(canvas, own, true)
++        moving = side(canvas, foe, false) || moving
 +        canvas.restore()
 +        if (moving) postInvalidateOnAnimation()
 +    }
 +
++    private fun side(c: Canvas, side: Side, player: Boolean): Boolean {
++        val m = side.member ?: return false
++        val plate = side.plate ?: return false
++        // There at once, so the game's plate isn't seen; away quickly, for its messages
++        val t = if (side.shown) 1f else 1f - (SystemClock.uptimeMillis() - side.leftAt) / 70f
++        if (t <= 0f) return false
++        if (player) box.set(16f, 201f, 158f, 239.6f) else box.set(256f, 2f, 393f, 34f)
++        box.offset(plate.dx.toFloat(), plate.dy.toFloat())
++        val layer = if (t < 1f) {
++            c.saveLayerAlpha(0f, 0f, 400f, 240f, (t * 255).toInt())
++        } else {
++            c.save()
++        }
++        val moving = card(c, m, player, plate.hp)
++        c.restoreToCount(layer)
++        return moving || t < 1f
++    }
++
 +    /** Draws [m] in [box]; true while its bar still moves. */
-+    private fun card(c: Canvas, m: AlizeBattleMenu.Member, player: Boolean): Boolean {
++    private fun card(c: Canvas, m: AlizeBattleMenu.Member, player: Boolean, seen: Float): Boolean {
 +        val r = 11f
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
@@ -4749,14 +4773,14 @@ index 0000000..efec4b7
 +        )
 +        c.drawCircle(mx, my, 11.2f, paint)
 +        paint.shader = null
-+        menu.typeIcon(c, (types.firstOrNull() ?: 1) - 1, mx, my, 6.2f, Color.WHITE)
++        if (m !== NOBODY) menu.typeIcon(c, (types.firstOrNull() ?: 1) - 1, mx, my, 6.2f, Color.WHITE)
 +
 +        val left = box.left + 34f
 +        val right = box.right - 8f
 +        val outline = 0xD0082646.toInt()
 +
 +        // Level: a gold chip
-+        val level = menu.levelText(m.level)
++        val level = if (m === NOBODY) "" else menu.levelText(m.level)
 +        val chip = 30f
 +        paint.color = AlizeBattleMenu.GOLD
 +        bar.set(right - chip, box.top + 3.5f, right, box.top + 14.5f)
@@ -4767,7 +4791,7 @@ index 0000000..efec4b7
 +        val room = right - chip - 14f - left
 +        val used = menu.write(c, m.name, left, box.top + 13.2f, 10.6f, room, outline)
 +        val gender = when {
-+            m.form and 4 != 0 -> null
++            m === NOBODY || m.form and 4 != 0 -> null
 +            m.form and 2 != 0 -> "♀"
 +            else -> "♂"
 +        }
@@ -4780,10 +4804,14 @@ index 0000000..efec4b7
 +
 +        // HP
 +        val hpRoom = if (player) 36f else 0f
-+        val goal = m.hp.toFloat() / m.maxHp
++        // The game works a turn out before it shows it: its bar says how far it is
++        val exact = m.hp.toFloat() / m.maxHp
++        val behind = seen >= 0f && !AlizePlates.same(exact, seen, 0.035f)
++        val goal = if (behind) seen else exact
++        val hp = if (behind) (seen * m.maxHp).toInt().coerceIn(0, m.maxHp) else m.hp
 +        val key = m.key xor (if (player) 0L else 1L shl 40)
 +        val at = bars[key] ?: goal
-+        val next = if (abs(goal - at) < 0.004f) goal else at + (goal - at) * 0.14f
++        val next = if (abs(goal - at) < 0.004f) goal else at + (goal - at) * 0.3f
 +        bars[key] = next
 +        val y = box.top + if (player) 19.5f else 18f
 +        bar.set(left, y, right - hpRoom, y + 5.4f)
@@ -4805,8 +4833,8 @@ index 0000000..efec4b7
 +            paint.shader = null
 +        }
 +        if (player) {
-+            menu.write(
-+                c, "${m.hp}/${m.maxHp}", right, y + 6.6f, 9.6f, hpRoom - 3f, outline, Color.WHITE,
++            if (m !== NOBODY) menu.write(
++                c, "$hp/${m.maxHp}", right, y + 6.6f, 9.6f, hpRoom - 3f, outline, Color.WHITE,
 +                Paint.Align.RIGHT
 +            )
 +            menu.expShare(m)?.let { share ->
@@ -4835,16 +4863,18 @@ index 0000000..efec4b7
 +        return next != goal
 +    }
 +
-+    private companion object {
-+        const val INK = 0xFF0E1B2E.toInt()
++    companion object {
++        /** A card with its bars only, while the name is being found */
++        val NOBODY = AlizeBattleMenu.Member(0L, "", 0, 100, 100, emptyList())
++        private const val INK = 0xFF0E1B2E.toInt()
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..c1f6523
+index 0000000..74cc47e
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,907 @@
+@@ -0,0 +1,1013 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4914,9 +4944,27 @@ index 0000000..c1f6523
 +    /** The one in battle is known, not only likely (after a change of Pokémon it isn't at first). */
 +    private var sure = false
 +
-+    /** The only opponent; null with several, whose order isn't known. */
-+    var foe: Member? = null
-+        private set
++    /** Whoever is out may have changed: checked once the game's plate has gone and come back. */
++    private var doubt = false
++    private var unlike = 0 // looks at the plate in a row that don't fit the one we believe in
++    private var like = 0
++    private var lastExp = -1f
++
++    private var plateSince = 0L
++
++    /** A moment after a change: who came in is being read from the game's plate. */
++    val deciding get() = !sure && members.size > 1 && plateSince != 0L &&
++        SystemClock.uptimeMillis() - plateSince < 700L
++
++    private var foes: List<Member> = emptyList()
++    private var foeKey = 0L
++    private var foeSure = false
++    private var foeDoubt = false
++    private var foeUnlike = 0
++    private var foeLike = 0
++
++    /** The opponent, when it is known for sure. */
++    val foe: Member? get() = if (foeSure) foes.firstOrNull { it.key == foeKey } else null
 +    val inBattle get() = members.isNotEmpty()
 +    val known: Member? get() = if (sure) current() else null
 +
@@ -5041,35 +5089,35 @@ index 0000000..c1f6523
 +    val active get() = page != NONE && visibility == VISIBLE
 +
 +    /** Returns true when the player's Pokémon in battle has just fainted and others can fight. */
-+    fun update(newPage: Int, list: List<Member>, foes: List<Member>): Boolean {
++    fun update(newPage: Int, list: List<Member>, others: List<Member>): Boolean {
 +        if (members.isEmpty() && list.isNotEmpty()) {
-+            // The first one able leads
++            // The first one able leads, on both sides
 +            activeKey = list.firstOrNull { it.hp > 0 }?.key ?: 0L
 +            sure = true
++            doubt = false
++            foeKey = others.firstOrNull { it.hp > 0 }?.key ?: 0L
++            foeSure = true
++            foeDoubt = false
 +        }
-+        foe = foes.singleOrNull()
++        // The one out in battle: whoever last used PP or lost HP. With several, the game's plate
++        // tells them apart by its EXP bar, and a tap on the name goes to the next.
 +        val before = members.firstOrNull { it.key == activeKey }
-+        // The one out in battle: whoever last used PP or lost HP. The first able member until
-+        // then; with several, a tap on the name above the moves goes to the next.
-+        for (m in list) {
-+            val old = members.firstOrNull { it.key == m.key } ?: continue
-+            val used = m.moves.indices.any { i ->
-+                m.moves[i].id == old.moves[i].id && m.moves[i].pp < old.moves[i].pp
-+            }
-+            if (used || m.hp < old.hp) {
-+                activeKey = m.key
-+                sure = true
-+            }
++        busiest(members, list)?.let {
++            activeKey = it
++            sure = true
++        }
++        busiest(foes, others)?.let {
++            foeKey = it
++            foeSure = true
 +        }
 +        val now = list.firstOrNull { it.key == activeKey }
 +        val fainted = before != null && before.hp > 0 && now != null && now.key == before.key &&
 +            now.hp == 0 && list.any { it.hp > 0 }
-+        if (now == null || now.hp == 0) {
-+            val able = list.filter { it.hp > 0 }
-+            activeKey = (able.firstOrNull() ?: list.firstOrNull())?.key ?: 0L
-+            sure = able.size == 1
-+        }
 +        members = list
++        foes = others
++        if (now == null) nextMember() else if (now.hp == 0) doubt = true
++        val target = others.firstOrNull { it.key == foeKey }
++        if (target == null) nextFoe() else if (target.hp == 0) foeDoubt = true
 +        val s = list.fold(17) { a, m ->
 +            m.moves.fold((a * 31 + m.key.toInt()) * 31 + m.hp) { b, move -> b * 31 + move.pp }
 +        }
@@ -5079,6 +5127,93 @@ index 0000000..c1f6523
 +        refresh()
 +        if (changed) invalidate()
 +        return fainted
++    }
++
++    private fun busiest(old: List<Member>, new: List<Member>): Long? {
++        for (m in new) {
++            val o = old.firstOrNull { it.key == m.key } ?: continue
++            val used = m.moves.indices.any { i ->
++                m.moves[i].id == o.moves[i].id && m.moves[i].pp < o.moves[i].pp
++            }
++            if (used || m.hp < o.hp) return m.key
++        }
++        return null
++    }
++
++    private fun nextMember() {
++        val able = members.filter { it.hp > 0 }
++        activeKey = (able.firstOrNull() ?: members.firstOrNull())?.key ?: 0L
++        sure = able.size == 1
++        doubt = false
++    }
++
++    private fun nextFoe() {
++        val able = foes.filter { it.hp > 0 }
++        foeKey = able.firstOrNull()?.key ?: 0L
++        foeSure = able.size == 1
++        foeDoubt = false
++    }
++
++    /** What the game's own plates show: tells who is out after a change. Null when not on screen. */
++    fun platesSeen(own: AlizePlates.Plate?, other: AlizePlates.Plate?) {
++        if (own == null) {
++            plateSince = 0L
++        } else if (plateSince == 0L) {
++            plateSince = SystemClock.uptimeMillis()
++        }
++        if (own == null) {
++            like = 0
++            unlike = 0
++            if (doubt) {
++                if (current()?.hp == 0) nextMember() else sure = members.count { it.hp > 0 } == 1
++                doubt = false
++            }
++        } else if (own.dx == 0 && own.dy == 0 && !doubt && members.size > 1) {
++            val steady = AlizePlates.same(own.exp, lastExp, 0.005f)
++            lastExp = own.exp
++            val fits = members.filter { m ->
++                m.hp > 0 && expShare(m)?.let { AlizePlates.same(it, own.exp, 0.025f) } == true
++            }
++            val mine = fits.any { it.key == activeKey }
++            val one = fits.singleOrNull()
++            if (!steady) {
++                like = 0
++                unlike = 0
++            } else if (!sure && one != null) {
++                if (++like > 2) {
++                    activeKey = one.key
++                    sure = true
++                }
++            } else if (sure && !mine && one != null) {
++                // Changed by a move, without the menu
++                if (++unlike > 15) activeKey = one.key
++            } else {
++                unlike = 0
++            }
++        }
++        if (other == null) {
++            foeLike = 0
++            foeUnlike = 0
++            if (foeDoubt) nextFoe()
++        } else if (other.dx == 0 && other.dy == 0 && !foeDoubt && foes.size > 1) {
++            val fits = foes.filter {
++                it.hp > 0 && AlizePlates.same(it.hp.toFloat() / it.maxHp, other.hp, 0.04f)
++            }
++            if (foeSure && fits.none { it.key == foeKey }) {
++                if (++foeUnlike > 60) foeSure = false
++            } else {
++                foeUnlike = 0
++            }
++            val one = fits.singleOrNull()
++            if (!foeSure && one != null && one.hp < one.maxHp) {
++                if (++foeLike > 8) {
++                    foeKey = one.key
++                    foeSure = true
++                }
++            } else {
++                foeLike = 0
++            }
++        }
 +    }
 +
 +    private fun refresh() {
@@ -5093,6 +5228,7 @@ index 0000000..c1f6523
 +        pressed = -1
 +        changedAt = now
 +        if (next != NONE) {
++            if (current()?.hp == 0) nextMember()
 +            drawn = next
 +            cursor = if (next == COMMANDS) 0 else lastMove[activeKey] ?: 0
 +            if (!present(cursor)) cursor = 0
@@ -5136,7 +5272,7 @@ index 0000000..c1f6523
 +        if (page == COMMANDS) {
 +            tap(COMMAND_X[i], COMMAND_Y[i])
 +            sent(if (i == RUN) 4000L else 1500L)
-+            if (i == TEAM && members.size > 1) sure = false
++            if (i == TEAM && members.size > 1) doubt = true
 +            if (i == BAG || i == TEAM) openGamePage()
 +        } else {
 +            lastMove[activeKey] = i
@@ -6151,6 +6287,177 @@ index 0000000..99f56fa
 +        const val SPACING = 64L
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
+new file mode 100644
+index 0000000..bb417d9
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
+@@ -0,0 +1,165 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.graphics.Bitmap
++import android.graphics.Color
++import android.graphics.Rect
++import android.os.Handler
++import android.os.Looper
++import android.view.PixelCopy
++import android.view.SurfaceView
++import android.view.View
++import kotlin.math.abs
++import org.citra.citra_emu.utils.Log
++
++/**
++ * Sees the game's own HP plates in its picture (Omega Ruby, Alpha Sapphire, single battles), a few
++ * dozen times a second during a battle: whether each is there, where, and how full its bars are.
++ * The HD cards follow them, so the game's plates never show, and nothing covers its messages.
++ *
++ * The picture is taken from the game's surface: the app's own views over it aren't in it.
++ */
++class AlizePlates(
++    private val surface: View,
++    private val changed: (own: Plate?, foe: Plate?) -> Unit
++) {
++    /** [dx], [dy]: away from its usual place, in the top screen's pixels; [hp], [exp]: 0 to 1. */
++    class Plate(val dx: Int, val dy: Int, val hp: Float, val exp: Float)
++
++    private val handler = Handler(Looper.getMainLooper())
++    private var running = false
++    private var busy = false
++    private var failures = 0
++    private var ownMisses = 0
++    private var foeMisses = 0
++    private var own: Plate? = null
++    private var foe: Plate? = null
++    private val bitmap by lazy { Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888) }
++    private val pixels = IntArray(400 * 240)
++
++    /** Pictures can't be taken on this phone: the cards then go with the menu. */
++    val blind get() = failures > 20
++
++    fun run(on: Boolean) {
++        if (on == running) return
++        running = on
++        if (on) {
++            look()
++        } else {
++            own = null
++            foe = null
++            changed(null, null)
++        }
++    }
++
++    private fun look() {
++        if (!running || busy || blind) return
++        val view = surface as? SurfaceView
++        if (view == null || view.width <= 0 || !view.holder.surface.isValid) {
++            failures++
++            handler.postDelayed({ look() }, 200L)
++            return
++        }
++        // The surface's own size can differ from the view's
++        val frame = view.holder.surfaceFrame
++        val unit = minOf(frame.width() / 400f, frame.height() / 240f)
++        val left = ((frame.width() - 400 * unit) / 2).toInt()
++        val top = ((frame.height() - 240 * unit) / 2).toInt()
++        val area = Rect(left, top, left + (400 * unit).toInt(), top + (240 * unit).toInt())
++        busy = true
++        try {
++            PixelCopy.request(view, area, bitmap, { result ->
++                busy = false
++                if (result == PixelCopy.SUCCESS) {
++                    failures = 0
++                    if (running) read()
++                } else {
++                    failures++
++                }
++                handler.postDelayed({ look() }, if (result == PixelCopy.SUCCESS) 12L else 150L)
++            }, handler)
++        } catch (e: Exception) {
++            busy = false
++            failures++
++            Log.error("[AlizePlates] ${e.message}")
++            handler.postDelayed({ look() }, 200L)
++        }
++    }
++
++    private fun read() {
++        bitmap.getPixels(pixels, 0, 400, 0, 0, 400, 240)
++        val o = plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true)
++        val f = plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false)
++        // One picture without it can be a flash; two in a row and it is gone
++        ownMisses = if (o == null) ownMisses + 1 else 0
++        foeMisses = if (f == null) foeMisses + 1 else 0
++        if (o != null || ownMisses > 1) own = o
++        if (f != null || foeMisses > 1) foe = f
++        changed(own, foe)
++    }
++
++    private fun plate(y: Int, left: Int, right: Int, from: Int, to: Int, exp: Boolean): Plate? {
++        for (dy in NEAR_Y) {
++            for (step in 0..28) {
++                val dx = if (step % 2 == 0) step / 2 else -(step + 1) / 2
++                val l = left + dx
++                val r = right + dx
++                val row = y + dy
++                if (l < 0 || r >= 400 || row !in 0..239) continue
++                if (!bracket(l, row) || !bracket(r, row) || bracket((l + r) / 2, row)) continue
++                val low = row + EXP_Y - OWN_Y
++                return Plate(
++                    dx,
++                    dy,
++                    share(from + dx, to + dx, row, ::filled),
++                    if (exp && low < 240) share(EXP + dx, EXP_END + dx, low, ::blue) else 0f
++                )
++            }
++        }
++        return null
++    }
++
++    private fun share(from: Int, to: Int, y: Int, test: (Int) -> Boolean): Float {
++        var n = 0
++        for (x in from until to) {
++            if (x in 0..399 && test(pixels[y * 400 + x])) n = x - from + 1
++        }
++        return n.toFloat() / (to - from)
++    }
++
++    /** The red end of the game's HP gauge: always the same colour. */
++    private fun bracket(x: Int, y: Int): Boolean {
++        val p = pixels[y * 400 + x]
++        val r = Color.red(p)
++        return r > 140 && Color.green(p) < 85 && Color.blue(p) < 90 && r - Color.green(p) > 85
++    }
++
++    private fun filled(p: Int): Boolean {
++        val high = maxOf(Color.red(p), Color.green(p), Color.blue(p))
++        return high > 140 && high - minOf(Color.red(p), Color.green(p), Color.blue(p)) > 75
++    }
++
++    private fun blue(p: Int) = Color.blue(p) > 175 && Color.blue(p) - Color.red(p) > 90
++
++    companion object {
++        // Measured on the game's picture
++        private const val OWN_Y = 223
++        private const val OWN_LEFT = 54
++        private const val OWN_RIGHT = 130
++        private const val OWN_HP = 77
++        private const val OWN_HP_END = 124
++        private const val FOE_Y = 21
++        private const val FOE_LEFT = 310
++        private const val FOE_RIGHT = 385
++        private const val FOE_HP = 331
++        private const val FOE_HP_END = 379
++        private const val EXP_Y = 238
++        private const val EXP = 40
++        private const val EXP_END = 133
++        private val NEAR_Y = intArrayOf(0, -1, 1, -2, 2, -3, 3, -4, 4)
++
++        fun same(a: Float, b: Float, room: Float) = abs(a - b) <= room
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
 new file mode 100644
 index 0000000..43b2a39
@@ -6563,10 +6870,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..3567418
+index 0000000..f42c8b8
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,583 @@
+@@ -0,0 +1,610 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6605,6 +6912,27 @@ index 0000000..3567418
 +    private val menu = AlizeBattleMenu(parent.context, ::tapGame, ::openGamePage)
 +
 +    private val cards = AlizeBattleCards(parent.context, menu)
++
++    private var ownPlate: AlizePlates.Plate? = null
++    private var foePlate: AlizePlates.Plate? = null
++    private val plates = AlizePlates(surface) { own, foe ->
++        ownPlate = own
++        foePlate = foe
++        menu.platesSeen(own, foe)
++        showCards()
++    }
++
++    private fun showCards() {
++        // Without pictures of the game, the cards go with the menu
++        val always = if (plates.blind && menu.active) WITH_MENU else null
++        cards.show(
++            menu.known?.takeIf { it.name.isNotEmpty() }
++                ?: if (menu.deciding) AlizeBattleCards.NOBODY else null,
++            ownPlate ?: always,
++            menu.foe?.takeIf { it.name.isNotEmpty() },
++            foePlate ?: always
++        )
++    }
 +
 +    /** This game's battle menu is drawn on the game; the window is only for its other pages. */
 +    var hdBattle = false
@@ -6672,6 +7000,7 @@ index 0000000..3567418
 +    }
 +
 +    fun detach() {
++        plates.run(false)
 +        surface.removeOnLayoutChangeListener(layoutListener)
 +        parent.removeView(window)
 +        parent.removeView(button)
@@ -6718,11 +7047,8 @@ index 0000000..3567418
 +    ) {
 +        gamePage = page
 +        val fainted = menu.update(page, members, foes)
-+        cards.show(
-+            menu.active,
-+            menu.known?.takeIf { it.name.isNotEmpty() },
-+            menu.foe?.takeIf { it.name.isNotEmpty() && it.hp > 0 }
-+        )
++        plates.run(hdBattle && gameStarted && mode == MODE_WINDOW && members.isNotEmpty())
++        showCards()
 +        if (byX && members.isNotEmpty()) { // a battle began under the open menu
 +            window.release()
 +            open = false
@@ -6825,11 +7151,17 @@ index 0000000..3567418
 +        val landscape = w > h
 +        val usable = landscape && mode == MODE_WINDOW && gameStarted
 +        val header = if (sub) 0 else dp(HEADER_DP)
-+        val screenH = ((if (sub) SUB_SIZE else SIZES[size]) * h).toInt().coerceAtMost(h - header - dp(4f))
++        val share = if (!sub) SIZES[size] else if (menu.inBattle) BATTLE_SIZE else SUB_SIZE
++        val screenH = (share * h).toInt().coerceAtMost(h - header - dp(4f))
 +        val screenW = screenH * 4 / 3
-+        val left = ((if (sub) 0.5f else posX) * (w - screenW)).toInt().coerceIn(0, (w - screenW).coerceAtLeast(0))
-+        val top = ((if (sub) 0.5f else posY) * (h - screenH - header)).toInt()
++        var left = ((if (sub) 0.5f else posX) * (w - screenW)).toInt().coerceIn(0, (w - screenW).coerceAtLeast(0))
++        var top = ((if (sub) 0.5f else posY) * (h - screenH - header)).toInt()
 +            .coerceIn(0, (h - screenH - header).coerceAtLeast(0))
++        if (sub && menu.inBattle) { // between the two HP cards
++            val unit = minOf(w / 400f, h / 240f)
++            left = ((w - 400f * unit) / 2 + 30f * unit).toInt()
++            top = ((h - 240f * unit) / 2 + 37f * unit).toInt()
++        }
 +        gameLeft = left
 +        gameTop = top + header
 +        gameWidth = screenW
@@ -6860,7 +7192,7 @@ index 0000000..3567418
 +            ((AlizeBattleMenu.RIGHT - AlizeBattleMenu.LEFT) * unit).toInt(),
 +            ((AlizeBattleMenu.BOTTOM - AlizeBattleMenu.TOP) * unit).toInt()
 +        )
-+        cards.visibility = menu.visibility
++        cards.visibility = if (hdBattle && usable) View.VISIBLE else View.GONE
 +        resize(cards, (400f * unit).toInt(), (240f * unit).toInt())
 +        cards.x = surface.left + (w - 400f * unit) / 2
 +        cards.y = surface.top + (h - 240f * unit) / 2
@@ -6868,7 +7200,7 @@ index 0000000..3567418
 +        menu.y = surface.top + menuTop
 +
 +        if (sub) { // closes the page's window, from its corner
-+            button.x = surface.left + left + screenW - dp(BUTTON_DP) / 2f
++            button.x = surface.left + left + screenW - dp(BUTTON_DP) * (if (menu.inBattle) 0.8f else 0.5f)
 +            button.y = (surface.top + (top - dp(BUTTON_DP) / 2).coerceAtLeast(0)).toFloat()
 +        } else {
 +            button.x = surface.left + buttonX * (w - dp(BUTTON_DP))
@@ -7111,6 +7443,8 @@ index 0000000..3567418
 +        private const val PREF_BUTTON_Y = "alize_window_button_y"
 +        private const val HEADER_DP = 36f
 +        private const val SUB_SIZE = 0.82f
++        private const val BATTLE_SIZE = 0.665f
++        private val WITH_MENU = AlizePlates.Plate(0, 0, -1f, 0f)
 +        private const val BUTTON_DP = 56f
 +        private const val INK = 0xF00A1F2B.toInt()
 +        private const val GOLD = 0xFFFFC857.toInt()
@@ -22990,7 +23324,7 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..86ebf6f
+index 0000000..6b05a53
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
 @@ -0,0 +1,85 @@
@@ -23063,10 +23397,10 @@ index 0000000..86ebf6f
 +    <string name="alize_record_title">Enregistrer mes menus</string>
 +    <string name="alize_record_intro">L\'appli note ce que le jeu affiche, pour construire les prochains écrans HD : textes, menu X, sac, équipe.\n\nSauvegarde d\'abord. Ensuite, pendant 2 à 5 minutes, reste environ 3 secondes sur chaque page :\n\n1. Parle à deux personnes.\n2. Appuie sur X et ouvre chaque page du menu.\n3. Fais un combat sauvage : attaque, sac, change de Pokémon.\n4. Va au PC et à la boutique si tu peux.\n\nTouche le compteur rouge pour arrêter. Tu auras un fichier zip avec des images du jeu et des données de la partie, dont le nom de ton personnage. Il reste sur ton téléphone tant que tu ne l\'envoies pas.</string>
 +    <string name="alize_record_chip">● %1$d:%2$02d · Arrêter</string>
-+    <string name="alize_sixty_title">60 images/s (essai)</string>
-+    <string name="alize_sixty_intro">Seulement pour la version 1.4. Ce réglage n\'a pas encore été testé dans Alizé : le jeu peut aller trop vite ou mal se comporter.\n\nSauvegarde d\'abord. Il s\'arrête tout seul quand tu fermes le jeu.</string>
-+    <string name="alize_sixty_on">60 images/s activé</string>
-+    <string name="alize_sixty_off">60 images/s désactivé</string>
++    <string name="alize_sixty_title">Vitesse ×2 (60 images/s)</string>
++    <string name="alize_sixty_intro">Le jeu tourne à 60 images/s, mais il avance aussi deux fois plus vite : pratique pour monter de niveau ou traverser une route.\n\nSeulement pour la version 1.4. Sauvegarde d\'abord. Il s\'arrête tout seul quand tu fermes le jeu.</string>
++    <string name="alize_sixty_on">Vitesse ×2 activée</string>
++    <string name="alize_sixty_off">Vitesse normale</string>
 +    <string name="alize_sixty_wrong">Je ne reconnais pas la partie du jeu à modifier, donc rien n\'a été changé. Fais une capture de ce message :\n\n%1$s</string>
 +    <string name="alize_installed_title">Mise à jour installée</string>
 +    <string name="alize_installed_update">La mise à jour de %1$s est installée.</string>
@@ -23155,7 +23489,7 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..e94833f
+index 0000000..469f72b
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
 @@ -0,0 +1,85 @@
@@ -23228,10 +23562,10 @@ index 0000000..e94833f
 +    <string name="alize_record_title">Record my menus</string>
 +    <string name="alize_record_intro">The app notes what the game shows, to build the next HD screens: texts, X menu, bag, team.\n\nSave first. Then, for 2 to 5 minutes, stay about 3 seconds on each page:\n\n1. Talk to two people.\n2. Press X and open every page of the menu.\n3. Fight a wild Pokémon: attack, bag, switch.\n4. Visit the PC and the shop if you can.\n\nTouch the red counter to stop. You get a zip file with pictures of the game and data from it, your character\'s name included. It stays on your phone unless you send it.</string>
 +    <string name="alize_record_chip">● %1$d:%2$02d · Stop</string>
-+    <string name="alize_sixty_title">60 fps (trial)</string>
-+    <string name="alize_sixty_intro">Only for version 1.4. Not tested in Alizé yet: the game may run too fast or misbehave.\n\nSave first. It stops by itself when you close the game.</string>
-+    <string name="alize_sixty_on">60 fps on</string>
-+    <string name="alize_sixty_off">60 fps off</string>
++    <string name="alize_sixty_title">Speed ×2 (60 fps)</string>
++    <string name="alize_sixty_intro">The game runs at 60 fps, but it also goes twice as fast: handy to level up or cross a route.\n\nOnly for version 1.4. Save first. It stops by itself when you close the game.</string>
++    <string name="alize_sixty_on">Speed ×2 on</string>
++    <string name="alize_sixty_off">Normal speed</string>
 +    <string name="alize_sixty_wrong">The part of the game to change isn\'t recognised, so nothing was changed. Take a screenshot of this message:\n\n%1$s</string>
 +    <string name="alize_installed_title">Update installed</string>
 +    <string name="alize_installed_update">The update for %1$s is installed.</string>
