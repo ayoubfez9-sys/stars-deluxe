@@ -3762,10 +3762,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..0f920ce 100644
+index 8cb95dd..a63c8f7 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,83 @@ object NativeLibrary {
+@@ -241,6 +241,87 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -3779,8 +3779,9 @@ index 8cb95dd..0f920ce 100644
 +    /** The same, found in this session; 0 when it is the version the app was made for. */
 +    external fun battleHudVersion(): Long
 +
-+    /** The message the game shows outside battles, then in one, each ended by a zero; with the
-+     *  game's own control codes (AlizeMessage reads them). While battleHudEnable is on. */
++    /** The texts of the game's message boxes, the last to change first. Each is its address and its
++     *  age in milliseconds (eight digits each, base 16), the text with the game's own control codes
++     *  (AlizeMessage reads them), and a zero. While battleHudEnable is on. */
 +    external fun gameMessages(): String
 +
 +    /** The menu's page (0 other, 1 commands, 2 moves), how many are the player's, then for each
@@ -3794,6 +3795,9 @@ index 8cb95dd..0f920ce 100644
 +    /** Alizé: reads each picture of the game before it is shown, which then comes [delay] ms later
 +     *  (Vulkan only). */
 +    external fun eyesOpen(on: Boolean, delay: Int)
++
++    /** How many pictures went to the screen, read or not: tells when the reading has stopped. */
++    external fun eyesShown(): Long
 +
 +    /** Waits for the next picture: 720x240 colours, the top screen then the bottom one. Returns when
 +     *  it was drawn, as SystemClock.uptimeMillis, or 0 when none came. */
@@ -4883,10 +4887,10 @@ index 0000000..8d59d27
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..62a066b
+index 0000000..b938bf9
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1047 @@
+@@ -0,0 +1,1057 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -5009,11 +5013,21 @@ index 0000000..62a066b
 +    /** The team as last seen, for the opening page. */
 +    fun teamLine() = members.take(6).joinToString(", ") { "${it.name} ${levelText(it.level)}" }
 +
-+    private fun asked(): Boolean {
-+        val text = said.trimEnd()
++    private fun asked() = asks(said)
++
++    fun asks(raw: String): Boolean {
++        val text = raw.trimEnd()
 +        return (text.endsWith('?') || text.endsWith('？')) &&
 +            members.any { it.name.isNotEmpty() && text.contains(it.name) }
 +    }
++
++    /** The game's own bottom screen offers nothing for now: a turn is being played. */
++    var waiting = false
++        set(value) {
++            if (field == value) return
++            field = value
++            refresh()
++        }
 +
 +    // The game's page, and the one shown (0: nothing). After a choice the menu stays away until
 +    // the game goes to another page: its page can keep the old number during the animations.
@@ -5267,7 +5281,7 @@ index 0000000..62a066b
 +            val limit = if (signature != sentSignature) TURN_MS else sentLimit
 +            if (gamePage != sentPage || now - sentAt > limit) sentPage = NONE
 +        }
-+        val next = if (turn || sentPage != NONE || members.isEmpty()) NONE else gamePage
++        val next = if (turn || waiting || sentPage != NONE || members.isEmpty()) NONE else gamePage
 +        if (next == page) return
 +        page = next
 +        pressed = -1
@@ -5936,10 +5950,10 @@ index 0000000..62a066b
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..4ce7b6b
+index 0000000..a5ed682
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,411 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -5980,7 +5994,8 @@ index 0000000..4ce7b6b
 +) {
 +    private val context: Context = parent.context
 +    private val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
-+    private val handler = Handler(Looper.getMainLooper())
++    private val handler = Handler.createAsync(Looper.getMainLooper())
++    private var missing = 0
 +    private val key = "alize_battle_${String.format("%016X", titleId)}"
 +    private var panel: LinearLayout? = null
 +    private var step = -1
@@ -6106,10 +6121,21 @@ index 0000000..4ce7b6b
 +            prefs.edit().putLong(versionKey, found).apply()
 +            Log.info("[AlizeBattleWatch] menu pages of this version: ${String.format("%016X", found)}")
 +        }
-+        val said = NativeLibrary.gameMessages().split('\u0000')
-+        screens.messages(said.getOrElse(0) { "" }, said.getOrElse(1) { "" })
++        screens.messages(
++            NativeLibrary.gameMessages().split('\u0000').mapNotNull { AlizeMessage.Source.of(it) }
++        )
 +        val numbers = NativeLibrary.battleHudNumbers()
-+        if (numbers.isEmpty()) return
++        if (numbers.isEmpty()) {
++            // Just begun; or switched off behind our back, by a game screen that was closing
++            if (++missing > 20) {
++                missing = 0
++                AlizePlates.note("no numbers")
++                NativeLibrary.battleHudEnable(true)
++                screens.showBattle(AlizeBattleMenu.NONE, emptyList(), emptyList())
++            }
++            return
++        }
++        missing = 0
 +        val names = NativeLibrary.battleHudNames().split('\n')
 +        val members = (0 until (numbers.size - 2) / STRIDE).map { i ->
 +            val at = 2 + i * STRIDE
@@ -6627,10 +6653,10 @@ index 0000000..d83dc6a
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 new file mode 100644
-index 0000000..3aca3ca
+index 0000000..548f6a0
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,137 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6676,6 +6702,34 @@ index 0000000..3aca3ca
 +        if (fits(pages[page], first, second, width)) return
 +        val next = (page + 1 until pages.size).firstOrNull { fits(pages[it], first, second, width) }
 +        if (next != null) page = next else if (steady > (if (mark) 20 else 90)) wrong = true
++    }
++
++    /** What is written so far, [first] and [second], can be the start of one of the pages. */
++    fun canBe(first: Int, second: Int, width: (String) -> Float): Boolean {
++        fun room(line: String?) = if (line.isNullOrBlank()) 0f else width(line.trim()) * 1.12f + 9f
++        return pages.any { p ->
++            first <= room(p.getOrNull(0)) && second <= room(p.getOrNull(1)) &&
++                // The second line only begins when the first is full
++                (second <= 0 || p[0].isBlank() || first >= width(p[0].trim()) * 0.84f - 9f)
++        }
++    }
++
++    /** One of the pages is exactly this. */
++    fun isWhole(first: Int, second: Int, width: (String) -> Float) =
++        pages.any { fits(it, first, second, width) }
++
++    /** A message box's text in the game's memory: where it is, and how long it has been the same. */
++    class Source(val at: Long, val age: Long, val raw: String) {
++        companion object {
++            fun of(entry: String): Source? {
++                if (entry.length < 17) return null
++                return Source(
++                    entry.substring(0, 8).toLongOrNull(16) ?: return null,
++                    entry.substring(8, 16).toLongOrNull(16) ?: return null,
++                    entry.substring(16)
++                )
++            }
++        }
 +    }
 +
 +    private fun fits(lines: List<String>, first: Int, second: Int, width: (String) -> Float): Boolean {
@@ -6742,10 +6796,10 @@ index 0000000..3aca3ca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..7f202d0
+index 0000000..7ec678a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,550 @@
+@@ -0,0 +1,739 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6761,7 +6815,9 @@ index 0000000..7f202d0
 +import android.view.PixelCopy
 +import android.view.SurfaceView
 +import android.view.View
++import java.util.concurrent.ConcurrentLinkedQueue
 +import kotlin.concurrent.thread
++import kotlin.collections.ArrayDeque
 +import kotlin.math.abs
 +import kotlin.math.atan2
 +import kotlin.math.cos
@@ -6798,17 +6854,25 @@ index 0000000..7f202d0
 +    class Seen(
 +        val own: Plate?, val foe: Plate?,
 +        val band: TextBox?, // a battle's message
++        val frame: TextBox?, // a message in a red frame: an item received, the PC
 +        val bubble: TextBox?, // someone speaking
 +        val menu: Boolean, // the X menu's bar at the bottom
 +        val field: Boolean, // the PokéNav on the bottom screen: the player is in the field
 +        val icons: IntArray? = null, // the X menu's six places, see [icon]
 +        val black: Boolean = false, // both screens are, between two pages
++        val nav: Boolean = false, // the PokéNav is there, dimmed or not: this is no battle
++        val idle: Boolean = false, // a battle's bottom screen out of focus: nothing to choose now
 +        val fresh: Boolean = true // a picture not told about before
 +    )
 +
 +    private class Due(val at: Long, val seen: Seen)
 +
 +    private val due = ArrayList<Due>()
++    private val arrived = ConcurrentLinkedQueue<Due>()
++    private var arrivedAt = 0L
++    private var shownThen = 0L
++    private var stalls = 0
++    private val reading = Any() // [pixels] and [stride] are one reader's at a time
 +    private var told: Any? = null
 +    private var toldPicture: Due? = null
 +    @Volatile private var worker: Thread? = null
@@ -6833,7 +6897,8 @@ index 0000000..7f202d0
 +    /** [dx], [dy]: away from its usual place, in the top screen's pixels; [hp], [exp]: 0 to 1. */
 +    class Plate(val dx: Int, val dy: Int, val hp: Float, val exp: Float)
 +
-+    private val handler = Handler(Looper.getMainLooper())
++    // Asynchronous: a layout pass that never ends can hold the others back for good
++    private val handler = Handler.createAsync(Looper.getMainLooper())
 +    private var running = false
 +    private var busy = false
 +    private var failures = 0
@@ -6852,6 +6917,9 @@ index 0000000..7f202d0
 +        running = on
 +        if (on) {
 +            failures = 0
++            stalls = 0
++            arrivedAt = SystemClock.uptimeMillis()
++            shownThen = NativeLibrary.eyesShown()
 +            lookEarly()
 +            Choreographer.getInstance().postFrameCallback(frame)
 +        } else {
@@ -6860,8 +6928,9 @@ index 0000000..7f202d0
 +            early = false
 +            Choreographer.getInstance().removeFrameCallback(frame)
 +            due.clear()
++            arrived.clear()
 +            told = null
-+            changed(Seen(null, null, null, null, false, false))
++            changed(NOTHING)
 +        }
 +    }
 +
@@ -6874,15 +6943,21 @@ index 0000000..7f202d0
 +                val time = NativeLibrary.eyesNext(both, 250)
 +                if (time == 0L) {
 +                    // Paused, or not Vulkan: the pictures on the surface then, until one comes
-+                    if (++idle == 8 && !early) handler.post { look() }
++                    if (++idle == 8 && !early) lookIn(0L)
 +                    continue
 +                }
 +                idle = 0
 +                early = true
-+                pixels = both
-+                stride = 720
-+                val seen = read()
-+                handler.post { if (worker != null) due.add(Due(time + DELAY, seen)) }
++                try {
++                    val seen = synchronized(reading) {
++                        pixels = both
++                        stride = 720
++                        read()
++                    }
++                    if (worker === Thread.currentThread()) arrived.add(Due(time + DELAY, seen))
++                } catch (e: Exception) {
++                    note("reader: $e")
++                }
 +            }
 +        }
 +        worker = me
@@ -6894,7 +6969,39 @@ index 0000000..7f202d0
 +        override fun doFrame(nanos: Long) {
 +            if (!running) return
 +            Choreographer.getInstance().postFrameCallback(this)
++            take()
 +            tell()
++        }
++    }
++
++    /**
++     * The pictures read since the last refresh. When the game goes on but none come any more, what
++     * was seen last is worth nothing: it is dropped, and the reading is started again.
++     */
++    private fun take() {
++        val now = SystemClock.uptimeMillis()
++        var any = false
++        while (true) {
++            due.add(arrived.poll() ?: break)
++            any = true
++        }
++        if (any) {
++            arrivedAt = now
++            shownThen = NativeLibrary.eyesShown()
++            stalls = 0
++            return
++        }
++        if (!early || now - arrivedAt < 350L || NativeLibrary.eyesShown() - shownThen < 10L) return
++        note("no pictures for ${now - arrivedAt} ms")
++        due.clear()
++        told = null
++        changed(NOTHING)
++        NativeLibrary.eyesOpen(true, DELAY)
++        arrivedAt = now
++        shownThen = NativeLibrary.eyesShown()
++        if (++stalls > 3) { // from the surface then, until some come again
++            early = false
++            lookIn(0L)
 +        }
 +    }
 +
@@ -6913,27 +7020,38 @@ index 0000000..7f202d0
 +        val foe = first { it.foe }
 +        val band = first { it.band }
 +        val bubble = first { it.bubble }
++        val frame = first { it.frame }
 +        val icons = first { it.icons }
 +        val menu = present.seen.menu || near.any { it.seen.menu }
-+        val what = listOf(own, foe, band, bubble, icons, menu, present)
++        val what = listOf(own, foe, band, bubble, frame, icons, menu, present)
 +        if (what == told) return
 +        told = what
 +        val fresh = present !== toldPicture
 +        toldPicture = present
 +        changed(
-+            Seen(own, foe, band, bubble, menu, present.seen.field, icons, present.seen.black, fresh)
++            Seen(
++                own, foe, band, frame, bubble, menu, present.seen.field, icons, present.seen.black,
++                present.seen.nav, present.seen.idle, fresh
++            )
 +        )
 +    }
 +
 +    /** The newest picture, not shown yet when they are read early. */
 +    val coming get() = due.lastOrNull()?.seen
 +
++    private val looking = Runnable { look() }
++
++    private fun lookIn(ms: Long) {
++        handler.removeCallbacks(looking)
++        handler.postDelayed(looking, ms)
++    }
++
 +    private fun look() {
 +        if (!running || busy || blind || early) return
 +        val view = surface as? SurfaceView
 +        if (view == null || view.width <= 0 || !view.holder.surface.isValid) {
 +            // The app is in the background, or coming back: nothing is wrong
-+            handler.postDelayed({ look() }, 200L)
++            lookIn(200L)
 +            return
 +        }
 +        // The surface's own size can differ from the view's
@@ -6951,44 +7069,76 @@ index 0000000..7f202d0
 +                val good = result == PixelCopy.SUCCESS
 +                if (good) failures = 0 else failures++
 +                if (good && running && !early && both == sideBySide) {
-+                    if (both) {
-+                        wide.getPixels(wideCopy, 0, 720, 0, 0, 720, 240)
-+                        pixels = wideCopy
-+                        stride = 720
-+                    } else {
-+                        bitmap.getPixels(copied, 0, 400, 0, 0, 400, 240)
-+                        pixels = copied
-+                        stride = 400
++                    val seen = synchronized(reading) {
++                        if (both) {
++                            wide.getPixels(wideCopy, 0, 720, 0, 0, 720, 240)
++                            pixels = wideCopy
++                            stride = 720
++                        } else {
++                            bitmap.getPixels(copied, 0, 400, 0, 0, 400, 240)
++                            pixels = copied
++                            stride = 400
++                        }
++                        read()
 +                    }
-+                    due.add(Due(SystemClock.uptimeMillis(), read()))
++                    due.add(Due(SystemClock.uptimeMillis(), seen))
 +                }
 +                val last = coming
 +                val busyTime = battle || both || last?.bubble != null || last?.menu == true ||
 +                    SystemClock.uptimeMillis() < hurryUntil
-+                handler.postDelayed({ look() }, if (!good) 150L else if (busyTime) 10L else 90L)
++                lookIn(if (!good) 150L else if (busyTime) 10L else 90L)
 +            }, handler)
 +        } catch (e: Exception) {
 +            busy = false
 +            failures++
 +            Log.error("[AlizePlates] ${e.message}")
-+            handler.postDelayed({ look() }, 200L)
++            lookIn(200L)
 +        }
 +    }
 +
 +    private fun read(): Seen {
-+        val fight = battle
-+        val menu = !fight && menuBar()
++        val menu = menuBar()
 +        val bottom = stride == 720
-+        return Seen(
++        val nav = bottom && !menu && nav()
++        val quiet = sideBySide || menu
++        val frame = if (quiet) null else framed()
++        val bubble = if (quiet || frame != null) null else speech()
++        // The game's plates and its band are only ever seen without all of those
++        val fight = !menu && !nav && frame == null && bubble == null && (bottom || battle)
++        val seen = Seen(
 +            if (fight) plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true) else null,
 +            if (fight) plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false) else null,
 +            if (fight) message() else null,
-+            if (fight || sideBySide || menu) null else speech(),
++            frame,
++            bubble,
 +            menu,
-+            bottom && !menu && field(),
++            nav && Color.red(at(708, 120)) > 215,
 +            if (bottom && menu) IntArray(6) { icon(27 + it % 2 * 160, 59 + it / 2 * 60) } else null,
-+            bottom && allBlack()
++            bottom && allBlack(),
++            nav,
++            bottom && fight && idle()
 +        )
++        noteSeen(seen)
++        return seen
++    }
++
++    private var noted = ""
++
++    private fun noteSeen(s: Seen) {
++        val what = buildString {
++            if (s.own != null) append(" moi ${s.own.dx},${s.own.dy}")
++            if (s.foe != null) append(" lui ${s.foe.dx},${s.foe.dy}")
++            if (s.band != null) append(" bande")
++            if (s.frame != null) append(" cadre")
++            if (s.bubble != null) append(" bulle ${s.bubble.left}-${s.bubble.right},${s.bubble.top}")
++            if (s.menu) append(" menuX")
++            if (s.nav) append(" nav")
++            if (s.idle) append(" repos")
++            if (s.black) append(" noir")
++        }
++        if (what == noted) return
++        noted = what
++        note("vu:$what")
 +    }
 +
 +    private fun allBlack(): Boolean {
@@ -7013,7 +7163,7 @@ index 0000000..7f202d0
 +
 +    private fun mark(left: Int, right: Int, top: Int, bottom: Int): Boolean {
 +        var n = 0
-+        for (y in top until minOf(bottom, 240)) {
++        for (y in maxOf(top, 0) until minOf(bottom, 240)) {
 +            for (x in left until minOf(right, 400)) {
 +                val p = at(x, y)
 +                if (Color.red(p) > 170 && Color.green(p) < 70 && Color.blue(p) < 80) n++
@@ -7024,10 +7174,11 @@ index 0000000..7f202d0
 +
 +    /** How far a line of text goes, 0 when there is none. */
 +    private fun ink(left: Int, right: Int, top: Int, test: (Int) -> Boolean): Int {
++        val rows = top.coerceAtLeast(0) until (top + 11).coerceAtMost(240)
 +        var from = -1
 +        var to = -1
 +        for (x in left until right) {
-+            if ((top until top + 11).any { test(at(x, it)) }) {
++            if (rows.any { test(at(x, it)) }) {
 +                if (from < 0) from = x
 +                to = x
 +            }
@@ -7035,16 +7186,20 @@ index 0000000..7f202d0
 +        return if (from < 0) 0 else to - from
 +    }
 +
++    private fun deep(p: Int) = Color.red(p) < 85 && Color.blue(p) > 105 &&
++        Color.blue(p) - Color.red(p) > 50 && Color.blue(p) >= Color.green(p) + 25
++
 +    /** The blue band along the bottom that tells what happens in a battle. */
 +    private fun message(): TextBox? {
++        // Seen through a little: darker over a dark picture, most of all at the bottom
 +        for (x in intArrayOf(2, 8, 390, 396)) {
-+            if (!near(at(x, 200), 72, 150, 158, 34) || !near(at(x, 216), 64, 132, 167, 34) ||
-+                !near(at(x, 236), 50, 114, 165, 34)
++            if (!near(at(x, 200), 72, 150, 158, 34) || !near(at(x, 216), 64, 130, 165, 34) ||
++                !deep(at(x, 236))
 +            ) {
 +                return null
 +            }
 +        }
-+        if (intArrayOf(60, 200, 340).any { !near(at(it, 236), 50, 114, 165, 40) }) return null
++        if (intArrayOf(60, 200, 340).any { !deep(at(it, 236)) }) return null
 +        return TextBox(
 +            10, 390, 196, 239, mark(340, 398, 205, 238), ink(12, 380, 203, ::light),
 +            ink(12, 380, 222, ::light), null
@@ -7052,7 +7207,7 @@ index 0000000..7f202d0
 +    }
 +
 +    /** A white bubble with its light blue frame, at the top or at the bottom of the screen. */
-+    private fun speech(): TextBox? = bubbleAt(21, 62, true) ?: bubbleAt(180, 225, false)
++    private fun speech(): TextBox? = bubble(40, 80, true) ?: bubble(204, 235, false)
 +        ?: opening(41, 6, 74) ?: opening(204, 164, 239)
 +
 +    /** One that is still growing: whatever is white with the light blue frame on both sides. */
@@ -7070,38 +7225,86 @@ index 0000000..7f202d0
 +        return TextBox(run.first, run.last, top + 3, bottom - 4, false, -1, -1, null)
 +    }
 +
-+    private fun bubbleAt(top: Int, bottom: Int, above: Boolean): TextBox? {
-+        var left = 0
-+        var right = -1
-+        var start = -1
-+        for (x in 0..400) {
-+            val w = x < 400 && white(at(x, top))
-+            if (w && start < 0) start = x
-+            if (!w && start >= 0) {
-+                if (x - 1 - start > right - left) {
-+                    left = start
-+                    right = x - 1
++    /**
++     * A whole one, whose white ends between the rows [low] and [high], blue under it. It can be
++     * partly out of the picture, at the top or at one side.
++     */
++    private fun bubble(low: Int, high: Int, above: Boolean): TextBox? {
++        for (end in high downTo low) {
++            var left = 0
++            var right = -1
++            var start = -1
++            for (x in 0..400) {
++                val w = x < 400 && white(at(x, end))
++                if (w && start < 0) start = x
++                if (!w && start >= 0) {
++                    if (x - 1 - start > right - left) {
++                        left = start
++                        right = x - 1
++                    }
++                    start = -1
 +                }
-+                start = -1
 +            }
-+        }
-+        if (right - left < 50) return null
-+        val inside = left + 4 until right - 3
-+        if (inside.count { white(at(it, bottom)) } < inside.count() * 0.93f) return null
-+        val rows = intArrayOf(top + 4, (top + bottom) / 2, bottom - 4)
-+        var before = 0
-+        var after = 0
-+        for (k in 2..10) {
-+            for (y in rows) {
-+                if (cyan(at((left - k).coerceAtLeast(0), y))) before++
-+                if (cyan(at((right + k).coerceAtMost(399), y))) after++
++            if (right - left < 50 || (left < 4 && right > 394)) continue
++            val inside = left + 6 until right - 5
++            val most = inside.count()
++            if (inside.count { white(at(it, end - 3)) } < most * 0.93f) continue
++            if (inside.count { bluish(at(it, end + 4)) } < most * 0.55f &&
++                inside.count { bluish(at(it, end + 3)) } < most * 0.55f
++            ) {
++                continue
 +            }
++            val rows = intArrayOf(end - 6, end - 20, end - 34)
++            var before = if (left < 4) 9 else 0
++            var after = if (right > 394) 9 else 0
++            for (k in 2..10) {
++                for (y in rows) {
++                    if (cyan(at((left - k).coerceAtLeast(0), y))) before++
++                    if (cyan(at((right + k).coerceAtMost(399), y))) after++
++                }
++            }
++            if (before < 5 || after < 5) continue
++            var clear = 0
++            var looks = 0
++            for (x in left + 8 until right - 7 step 5) {
++                for (y in end - 36 until end step 4) {
++                    looks++
++                    if (white(at(x, y))) clear++
++                }
++            }
++            if (clear < looks / 2) continue
++            val top = end - 44
++            val bottom = end - 3
++            return TextBox(
++                left, right, top, bottom, mark(right - 16, right + 4, bottom - 14, bottom + 6),
++                ink(left + 3, right - 2, top + 6, ::dark), ink(left + 3, right - 18, top + 26, ::dark),
++                tail(left, right, if (above) bottom + 9 else top - 9, if (above) 1 else -1)
++            )
 +        }
-+        if (before < 5 || after < 5) return null
++        return null
++    }
++
++    private fun bluish(p: Int) = Color.blue(p) > 150 && Color.blue(p) - Color.red(p) > 30 &&
++        Color.blue(p) >= Color.green(p)
++
++    private fun edge(p: Int) = Color.red(p) > 150 && Color.green(p) < 165 &&
++        Color.red(p) - Color.green(p) > 35
++
++    private fun side(p: Int) = Color.red(p) > 150 && Color.red(p) - Color.green(p) > 70 &&
++        Color.red(p) - Color.blue(p) > 70
++
++    /** The box with a red frame as wide as the screen, at the bottom. */
++    private fun framed(): TextBox? {
++        val across = intArrayOf(120, 200, 280)
++        val top = (166..195).firstOrNull { y -> across.all { edge(at(it, y)) } } ?: return null
++        val bottom = (238 downTo 213).firstOrNull { y -> across.all { edge(at(it, y)) } } ?: return null
++        if (bottom - top !in 41..61) return null
++        for (y in intArrayOf(top + 15, top + 25, top + 35)) {
++            if ((2..6).none { side(at(it, y)) } || (393..397).none { side(at(it, y)) }) return null
++        }
 +        return TextBox(
-+            left, right, top, bottom, mark(right - 16, right + 4, bottom - 14, bottom + 6),
-+            ink(left + 3, right - 2, top + 6, ::dark), ink(left + 3, right - 18, top + 26, ::dark),
-+            tail(left, right, if (above) bottom + 9 else top - 9, if (above) 1 else -1)
++            4, 395, top, bottom, mark(368, 391, bottom - 24, bottom - 6),
++            ink(12, 388, top + 10, ::light), ink(12, 368, top + 30, ::light), null
 +        )
 +    }
 +
@@ -7168,16 +7371,27 @@ index 0000000..7f202d0
 +        return true
 +    }
 +
-+    /** The PokéNav's orange side, on the bottom screen beside the top one. */
-+    private fun field(): Boolean {
++    /** The PokéNav's orange side, on the bottom screen beside the top one: one colour, or dimmed. */
++    private fun nav(): Boolean {
++        val one = at(708, 120)
++        val r = Color.red(one)
++        if (r < 40 || Color.green(one) * 100 !in r * 58..r * 76 ||
++            Color.blue(one) * 100 !in r * 15..r * 36
++        ) {
++            return false
++        }
 +        for (x in intArrayOf(700, 708, 714)) {
 +            for (y in intArrayOf(80, 120, 160)) {
-+                val p = at(x, y)
-+                if (Color.red(p) < 215 || Color.green(p) !in 120..205 || Color.blue(p) > 125) return false
++                if (!near(at(x, y), r, Color.green(one), Color.blue(one), 12)) return false
 +            }
 +        }
 +        return true
 +    }
++
++    /** In a battle, its bottom screen while a turn is played: the choices blurred, none over them. */
++    private fun idle() = near(at(520, 60), 198, 34, 24, 24) && near(at(560, 60), 188, 32, 7, 24) &&
++        near(at(415, 100), 182, 182, 182, 24) && near(at(705, 100), 182, 182, 182, 24) &&
++        near(at(430, 205), 119, 96, 54, 24)
 +
 +    /**
 +     * One of the X menu's six places on the game's bottom screen (its middle in that screen's own
@@ -7210,7 +7424,8 @@ index 0000000..7f202d0
 +                val r = right + dx
 +                val row = y + dy
 +                if (l < 0 || r >= 400 || row !in 0..239) continue
-+                if (!bracket(l, row) || !bracket(r, row) || bracket((l + r) / 2, row)) continue
++                if (!tightBracket(l, row) || !tightBracket(r, row) || bracket((l + r) / 2, row)) continue
++                if (!gauge(from + dx + 2, to + dx - 2, row)) continue
 +                val low = row + EXP_Y - OWN_Y
 +                return Plate(
 +                    dx,
@@ -7220,15 +7435,19 @@ index 0000000..7f202d0
 +                )
 +            }
 +        }
-+        return coming(y, left, right, exp)
++        return coming(y, left, right, from, to, exp)
 +    }
 +
 +    /** Still sliding in, from its side or its edge of the screen: only a part of it is there. */
-+    private fun coming(y: Int, left: Int, right: Int, player: Boolean): Plate? {
++    private fun coming(
++        y: Int, left: Int, right: Int, from: Int, to: Int, player: Boolean
++    ): Plate? {
 +        for (away in 4..18) { // from the top or the bottom edge
 +            val row = if (player) y + away else y - away
 +            if (row !in 0..239) break
-+            if (bracket(left, row) && bracket(right, row) && !bracket((left + right) / 2, row)) {
++            if (tightBracket(left, row) && tightBracket(right, row) &&
++                !bracket((left + right) / 2, row) && gauge(from + 2, to - 2, row)
++            ) {
 +                return Plate(0, row - y, -1f, 0f)
 +            }
 +        }
@@ -7243,7 +7462,19 @@ index 0000000..7f202d0
 +        return null
 +    }
 +
-+    private fun tightBracket(x: Int, y: Int) = near(at(x, y), 186, 39, 38, 20)
++    private fun tightBracket(x: Int, y: Int) = near(at(x, y), 186, 39, 38, 32)
++
++    /** A coloured part, then a dark one: nothing else in the picture looks like this. */
++    private fun gauge(from: Int, to: Int, y: Int): Boolean {
++        var x = from
++        while (x < to && filled(at(x, y))) x++
++        var good = x - from
++        while (x < to) {
++            val p = at(x++, y)
++            if (maxOf(Color.red(p), Color.green(p), Color.blue(p)) < 110) good++
++        }
++        return good >= (to - from) * 0.88f
++    }
 +
 +    private fun green(p: Int) =
 +        Color.green(p) > 170 && Color.green(p) - Color.red(p) > 90 && Color.green(p) - Color.blue(p) > 90
@@ -7271,6 +7502,18 @@ index 0000000..7f202d0
 +    private fun blue(p: Int) = Color.blue(p) > 175 && Color.blue(p) - Color.red(p) > 90
 +
 +    companion object {
++        private val NOTHING = Seen(null, null, null, null, null, false, false)
++
++        // What was seen and when, for the study file: tells why something was left to the game
++        private val notes = ArrayDeque<String>()
++
++        fun note(what: String) = synchronized(notes) {
++            if (notes.size >= 1500) notes.removeFirst()
++            notes.addLast("${SystemClock.uptimeMillis()} $what")
++        }
++
++        fun notes(): String = synchronized(notes) { notes.joinToString("\n") }
++
 +        // Measured on the game's picture
 +        private const val OWN_Y = 223
 +        private const val OWN_LEFT = 54
@@ -7298,10 +7541,10 @@ index 0000000..7f202d0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
 new file mode 100644
-index 0000000..43b2a39
+index 0000000..d665689
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeRecorder.kt
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,213 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7471,6 +7714,7 @@ index 0000000..43b2a39
 +    fun stop(quiet: Boolean = false) {
 +        val z = zip ?: return
 +        add("state/end.txt", NativeLibrary.recordTake())
++        add("state/seen.txt", AlizePlates.notes().toByteArray())
 +        zip = null
 +        handler.removeCallbacks(tick)
 +        chip?.let { parent.removeView(it) }
@@ -7708,10 +7952,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..f06c66b
+index 0000000..05228b4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,795 @@
+@@ -0,0 +1,831 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -7757,8 +8001,14 @@ index 0000000..f06c66b
 +    private val plates = AlizePlates(surface, ::seen)
 +    private val texts = AlizeTextView(parent.context)
 +    private val dock = AlizeDock(parent.context, menu, ::openEntry, ::closeMenu)
-+    private var fieldText = ""
-+    private var battleText = ""
++    private var said: List<AlizeMessage.Source> = emptyList()
++    private var battleAt = 0L // where this battle's messages are, once one was recognised
++
++    // The battle's data can outlive the battle: the picture tells when it is over
++    private var away = false
++    private var navSeen = 0
++    private var idleSeen = 0
++    private var memberCount = 0
 +
 +    // The X menu: ours over the game's (which is read behind it), then the page chosen there with
 +    // both screens side by side, until the menu or the field is back
@@ -7780,19 +8030,45 @@ index 0000000..f06c66b
 +    private var menuGone = false
 +    private var fieldSeen = 0
 +
-+    /** The messages in the game's memory, outside a battle and in one. */
-+    fun messages(field: String, battle: String) {
-+        fieldText = field
-+        battleText = battle
++    /** The texts of the game's message boxes, the last to change first. */
++    fun messages(texts: List<AlizeMessage.Source>) {
++        said = texts
++        if (!menu.inBattle) battleAt = 0L
++        else texts.firstOrNull { menu.asks(it.raw) }?.let { battleAt = it.at }
 +    }
 +
 +    private fun seen(now: AlizePlates.Seen) {
++        if (now.fresh) {
++            navSeen = if (now.nav) navSeen + 1 else 0
++            idleSeen = if (now.idle) idleSeen + 1 else 0
++        }
++        if (navSeen > 2 && !away) {
++            away = true
++            if (memberCount > 0) {
++                AlizePlates.note("battle over by the picture")
++                showBattle(AlizeBattleMenu.NONE, emptyList(), emptyList())
++            }
++        } else if (away && !now.nav && (now.own != null || now.foe != null || now.band != null)) {
++            away = false
++            if (memberCount > 0) { // still the last battle's: look for this one's
++                NativeLibrary.battleHudEnable(false)
++                NativeLibrary.battleHudEnable(true)
++            }
++        }
++        menu.waiting = idleSeen > 1
 +        ownPlate = now.own
 +        foePlate = now.foe
 +        menu.platesSeen(now.own, now.foe)
 +        showCards()
-+        if (now.band != null) texts.show(now.band, true, battleText, now.fresh, menu.sideOf(battleText))
-+        else texts.show(now.bubble, false, fieldText, now.fresh, 0)
++        when {
++            now.band != null -> {
++                texts.show(now.band, AlizeTextView.BAND, said, battleAt, now.fresh, menu::sideOf)
++                if (battleAt == 0L && menu.inBattle) battleAt = texts.source
++            }
++            now.frame != null ->
++                texts.show(now.frame, AlizeTextView.FRAME, said, 0L, now.fresh, menu::sideOf)
++            else -> texts.show(now.bubble, AlizeTextView.BUBBLE, said, 0L, now.fresh, menu::sideOf)
++        }
 +
 +        if (!now.menu) menuGone = true
 +        if (now.menu && !dockOpen && menuGone && !open) {
@@ -8018,12 +8294,16 @@ index 0000000..f06c66b
 +
 +    /** What the game shows in a battle; [members] are the player's, with live PP and HP. */
 +    fun showBattle(
-+        page: Int,
-+        members: List<AlizeBattleMenu.Member>,
-+        foes: List<AlizeBattleMenu.Member>
++        newPage: Int,
++        team: List<AlizeBattleMenu.Member>,
++        others: List<AlizeBattleMenu.Member>
 +    ) {
++        memberCount = team.size
++        val page = if (away) AlizeBattleMenu.NONE else newPage
++        val members = if (away) emptyList() else team
++        val foes = if (away) emptyList() else others
 +        gamePage = page
-+        menu.said = battleText
++        menu.said = said.firstOrNull { it.at == battleAt }?.raw.orEmpty()
 +        val fainted = menu.update(page, members, foes)
 +        plates.battle = members.isNotEmpty()
 +        if (members.isNotEmpty() && page == AlizeBattleMenu.COMMANDS && gamePageBefore != page) {
@@ -8509,10 +8789,10 @@ index 0000000..f06c66b
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..2fa5685
+index 0000000..181be4c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,232 @@
+@@ -0,0 +1,325 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8541,12 +8821,21 @@ index 0000000..2fa5685
 +@SuppressLint("ViewConstructor")
 +class AlizeTextView(context: Context) : View(context) {
 +    private var box: AlizePlates.TextBox? = null
-+    private var inBattle = false
++    private var kind = BUBBLE
++    private val inBattle get() = kind == BAND
 +    private var message: AlizeMessage? = null
 +    private var openedAt = 0L
 +    private var changedAt = 0L
 +    private var shownPage = -1
 +    private var lastRaw = ""
++    private var misfit = 0
++    private var lastInk = 0
++    private val refused = HashSet<String>() // don't fit the box that is up
++    private val read = HashMap<String, AlizeMessage>()
++
++    /** Where the game keeps the message shown now, 0 when none of its texts fits. */
++    var source = 0L
++        private set
 +    private var whose = 0 // in a battle: 1 about the player's side, 2 the other one, 0 neither
 +
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -8557,36 +8846,69 @@ index 0000000..2fa5685
 +    private val area = RectF()
 +    private val path = Path()
 +
-+    /** [raw]: the message in the game's memory for the kind of box that is up. */
-+    fun show(newBox: AlizePlates.TextBox?, battle: Boolean, raw: String, fresh: Boolean, side: Int) {
++    /**
++     * [newBox]: the game's box of the [newKind], as it is in its picture. [texts]: all its messages,
++     * the last to change first; [likely]: where the one for this box was before, if known.
++     * [sideOf]: whom a battle's message is about.
++     */
++    fun show(
++        newBox: AlizePlates.TextBox?, newKind: Int, texts: List<AlizeMessage.Source>, likely: Long,
++        fresh: Boolean, sideOf: (String) -> Int
++    ) {
 +        val now = SystemClock.uptimeMillis()
 +        if (newBox == null) {
 +            if (box != null) {
 +                box = null
 +                message = null
++                source = 0L
 +                invalidate()
 +            }
 +            return
 +        }
-+        if (box == null || battle != inBattle) {
++        if (box == null || newKind != kind) {
 +            openedAt = now
 +            message = null
++            source = 0L
++            misfit = 0
++            lastInk = 0
++            refused.clear()
 +        }
 +        box = newBox
-+        inBattle = battle
-+        val m = message
-+        if (m == null || m.raw != raw) {
-+            // The box can be there a moment before its text: not the last one's again
-+            if (raw.isNotEmpty() && (m != null || raw != lastRaw || now - openedAt > 130L)) {
-+                message = AlizeMessage(raw)
-+                lastRaw = raw
-+                shownPage = -1
++        kind = newKind
++        val first = newBox.first
++        val second = newBox.second
++        if (first >= 0 && fresh) {
++            val ink = first + second.coerceAtLeast(0)
++            if (ink < lastInk - 12) refused.clear() // another page or message
++            // A text that came after this one, as this one's letters went: the next message
++            val mine = texts.firstOrNull { it.at == source }
++            if (ink < lastInk - 12 && mine != null && texts.any { it.age < 700L && it.age < mine.age }) {
++                message = null
++            }
++            lastInk = ink
++        }
++        val here = texts.firstOrNull { it.at == source }
++        if (message != null && texts.isNotEmpty() && here?.raw != message?.raw) {
++            message = null
++            misfit = 0
++        }
++        message?.let {
++            if (first > 0 && fresh) misfit = if (it.canBe(first, second, ::gameWidth)) 0 else misfit + 1
++            if (misfit > 2 || it.wrong) {
++                refused.add(it.raw)
++                message = null
++                misfit = 0
 +            }
 +        }
-+        whose = side
-+        if (fresh && newBox.first >= 0) message?.let {
-+            it.seen(newBox.mark, newBox.first, newBox.second, ::gameWidth)
++        if (message == null) choose(texts, likely, first, second, now)?.let {
++            val again = AlizeMessage(it.raw)
++            message = again
++            source = it.at
++            lastRaw = it.raw
++            shownPage = -1
++            whose = if (inBattle) sideOf(it.raw) else 0
 +        }
++        if (fresh && first >= 0) message?.seen(newBox.mark, first, second, ::gameWidth)
 +        message?.let {
 +            if (it.page != shownPage) {
 +                shownPage = it.page
@@ -8594,6 +8916,25 @@ index 0000000..2fa5685
 +            }
 +        }
 +        invalidate()
++    }
++
++    private fun choose(
++        texts: List<AlizeMessage.Source>, likely: Long, first: Int, second: Int, now: Long
++    ): AlizeMessage.Source? {
++        val open = texts.filter { it.raw !in refused }
++        val order = open.filter { it.at == likely } + open.filter { it.at != likely }
++        if (read.size > 100) read.clear()
++        fun parsed(raw: String) = read.getOrPut(raw) { AlizeMessage(raw) }
++        if (first <= 0) {
++            // Nothing written yet: the newest, unless it is the last box's still
++            return order.firstOrNull {
++                (it.age < 900L || it.at == likely) && !parsed(it.raw).wrong &&
++                    (it.raw != lastRaw || now - openedAt > 130L)
++            }
++        }
++        val can = order.filter { parsed(it.raw).canBe(first, second, ::gameWidth) }
++        return can.firstOrNull { it.at == likely || it.age < 1500L }
++            ?: can.firstOrNull { parsed(it.raw).isWhole(first, second, ::gameWidth) }
 +    }
 +
 +    /** How wide the game's own letters make it, in the top screen's pixels. */
@@ -8606,18 +8947,22 @@ index 0000000..2fa5685
 +        val b = box ?: return
 +        val m = message
 +        if (width == 0) return
-+        if (m == null && SystemClock.uptimeMillis() - openedAt > 400L) return
++        if (m == null && SystemClock.uptimeMillis() - openedAt > 700L) return
 +        if (m != null && m.wrong) return
 +        val scale = width / 400f
 +        canvas.save()
 +        canvas.scale(scale, scale)
-+        if (inBattle) band(canvas) else bubble(canvas, b)
++        when (kind) {
++            BAND -> band(canvas)
++            FRAME -> frame(canvas, b)
++            else -> bubble(canvas, b)
++        }
 +
 +        val now = SystemClock.uptimeMillis()
 +        val lines = m?.pages?.getOrNull(m.page).orEmpty()
 +        val shown = ((now - changedAt) / 130f).coerceIn(0f, 1f)
 +        val left = if (inBattle) 26f else area.left + 15f
-+        val room = (if (inBattle) 374f else area.right - 14f) - left
++        val room = (if (inBattle) 374f else minOf(area.right - 14f, 392f)) - left
 +        val first = if (inBattle) 209f else if (lines.size > 1) area.top + 23.5f else area.centerY() + 4.6f
 +        if (inBattle) {
 +            battleCard(canvas, lines.map { it.trimEnd() }, shown)
@@ -8625,7 +8970,7 @@ index 0000000..2fa5685
 +            write(canvas, line.trimEnd(), left, first + i * 19f, room, shown)
 +        }
 +        if (b.mark) { // press to go on
-+            val x = if (inBattle) 386f else area.right - 14f
++            val x = if (inBattle) 386f else minOf(area.right - 14f, 388f)
 +            val y = (if (inBattle) 229f else area.bottom - 11f) + sin(now / 140.0).toFloat() * 1.3f
 +            path.rewind()
 +            path.moveTo(x - 5f, y - 3f)
@@ -8670,6 +9015,28 @@ index 0000000..2fa5685
 +        paint.shader = null
 +        paint.color = 0x60FFFFFF
 +        c.drawRect(0f, 180f, 400f, 180.8f, paint)
++    }
++
++    /** Over the red frame: something received, a machine that speaks. */
++    private fun frame(c: Canvas, b: AlizePlates.TextBox) {
++        area.set(-1f, b.top - 5f, 401f, b.bottom + 6f)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.setShadowLayer(4f, 0f, -1f, 0xA0020A14.toInt())
++        paint.shader = glass(area.top, area.bottom)
++        c.drawRoundRect(area, 12f, 12f, paint)
++        paint.clearShadowLayer()
++        paint.shader = LinearGradient(
++            0f, area.top, 0f, area.top + 15f, 0x48FFFFFF, 0x06FFFFFF, Shader.TileMode.CLAMP
++        )
++        c.drawRoundRect(4f, area.top + 2f, 396f, area.top + 15f, 10f, 10f, paint)
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = 1.6f
++        paint.color = AlizeBattleMenu.GOLD
++        c.drawRoundRect(2f, area.top + 1.4f, 398f, area.bottom - 1.4f, 11f, 11f, paint)
++        paint.style = Paint.Style.FILL
++        area.set(6f, area.top, 402f, area.bottom)
 +    }
 +
 +    /** One card as wide as its words, its edge in the colour of the side it is about. */
@@ -8743,6 +9110,12 @@ index 0000000..2fa5685
 +        paint.color = 0xE6FFFFFF.toInt()
 +        c.drawPath(path, paint)
 +        paint.style = Paint.Style.FILL
++    }
++
++    companion object {
++        const val BUBBLE = 0
++        const val BAND = 1
++        const val FRAME = 2
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
@@ -9881,12 +10254,13 @@ index 4235071..1110bbc 100644
                          filePaths.add(file?.uri.toString())
                      }
 diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
-index 251788e..00a1a40 100644
+index 251788e..dc8ea09 100644
 --- a/src/android/app/src/main/jni/CMakeLists.txt
 +++ b/src/android/app/src/main/jni/CMakeLists.txt
-@@ -1,4 +1,7 @@
+@@ -1,4 +1,8 @@
  add_library(citra-android SHARED
 +    alize_battle6.h
++    alize_texts.h
 +    alize_probe.h
 +    alize_watch.h
      android_common/android_common.cpp
@@ -10754,6 +11128,184 @@ index 0000000..467043e
 +};
 +
 +} // namespace AlizeRecord
+diff --git a/src/android/app/src/main/jni/alize_texts.h b/src/android/app/src/main/jni/alize_texts.h
+new file mode 100644
+index 0000000..a809ba9
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_texts.h
+@@ -0,0 +1,172 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++#include <cstring>
++#include <map>
++#include <string>
++#include <vector>
++
++#include "alize_battle6.h"
++
++/**
++ * Every message box of Omega Ruby / Alpha Sapphire (someone speaking, a battle's messages, the
++ * framed ones) writes its text in a block of the game's heap made for it: the usual header with the
++ * size 0x420, the text 0x30 further. Where that block is changes from one scene to the next, so all
++ * of them are found and followed; the app picks the one that fits what the game's picture shows.
++ */
++namespace AlizeTexts {
++
++using namespace AlizeBattle6;
++
++constexpr u32 TextBlock = 0x420, TextAt = 0x30, MostLetters = 500;
++constexpr u32 PagesPerLook = 0x400; // the whole heap in four looks
++
++class Finder {
++public:
++    void Look(const PageMap& map, u32 now) {
++        memory = &map;
++        clock = now;
++        for (auto it = blocks.begin(); it != blocks.end();) {
++            it = Refresh(it->first, it->second) ? std::next(it) : blocks.erase(it);
++        }
++        const u32 first = HeapBegin / PageSize, last = HeapEnd / PageSize;
++        for (u32 n = 0; n < PagesPerLook; n++) {
++            const u32 page = first + next;
++            next = (next + 1) % (last - first);
++            const u8* p = page < map.size() ? map[page] : nullptr;
++            if (!p) {
++                continue;
++            }
++            for (u32 at = 0; at < PageSize; at += 4) {
++                u32 v;
++                std::memcpy(&v, p + at, 4);
++                if (v != BlockMagic) {
++                    continue;
++                }
++                const u32 address = page * PageSize + at;
++                Block block;
++                if (blocks.size() < 400 && !blocks.count(address) && Refresh(address, block)) {
++                    blocks.emplace(address, std::move(block));
++                }
++            }
++        }
++        memory = nullptr;
++    }
++
++    /// For each text, the last to change first: its address and its age in milliseconds, eight
++    /// digits each, the text with the game's control codes, and a zero
++    std::u16string List() const {
++        std::vector<std::pair<u32, const Block*>> all;
++        for (const auto& [address, block] : blocks) {
++            if (!block.text.empty()) {
++                all.emplace_back(address, &block);
++            }
++        }
++        std::stable_sort(all.begin(), all.end(), [this](const auto& a, const auto& b) {
++            return clock - a.second->changed < clock - b.second->changed;
++        });
++        if (all.size() > 48) {
++            all.resize(48);
++        }
++        std::u16string out;
++        for (const auto& [address, block] : all) {
++            Digits(out, address);
++            Digits(out, clock - block->changed);
++            out += block->text;
++            out += u'\0';
++        }
++        return out;
++    }
++
++private:
++    struct Block {
++        std::u16string text;
++        u32 changed = 0;
++    };
++
++    static void Digits(std::u16string& out, u32 v) {
++        for (int shift = 28; shift >= 0; shift -= 4) {
++            out += u"0123456789ABCDEF"[(v >> shift) & 15];
++        }
++    }
++
++    bool Read32(u32 address, u32& v) const {
++        u16 a = 0, b = 0;
++        if (!Read16(address, a) || !Read16(address + 2, b)) {
++            return false;
++        }
++        v = a | (static_cast<u32>(b) << 16);
++        return true;
++    }
++
++    bool Read16(u32 address, u16& v) const {
++        const std::size_t p = address / PageSize;
++        if (p >= memory->size() || !(*memory)[p]) {
++            return false;
++        }
++        std::memcpy(&v, (*memory)[p] + address % PageSize, 2);
++        return true;
++    }
++
++    /// False when it is no such block (any more). One that holds no text for now stays.
++    bool Refresh(u32 address, Block& block) const {
++        u32 magic = 0, size = 0;
++        if (!Read32(address, magic) || magic != BlockMagic || !Read32(address + 4, size) ||
++            size != TextBlock) {
++            return false;
++        }
++        std::u16string text;
++        int letters = 0;
++        for (u32 i = 0; i < MostLetters; i++) {
++            u16 c = 0;
++            if (!Read16(address + TextAt + i * 2, c)) {
++                return false;
++            }
++            if (c == 0) {
++                break;
++            }
++            if (c == 0x10) { // a control code: how many values follow, and those
++                u16 count = 0;
++                if (!Read16(address + TextAt + i * 2 + 2, count) || count == 0 || count > 16 ||
++                    i + 1 + count >= MostLetters) {
++                    letters = 0;
++                    break;
++                }
++                for (u32 k = 0; k < 2u + count; k++) {
++                    u16 value = 0;
++                    if (!Read16(address + TextAt + (i + k) * 2, value)) {
++                        return false;
++                    }
++                    // A zero would end the list the app is given; none of the codes needs it
++                    text += static_cast<char16_t>(value ? value : 1);
++                }
++                i += 1 + count;
++                continue;
++            }
++            if ((c < 0x20 && c != '\n') || (c >= 0xD800 && c < 0xE000) || c >= 0xFFF0) {
++                letters = 0; // not a text
++                break;
++            }
++            letters += c >= 0x41;
++            text += static_cast<char16_t>(c);
++        }
++        if (letters == 0) {
++            text.clear();
++        }
++        if (text != block.text) {
++            block.text = std::move(text);
++            block.changed = clock;
++        }
++        return true;
++    }
++
++    const PageMap* memory = nullptr;
++    std::map<u32, Block> blocks;
++    u32 next = 0, clock = 0;
++};
++
++} // namespace AlizeTexts
 diff --git a/src/android/app/src/main/jni/alize_watch.h b/src/android/app/src/main/jni/alize_watch.h
 new file mode 100644
 index 0000000..3d9a6df
@@ -10971,7 +11523,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..df9eaf5 100644
+index 7b45154..b94359e 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -10982,18 +11534,19 @@ index 7b45154..df9eaf5 100644
  #include <algorithm>
  #include <cmath>
  #include <atomic>
-@@ -56,6 +57,10 @@
+@@ -56,6 +57,11 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
 +#include "jni/alize_battle6.h"
 +#include "jni/alize_probe.h"
 +#include "jni/alize_record.h"
++#include "jni/alize_texts.h"
 +#include "jni/alize_watch.h"
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -80,6 +85,7 @@
+@@ -80,6 +86,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -11001,7 +11554,7 @@ index 7b45154..df9eaf5 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +214,303 @@ static bool CheckMicPermission() {
+@@ -208,6 +215,301 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -11020,6 +11573,7 @@ index 7b45154..df9eaf5 100644
 +AlizeWatch::Detector watch_detector; // emulation thread only
 +std::string watch_probe_text; // guarded by watch_learner_mutex
 +AlizeBattle6::Reader hud_reader; // emulation thread only
++AlizeTexts::Finder hud_texts;    // emulation thread only
 +std::atomic<bool> hud_on{false};
 +std::atomic<bool> hud_restart{false};
 +std::atomic<u64> hud_known_version{0}; // from an earlier session: the two pages' kinds
@@ -11027,7 +11581,7 @@ index 7b45154..df9eaf5 100644
 +std::mutex hud_mutex; // guards the two below
 +std::vector<jlong> hud_numbers;
 +std::u16string hud_names;
-+std::u16string hud_messages; // the field's, a zero, the battle's; guarded by hud_mutex
++std::u16string hud_messages; // see AlizeTexts::Finder::List; guarded by hud_mutex
 +std::atomic<bool> watch_pending{false};
 +AlizeRecord::Recorder recorder; // emulation thread only
 +std::mutex record_mutex;        // guards the next
@@ -11104,13 +11658,10 @@ index 7b45154..df9eaf5 100644
 +            names += u'\n';
 +        }
 +    }
-+    std::u16string messages;
-+    for (const bool battle : {false, true}) {
-+        for (const u16 c : hud_reader.Message(map, battle)) {
-+            messages += static_cast<char16_t>(c);
-+        }
-+        messages += u'\0';
-+    }
++    hud_texts.Look(map, static_cast<u32>(std::chrono::duration_cast<std::chrono::milliseconds>(
++                                             std::chrono::steady_clock::now().time_since_epoch())
++                                             .count()));
++    std::u16string messages = hud_texts.List();
 +    std::scoped_lock lock{hud_mutex};
 +    hud_messages = std::move(messages);
 +    hud_numbers = std::move(numbers);
@@ -11305,7 +11856,7 @@ index 7b45154..df9eaf5 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +670,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +669,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -11313,7 +11864,7 @@ index 7b45154..df9eaf5 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1228,223 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1227,229 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -11351,6 +11902,7 @@ index 7b45154..df9eaf5 100644
 +        std::scoped_lock lock{hud_mutex};
 +        hud_numbers.clear();
 +        hud_names.clear();
++        hud_messages.clear();
 +    }
 +}
 +
@@ -11386,6 +11938,11 @@ index 7b45154..df9eaf5 100644
 +    std::scoped_lock lock{hud_mutex};
 +    return env->NewString(reinterpret_cast<const jchar*>(hud_names.data()),
 +                          static_cast<jsize>(hud_names.size()));
++}
++
++jlong Java_org_citra_citra_1emu_NativeLibrary_eyesShown([[maybe_unused]] JNIEnv* env,
++                                                        [[maybe_unused]] jobject obj) {
++    return static_cast<jlong>(AlizeEyes::g_state.shown.load());
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_eyesOpen([[maybe_unused]] JNIEnv* env,
@@ -25610,10 +26167,10 @@ index 528072c..9573462 100644
      pica/geometry_pipeline.cpp
 diff --git a/src/video_core/alize_eyes.h b/src/video_core/alize_eyes.h
 new file mode 100644
-index 0000000..c6ba9ff
+index 0000000..a12ff1f
 --- /dev/null
 +++ b/src/video_core/alize_eyes.h
-@@ -0,0 +1,79 @@
+@@ -0,0 +1,80 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -25645,6 +26202,7 @@ index 0000000..c6ba9ff
 +struct State {
 +    std::atomic<bool> wanted{false};
 +    std::atomic<int> delay_ms{0};
++    std::atomic<u64> shown{0}; // pictures sent to the screen, read or not
 +    std::mutex mutex;
 +    std::condition_variable ready;
 +    std::deque<Picture> pictures;
@@ -25694,7 +26252,7 @@ index 0000000..c6ba9ff
 +
 +} // namespace AlizeEyes
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
-index 902bf1c..a94f37f 100644
+index 902bf1c..538188c 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 +++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 @@ -9,6 +9,7 @@
@@ -25713,11 +26271,14 @@ index 902bf1c..a94f37f 100644
  
      device.destroyShaderModule(present_vertex_shader);
      for (u32 i = 0; i < PRESENT_PIPELINES; i++) {
-@@ -263,6 +265,12 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+@@ -263,6 +265,15 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
          clear_color.float32[2] = Settings::values.bg_blue.GetValue();
          clear_color.float32[3] = 1.0f;
  
 +        frame->present_at = {};
++        if (&window == &main_present_window) {
++            AlizeEyes::g_state.shown++;
++        }
 +        if (&window == &main_present_window && AlizeEyes::g_state.wanted) {
 +            const auto now = std::chrono::steady_clock::now();
 +            TakeEyes(now);
@@ -25726,7 +26287,7 @@ index 902bf1c..a94f37f 100644
          DrawScreens(frame, layout, flipped);
          scheduler.Flush(frame->render_ready);
          window.Present(frame);
-@@ -1158,6 +1166,7 @@ void RendererVulkan::SwapBuffers() {
+@@ -1158,6 +1169,7 @@ void RendererVulkan::SwapBuffers() {
  #endif
  
      const Layout::FramebufferLayout& layout = render_window.GetFramebufferLayout();
@@ -25734,7 +26295,7 @@ index 902bf1c..a94f37f 100644
      PrepareRendertarget();
      RenderScreenshot();
      isSecondaryWindow = false;
-@@ -1197,6 +1206,126 @@ void RendererVulkan::SwapBuffers() {
+@@ -1197,6 +1209,126 @@ void RendererVulkan::SwapBuffers() {
      EndFrame();
  }
  
