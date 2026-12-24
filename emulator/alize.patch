@@ -32070,10 +32070,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..e04bf26 100644
+index 8cb95dd..31d9476 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,123 @@ object NativeLibrary {
+@@ -241,6 +241,126 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -32123,6 +32123,9 @@ index 8cb95dd..e04bf26 100644
 +
 +    /** Alizé: the saved game in a few numbers, "" without one, "?" when not understood. */
 +    external fun gameSave(titleId: Long): String
++
++    /** Alizé: money, points, badges, hours, minutes, caught, seen, as they are now; -1 when unknown. */
++    external fun gameFacts(): IntArray
 +
 +    /** Reads one of the game's pictures out of [every]. */
 +    external fun eyesPace(every: Int)
@@ -33188,10 +33191,10 @@ index 0000000..31e34f1
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..3f310f5
+index 0000000..12d9463
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,341 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -33386,17 +33389,10 @@ index 0000000..3f310f5
 +        paint.setShadowLayer(4f, 0f, 1.5f, 0xB0020A14.toInt())
 +        c.drawRoundRect(body, r, r, paint)
 +        paint.clearShadowLayer()
-+        paint.shader = LinearGradient(
-+            0f, box.top, 0f, box.bottom,
-+            intArrayOf(0xFF2399B4.toInt(), 0xFF166FA2.toInt(), 0xFF123F7C.toInt()), null,
-+            Shader.TileMode.CLAMP
-+        )
++        paint.shader = AlizeLook.ground(box.top, box.bottom)
 +        c.drawRoundRect(body, r, r, paint)
-+        paint.shader = LinearGradient(
-+            0f, box.top, 0f, box.top + 13f, 0x50FFFFFF, 0x08FFFFFF, Shader.TileMode.CLAMP
-+        )
-+        bar.set(box.left + 3f, box.top + 1.5f, box.right - 3f, box.top + 13f)
-+        c.drawRoundRect(bar, 8f, 8f, paint)
++        paint.shader = AlizeLook.light(box.left, box.top, box.right, box.bottom)
++        c.drawRoundRect(body, r, r, paint)
 +        paint.shader = null
 +
 +        // The type on a medallion
@@ -33542,10 +33538,10 @@ index 0000000..3f310f5
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..88118e1
+index 0000000..37c9497
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1148 @@
+@@ -0,0 +1,1150 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -33745,6 +33741,7 @@ index 0000000..88118e1
 +    }
 +
 +    private val font = ResourcesCompat.getFont(context, R.font.nunito)
++    private val beat = AlizeLook.Beat(this)
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
 +        typeface = font
@@ -34190,6 +34187,11 @@ index 0000000..88118e1
 +        )
 +        part.set(x + 3f, y + 1.5f, r.right - 3f, y + 1.5f + h * 0.42f)
 +        c.drawRoundRect(part, h * 0.21f, h * 0.21f, paint)
++        // Light gathered at its foot, as in a stone
++        paint.shader = RadialGradient(
++            r.centerX(), r.bottom + h * 0.25f, (r.width() * 0.42f).coerceAtLeast(1f), 0x58FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
++        )
++        c.drawRect(r, paint)
 +        paint.shader = null
 +        c.restore()
 +
@@ -34331,11 +34333,7 @@ index 0000000..88118e1
 +            place(cursor, box)
 +            box.offset((fx - box.left) * (1f - t), (fy - box.top) * (1f - t))
 +            box.inset(-2f, -2f)
-+            stroke(GOLD, 2f)
-+            paint.alpha = (255 * (since / 220f).coerceIn(0f, 1f)).toInt()
-+            paint.setShadowLayer(3.5f, 0f, 0f, GOLD)
-+            canvas.drawRoundRect(box, box.height() / 2, box.height() / 2, paint)
-+            paint.clearShadowLayer()
++            AlizeLook.cursor(canvas, box, box.height() / 2, (since / 220f).coerceIn(0f, 1f))
 +        }
 +
 +        if (drawn == MOVES) {
@@ -34366,7 +34364,7 @@ index 0000000..88118e1
 +        }
 +        canvas.restoreToCount(whole)
 +        canvas.restore()
-+        if (moving) postInvalidateOnAnimation()
++        if (moving) postInvalidateOnAnimation() else beat.next()
 +    }
 +
 +    private fun drawCommand(c: Canvas, i: Int) {
@@ -34696,10 +34694,10 @@ index 0000000..88118e1
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..a649f44
+index 0000000..b44d8d2
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,425 @@
+@@ -0,0 +1,426 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -34779,6 +34777,7 @@ index 0000000..a649f44
 +    }
 +
 +    init {
++        AlizeFrame.sunny = titleId == 0x000400000011C400L
 +        if (titleId == 0x000400000011C400L) screens.gameName = R.string.alize_title_ruby
 +        screens.hdBattle = titleId in HD_TITLES
 +    }
@@ -35341,10 +35340,10 @@ index 0000000..94ad0fe
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
 new file mode 100644
-index 0000000..5b09a2e
+index 0000000..c5db354
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,272 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -35354,10 +35353,8 @@ index 0000000..5b09a2e
 +import android.content.Context
 +import android.graphics.Canvas
 +import android.graphics.Color
-+import android.graphics.LinearGradient
 +import android.graphics.Paint
 +import android.graphics.RectF
-+import android.graphics.Shader
 +import android.os.SystemClock
 +import android.view.HapticFeedbackConstants
 +import android.view.MotionEvent
@@ -35390,6 +35387,7 @@ index 0000000..5b09a2e
 +    private var held = false
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val box = RectF()
++    private val beat = AlizeLook.Beat(this)
 +
 +    /** Where the panel's left side is: clear of the pad's buttons. */
 +    var side = LEFT
@@ -35482,9 +35480,9 @@ index 0000000..5b09a2e
 +    private fun bar(canvas: Canvas) {
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
-+        paint.shader = LinearGradient(
-+            0f, BAR, 0f, 240f, 0xFF17669A.toInt(), 0xFF0C2B57.toInt(), Shader.TileMode.CLAMP
-+        )
++        paint.shader = AlizeLook.ground(BAR, 240f)
++        canvas.drawRect(0f, BAR, 400f, 240f, paint)
++        paint.shader = AlizeLook.light(0f, BAR, 400f, 240f)
 +        canvas.drawRect(0f, BAR, 400f, 240f, paint)
 +        paint.shader = null
 +        paint.color = AlizeBattleMenu.GOLD
@@ -35512,28 +35510,18 @@ index 0000000..5b09a2e
 +        canvas.scale(s, s)
 +        bar(canvas)
 +        canvas.translate(side, TOP)
-+        paint.style = Paint.Style.FILL
-+        paint.color = Color.WHITE
-+        paint.shader = LinearGradient(
-+            0f, 0f, 0f, HEIGHT,
-+            intArrayOf(0xFF1D7FA6.toInt(), 0xFF14598E.toInt(), 0xFF0C2B57.toInt()), null,
-+            Shader.TileMode.CLAMP
-+        )
 +        // As tall as its entries, and always enough to hide the game's screen behind it
 +        val tall = if (entries.isEmpty()) HEIGHT else (10f + entries.size * 32f).coerceIn(140f, HEIGHT)
-+        box.set(1f, 1f, WIDTH - 1f, tall - 1f)
-+        canvas.drawRoundRect(box, 16f, 16f, paint)
-+        paint.shader = null
-+        paint.style = Paint.Style.STROKE
-+        paint.strokeWidth = 1.5f
-+        paint.color = 0xD0FFFFFF.toInt()
-+        canvas.drawRoundRect(box, 16f, 16f, paint)
++        AlizeLook.panel(canvas, 1f, 1f, WIDTH - 1f, tall - 1f, 16f)
 +
 +        val since = SystemClock.uptimeMillis() - openedAt
 +        entries.forEachIndexed { i, e ->
 +            place(i, box)
 +            val r = RectF(box)
 +            canvas.save()
++            // One after the other, from the side
++            val late = 1f - ((since - i * 28f) / 190f).coerceIn(0f, 1f)
++            canvas.translate(late * late * late * 16f, 0f)
 +            if (pressed == i) canvas.scale(0.95f, 0.95f, r.centerX(), r.centerY())
 +            menu.pill(canvas, r, e.colour, i == cursor)
 +            icon(canvas, e.icon, r.left + 17f, r.centerY(), 7.6f, e.colour)
@@ -35543,17 +35531,12 @@ index 0000000..5b09a2e
 +            )
 +            if (i == cursor) {
 +                r.inset(-2f, -2f)
-+                paint.style = Paint.Style.STROKE
-+                paint.strokeWidth = 2f
-+                paint.color = AlizeBattleMenu.GOLD
-+                paint.setShadowLayer(3.5f, 0f, 0f, AlizeBattleMenu.GOLD)
-+                canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, paint)
-+                paint.clearShadowLayer()
++                AlizeLook.cursor(canvas, r, r.height() / 2)
 +            }
 +            canvas.restore()
 +        }
 +        canvas.restore()
-+        if (entries.isEmpty() && since < 1500L) postInvalidateOnAnimation()
++        if (since < 420L || (entries.isEmpty() && since < 1500L)) postInvalidateOnAnimation() else beat.next()
 +    }
 +
 +    private fun icon(c: Canvas, kind: Int, x: Float, y: Float, s: Float, colour: Int) {
@@ -35635,10 +35618,10 @@ index 0000000..5b09a2e
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
 new file mode 100644
-index 0000000..12a90df
+index 0000000..82494ca
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFrame.kt
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,157 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -35646,6 +35629,7 @@ index 0000000..12a90df
 +
 +import android.annotation.SuppressLint
 +import android.content.Context
++import android.graphics.Bitmap
 +import android.graphics.Canvas
 +import android.graphics.Color
 +import android.graphics.LinearGradient
@@ -35664,7 +35648,7 @@ index 0000000..12a90df
 +class AlizeFrame(context: Context, private val pad: InputOverlay?) : View(context) {
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val around = Path()
-+    private val wave = Path()
++    private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
 +    private val box = RectF()
 +
 +    /** Where the game's screens are; null: the two side by side. */
@@ -35690,6 +35674,43 @@ index 0000000..12a90df
 +
 +    companion object {
 +        private val all = ArrayList<AlizeFrame>()
++
++        /** Omega Ruby has its sunset. */
++        var sunny = false
++        private var bottom: Bitmap? = null
++        private var painting = false
++
++        /** The bottom of the sea, painted once, in the dusk so that the menus stand out. */
++        private fun sea(w: Int, h: Int): Bitmap? {
++            val there = bottom
++            val ww = (w * 0.62f).toInt()
++            val hh = (h * 0.62f).toInt()
++            if (there != null && there.width == ww && there.height == hh) return there
++            if (painting || ww < 8 || hh < 8) return null
++            painting = true
++            val warm = sunny
++            kotlin.concurrent.thread(name = "AlizeSea") {
++                val made = try {
++                    Bitmap.createBitmap(ww, hh, Bitmap.Config.ARGB_8888).also {
++                        val c = Canvas(it)
++                        AlizeScenery(warm).draw(c, ww.toFloat(), hh.toFloat(), 7.3f)
++                        c.drawPaint(Paint().apply {
++                            shader = LinearGradient(
++                                0f, 0f, 0f, hh.toFloat(), 0x5A04163A, 0x96030E2A.toInt(), Shader.TileMode.CLAMP
++                            )
++                        })
++                    }
++                } catch (e: Throwable) {
++                    null
++                }
++                android.os.Handler(android.os.Looper.getMainLooper()).post {
++                    bottom = made
++                    painting = made == null // not again, if there is no room for it
++                    all.forEach { it.invalidate() }
++                }
++            }
++            return null
++        }
 +
 +        /** A button of the pad was pressed or let go: it is drawn over these too. */
 +        fun padChanged() = all.forEach { if (it.visibility == VISIBLE) it.postInvalidateOnAnimation() }
@@ -35718,28 +35739,17 @@ index 0000000..12a90df
 +        canvas.clipPath(around)
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
-+        paint.shader = LinearGradient(
-+            0f, 0f, 0f, h, intArrayOf(0xFF081A2E.toInt(), 0xFF123F7C.toInt(), 0xFF166FA2.toInt()),
-+            floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP
-+        )
-+        canvas.drawRect(0f, 0f, w, h, paint)
-+        paint.shader = null
-+        for (i in 0..2) {
-+            val y = h - (0.13f - i * 0.045f) * h
-+            wave.rewind()
-+            wave.moveTo(0f, y)
-+            var x = 0f
-+            val step = w / 6f
-+            while (x < w) {
-+                wave.quadTo(x + step / 4f, y - h * 0.022f, x + step / 2f, y)
-+                wave.quadTo(x + step * 0.75f, y + h * 0.022f, x + step, y)
-+                x += step
-+            }
-+            wave.lineTo(w, h)
-+            wave.lineTo(0f, h)
-+            wave.close()
-+            paint.color = 0x2EFFFFFF
-+            canvas.drawPath(wave, paint)
++        val sea = sea(width, height)
++        if (sea != null) {
++            box.set(0f, 0f, w, h)
++            canvas.drawBitmap(sea, null, box, picture)
++        } else {
++            paint.shader = LinearGradient(
++                0f, 0f, 0f, h, intArrayOf(0xFF1A6DB4.toInt(), 0xFF0C3C84.toInt(), 0xFF051A48.toInt()),
++                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
++            )
++            canvas.drawRect(0f, 0f, w, h, paint)
++            paint.shader = null
 +        }
 +        // The pad's buttons again: that view is a SurfaceView, which wipes out what is drawn before
 +        // it in the window, so this one has to come after it and would hide them
@@ -35751,10 +35761,240 @@ index 0000000..12a90df
 +        }
 +        canvas.restore()
 +        paint.style = Paint.Style.STROKE
-+        paint.strokeWidth = (if (places == null) 1.5f else 2f) * unit
-+        paint.color = AlizeBattleMenu.GOLD
-+        for (s in screens) canvas.drawRoundRect(box.apply { set(s) }, roundness(s, r), roundness(s, r), paint)
++        for (s in screens) {
++            val round = roundness(s, r)
++            box.set(s)
++            // Gold, with a lighter edge at the top and a thin dark line inside
++            paint.strokeWidth = (if (places == null) 1.8f else 2.6f) * unit
++            paint.color = Color.WHITE
++            paint.shader = LinearGradient(
++                0f, s.top, 0f, s.bottom, intArrayOf(0xFFFFF0B8.toInt(), 0xFFFFC93C.toInt(), 0xFFC98414.toInt()), null, Shader.TileMode.CLAMP
++            )
++            canvas.drawRoundRect(box, round, round, paint)
++            paint.shader = null
++            box.inset(1.8f * unit, 1.8f * unit)
++            paint.strokeWidth = 0.7f * unit
++            paint.color = 0x90041630.toInt()
++            canvas.drawRoundRect(box, round, round, paint)
++        }
 +    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt
+new file mode 100644
+index 0000000..f13d4ca
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt
+@@ -0,0 +1,211 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RadialGradient
++import android.graphics.RectF
++import android.graphics.Shader
++import android.graphics.SweepGradient
++import android.os.SystemClock
++import android.view.View
++import androidx.core.graphics.ColorUtils
++import kotlin.math.PI
++import kotlin.math.sin
++
++/**
++ * What all our menus are made of: cut sapphire, a golden light that goes around what is chosen, and
++ * the sea. In the units of whoever draws; on the main thread only.
++ */
++object AlizeLook {
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val box = RectF()
++    private val path = Path()
++    private val turn = Matrix()
++
++    /** Set on a phone that has enough to do: nothing moves that doesn't have to. */
++    @Volatile var calm = false
++
++    /** Another picture later, once, however many times it is asked. */
++    class Beat(private val view: View) {
++        private val again = Runnable { view.invalidate() }
++        fun next(ms: Long = 40L) {
++            if (calm) return
++            view.removeCallbacks(again)
++            view.postDelayed(again, ms)
++        }
++    }
++
++    fun ground(top: Float, bottom: Float): Shader = LinearGradient(
++        0f, top, 0f, bottom, intArrayOf(0xFF2A7FD0.toInt(), 0xFF14509C.toInt(), 0xFF0A2C68.toInt(), 0xFF071E4C.toInt()),
++        floatArrayOf(0f, 0.32f, 0.78f, 1f), Shader.TileMode.CLAMP
++    )
++
++    /** The light across a cut face, from its top left. */
++    fun light(l: Float, t: Float, r: Float, b: Float): Shader {
++        val long = ((r - l) * 0.8f + (b - t)).coerceAtLeast(1f)
++        return LinearGradient(
++            l, t, l + long * 0.86f, t + long * 0.5f, intArrayOf(
++                0x24FFFFFF, 0x1AFFFFFF, 0x04FFFFFF, 0x04FFFFFF, 0x18FFFFFF, 0x10FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x0CFFFFFF, 0x00FFFFFF
++            ),
++            floatArrayOf(0f, 0.2f, 0.204f, 0.3f, 0.304f, 0.46f, 0.464f, 0.62f, 0.624f, 0.74f), Shader.TileMode.CLAMP
++        )
++    }
++
++    private fun rim(t: Float, b: Float, gold: Boolean): Shader = LinearGradient(
++        0f, t, 0f, b,
++        if (gold) intArrayOf(0xFFFFF0B8.toInt(), 0xFFFFC93C.toInt(), 0xFFC98414.toInt())
++        else intArrayOf(0xF0FFFFFF.toInt(), 0xD09FDCFF.toInt(), 0xC04A9BE0.toInt()),
++        null, Shader.TileMode.CLAMP
++    )
++
++    /** A sheet of sapphire. */
++    fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, round: Float = 12f, gold: Boolean = false) {
++        box.set(l, t, r, b)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.setShadowLayer(5f, 0f, 2f, 0xB0020A1C.toInt())
++        paint.shader = ground(t, b)
++        c.drawRoundRect(box, round, round, paint)
++        paint.clearShadowLayer()
++        // The glow of the depths in a corner, and the light of the surface
++        paint.shader = RadialGradient(
++            r - (r - l) * 0.12f, b, ((r - l) * 0.55f).coerceAtLeast(1f), 0x5A2FC4FF, 0x002FC4FF, Shader.TileMode.CLAMP
++        )
++        c.drawRoundRect(box, round, round, paint)
++        paint.shader = light(l, t, r, b)
++        c.drawRoundRect(box, round, round, paint)
++        paint.shader = rim(t, b, gold)
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = 1.5f
++        c.drawRoundRect(box, round, round, paint)
++        paint.shader = null
++        if (b - t > 24f) { // a second, finer edge inside
++            box.inset(2.6f, 2.6f)
++            paint.strokeWidth = 0.5f
++            paint.color = if (gold) 0x80FFE39A.toInt() else 0x55CFF0FF
++            c.drawRoundRect(box, (round - 2.6f).coerceAtLeast(1f), (round - 2.6f).coerceAtLeast(1f), paint)
++        }
++        paint.style = Paint.Style.FILL
++    }
++
++    /** Around what is chosen: gold, with a light that runs along it. */
++    fun cursor(c: Canvas, r: RectF, round: Float, strength: Float = 1f) {
++        val now = SystemClock.uptimeMillis()
++        val breath = if (calm) 1f else 0.82f + 0.18f * sin(now % 100000L / 280f)
++        box.set(r)
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = 2.1f
++        paint.shader = null
++        paint.color = AlizeBattleMenu.GOLD
++        paint.alpha = (255 * strength * breath).toInt().coerceIn(0, 255)
++        paint.setShadowLayer(4.5f, 0f, 0f, AlizeBattleMenu.GOLD)
++        c.drawRoundRect(box, round, round, paint)
++        paint.clearShadowLayer()
++        if (!calm) {
++            val sweep = SweepGradient(
++                box.centerX(), box.centerY(), intArrayOf(0x00FFFFFF, 0x00FFFFFF, 0xFFFFFFFF.toInt(), 0x00FFFFFF, 0x00FFFFFF, 0xC0FFFFFF.toInt(), 0x00FFFFFF),
++                floatArrayOf(0f, 0.30f, 0.40f, 0.44f, 0.80f, 0.90f, 0.94f)
++            )
++            turn.setRotate(now % 2600L / 2600f * 360f, box.centerX(), box.centerY())
++            sweep.setLocalMatrix(turn)
++            paint.color = Color.WHITE
++            paint.alpha = (255 * strength).toInt().coerceIn(0, 255)
++            paint.shader = sweep
++            paint.strokeWidth = 1.5f
++            c.drawRoundRect(box, round, round, paint)
++            paint.shader = null
++        }
++        paint.alpha = 255
++        paint.style = Paint.Style.FILL
++    }
++
++    /** A cut stone in gold, or the place for one. */
++    fun jewel(c: Canvas, x: Float, y: Float, r: Float, colour: Int, there: Boolean = true) {
++        fun half(q: Float, side: Int, top: Boolean, tint: Int) {
++            path.rewind()
++            path.moveTo(x, if (top) y - q else y + q)
++            path.lineTo(x + side * q, y)
++            path.lineTo(x, y)
++            path.close()
++            paint.color = tint
++            c.drawPath(path, paint)
++        }
++        paint.style = Paint.Style.FILL
++        paint.shader = null
++        path.rewind()
++        path.moveTo(x, y - r)
++        path.lineTo(x + r, y)
++        path.lineTo(x, y + r)
++        path.lineTo(x - r, y)
++        path.close()
++        paint.color = if (there) AlizeBattleMenu.GOLD else 0x70041630
++        c.drawPath(path, paint)
++        if (!there) return
++        val q = r * 0.76f
++        half(q, -1, true, ColorUtils.blendARGB(colour, Color.WHITE, 0.62f))
++        half(q, 1, true, ColorUtils.blendARGB(colour, Color.WHITE, 0.2f))
++        half(q, -1, false, colour)
++        half(q, 1, false, ColorUtils.blendARGB(colour, Color.BLACK, 0.32f))
++    }
++
++    /** The name of a page: a stone, the words, and a line of light under them. */
++    fun title(c: Canvas, menu: AlizeBattleMenu, words: String, x: Float, base: Float, colour: Int = 0xFF1B63D6.toInt()) {
++        jewel(c, x + 7f, base - 4.6f, 6.6f, colour)
++        val w = menu.write(c, words, x + 18f, base, 14.5f, 190f, 0xFF061A40.toInt())
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            x, 0f, x + w + 70f, 0f, intArrayOf(0xFFFFC93C.toInt(), 0xA0FFC93C.toInt(), 0x00FFC93C), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
++        )
++        c.drawRoundRect(x + 2f, base + 3.8f, x + w + 70f, base + 5f, 0.6f, 0.6f, paint)
++        paint.shader = null
++    }
++
++    /** What lives in the sea behind a page: light that sways and bubbles that rise, 400 x 240. */
++    fun water(c: Canvas) {
++        if (calm) return
++        val t = SystemClock.uptimeMillis() % 3_600_000L / 1000f
++        paint.style = Paint.Style.FILL
++        for (i in 0 until 4) {
++            val x = 60f + i * 95f + 10f * sin(t * 0.3f + i * 1.9f)
++            val a = (13 + 11 * sin(t * 0.55f + i * 2.1f)).toInt().coerceAtLeast(0)
++            path.rewind()
++            path.moveTo(x - 5f, 0f)
++            path.lineTo(x + 7f, 0f)
++            path.lineTo(x + 40f + i * 6f, 240f)
++            path.lineTo(x - 4f + i * 6f, 240f)
++            path.close()
++            paint.color = Color.WHITE
++            paint.shader = LinearGradient(0f, 0f, 0f, 220f, a shl 24 or 0xCFF4FF, 0x00CFF4FF, Shader.TileMode.CLAMP)
++            c.drawPath(path, paint)
++        }
++        paint.shader = null
++        for (i in 0 until 16) {
++            val life = (t * (0.045f + i % 5 * 0.011f) + i * 0.377f) % 1f
++            val x = (i * 83.7f + 11f) % 400f + 5f * sin(t * 0.9f + i)
++            val y = 244f - life * 250f
++            val r = 1.2f + i % 4 * 0.9f
++            val a = sin(life * PI.toFloat())
++            paint.style = Paint.Style.FILL
++            paint.color = ColorUtils.setAlphaComponent(Color.WHITE, (30 * a).toInt())
++            c.drawCircle(x, y, r, paint)
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 0.5f
++            paint.color = ColorUtils.setAlphaComponent(Color.WHITE, (130 * a).toInt())
++            c.drawCircle(x, y, r, paint)
++        }
++        paint.style = Paint.Style.FILL
++    }
++
++    val BADGES = intArrayOf(
++        0xFFC98A5A.toInt(), 0xFF4A7FE0.toInt(), 0xFFF0C02E.toInt(), 0xFFF06030.toInt(),
++        0xFFB8C4D0.toInt(), 0xFF7FD0F0.toInt(), 0xFFE070B8.toInt(), 0xFF3AD0B8.toInt()
++    )
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMessage.kt
 new file mode 100644
@@ -35981,10 +36221,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..f18feca
+index 0000000..bdd3473
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,988 @@
+@@ -0,0 +1,1039 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -36042,6 +36282,7 @@ index 0000000..f18feca
 +    private var openedAt = 0L
 +    private var tappedAt = 0L
 +    private var held = false
++    private val beat = AlizeLook.Beat(this)
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val box = RectF()
 +    private val picturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -36531,7 +36772,7 @@ index 0000000..f18feca
 +            this.item = null // the last one used: the game's page doesn't say which
 +            note = emptyList()
 +        }
-+        if (page == SUMMARY && !item.back) plain = true
++        if ((page == SUMMARY || page == TRAINER) && !item.back) plain = true
 +        tap(item.x, item.y)
 +        invalidate()
 +    }
@@ -36592,7 +36833,12 @@ index 0000000..f18feca
 +            floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP
 +        )
 +        paint.alpha = (t * 255).toInt()
-+        if (!covers(page) && page != TRAINER) {
++        if (covers(page)) {
++            AlizeLook.water(canvas)
++            titleOf(page).takeIf { it != 0 }?.let {
++                AlizeLook.title(canvas, menu, context.getString(it), if (page == PC || page == FIVE) 104f else LEFT, 26f)
++            }
++        } else {
 +            canvas.save()
 +            canvas.clipRect(0f, 0f, 400f, floor)
 +            canvas.drawRect(0f, 22f, 400f, 208f, paint)
@@ -36613,6 +36859,7 @@ index 0000000..f18feca
 +            page == FIELD_ITEM -> describe(canvas, 38f, 99f)
 +            page == FIELD_BAG -> beside(canvas)
 +            page == SAVE -> save(canvas)
++            page == TRAINER -> mine?.let { trainer(canvas, it) }
 +            page == DEX_LIST -> moving = sheets.drawDex(canvas) || moving
 +            page == DEX -> sheets.drawDexHome(canvas)
 +            page == SUMMARY -> who?.let { sheets.drawSummary(canvas, it, holds) }
@@ -36665,39 +36912,15 @@ index 0000000..f18feca
 +            if (i == cursor) {
 +                box.set(b)
 +                box.inset(-2f, -2f)
-+                val r = if (item.member != null || page == OPTIONS) 13f else box.height() / 2
-+                paint.style = Paint.Style.STROKE
-+                paint.strokeWidth = 2.2f
-+                paint.color = AlizeBattleMenu.GOLD
-+                paint.setShadowLayer(4f, 0f, 0f, AlizeBattleMenu.GOLD)
-+                canvas.drawRoundRect(box, r, r, paint)
-+                paint.clearShadowLayer()
-+                paint.style = Paint.Style.FILL
++                AlizeLook.cursor(canvas, box, if (item.member != null || page == OPTIONS && item.key != 0) 13f else box.height() / 2)
 +            }
 +            canvas.restore()
 +        }
 +        canvas.restore()
-+        if (moving) postInvalidateOnAnimation()
++        if (moving) postInvalidateOnAnimation() else beat.next()
 +    }
 +
-+    private fun glass(c: Canvas, l: Float, t: Float, r: Float, b: Float) {
-+        box.set(l, t, r, b)
-+        paint.style = Paint.Style.FILL
-+        paint.color = Color.WHITE
-+        paint.setShadowLayer(4f, 0f, 1.5f, 0xB0020A14.toInt())
-+        paint.shader = LinearGradient(
-+            0f, t, 0f, b, intArrayOf(0xFF1D7FA6.toInt(), 0xFF14598E.toInt(), 0xFF0F3568.toInt()), null,
-+            Shader.TileMode.CLAMP
-+        )
-+        c.drawRoundRect(box, 12f, 12f, paint)
-+        paint.clearShadowLayer()
-+        paint.shader = null
-+        paint.style = Paint.Style.STROKE
-+        paint.strokeWidth = 1.4f
-+        paint.color = 0xD0FFFFFF.toInt()
-+        c.drawRoundRect(box, 12f, 12f, paint)
-+        paint.style = Paint.Style.FILL
-+    }
++    private fun glass(c: Canvas, l: Float, t: Float, r: Float, b: Float) = AlizeLook.panel(c, l, t, r, b)
 +
 +    /** The chosen item, in the game's own words. */
 +    private fun describe(c: Canvas, top: Float, bottom: Float) {
@@ -36769,27 +36992,89 @@ index 0000000..f18feca
 +        }
 +    }
 +
-+    /** The save page: what the game says, and who is saved with it. */
++    private var mine: AlizeSave? = null
++
++    /** The player as the game has it now, for the pages about that. */
++    fun player(now: AlizeSave?) {
++        mine = now
++    }
++
++    private fun pokemon(c: Canvas, m: AlizeBattleMenu.Member, x: Float, y: Float) {
++        // On a drop of light
++        menu.oval(c, x, y + 8.5f, 13f, 3.4f, 0x40000A20)
++        menu.oval(c, x, y, 13.5f, 13.5f, 0x26CFF4FF)
++        val p = pictureOf(m)
++        if (p != null) {
++            box.set(x - p.bounds.width() / 2f, y - p.bounds.height() / 2f, x + p.bounds.width() / 2f, y + p.bounds.height() / 2f)
++            c.drawBitmap(p.bitmap, p.bounds, box, picturePaint)
++        } else {
++            val type = menu.typesOf(m).firstOrNull() ?: 1
++            menu.oval(c, x, y, 10f, 10f, Color.WHITE)
++            menu.oval(c, x, y, 8.8f, 8.8f, AlizeBattleMenu.typeColour(type))
++            menu.typeIcon(c, type - 1, x, y, 5f, Color.WHITE)
++        }
++    }
++
++    private fun badges(c: Canvas, x: Float, y: Float, step: Float, r: Float, count: Int) {
++        for (i in 0 until 8) AlizeLook.jewel(c, x + i * step, y, r, AlizeLook.BADGES[i], i < count)
++    }
++
++    /** The save page: what the game says, who is saved with it, and how far the adventure is. */
 +    private fun save(c: Canvas) {
-+        glass(c, LEFT, 48f, RIGHT, 138f)
-+        val dark = 0xFF081828.toInt()
-+        menu.write(c, context.getString(R.string.alize_menu_save), LEFT + 13f, 65f, 12.4f, 200f, dark, AlizeBattleMenu.GOLD)
++        AlizeLook.panel(c, LEFT, 30f, RIGHT, 141f, 14f, true)
++        AlizeLook.title(c, menu, context.getString(R.string.alize_menu_save), LEFT + 10f, 48f, 0xFF8A5BE0.toInt())
 +        note.take(2).forEachIndexed { i, line ->
-+            menu.write(c, line, LEFT + 13f, 83f + i * 15f, 12f, 240f, 0x90041628.toInt())
++            menu.write(c, line, LEFT + 13f, 67f + i * 13.5f, 11.4f, 240f, 0x90041628.toInt())
 +        }
-+        party.take(6).forEachIndexed { i, m ->
-+            val x = LEFT + 28f + i * 42f
-+            val p = pictureOf(m)
-+            if (p != null) {
-+                box.set(x - p.bounds.width() / 2f, 117f - p.bounds.height() / 2f, x + p.bounds.width() / 2f, 117f + p.bounds.height() / 2f)
-+                c.drawBitmap(p.bitmap, p.bounds, box, picturePaint)
-+            } else {
-+                val type = menu.typesOf(m).firstOrNull() ?: 1
-+                menu.oval(c, x, 117f, 10f, 10f, Color.WHITE)
-+                menu.oval(c, x, 117f, 8.8f, 8.8f, AlizeBattleMenu.typeColour(type))
-+                menu.typeIcon(c, type - 1, x, 117f, 5f, Color.WHITE)
-+            }
++        party.take(6).forEachIndexed { i, m -> pokemon(c, m, LEFT + 26f + i * 42.8f, 102f) }
++        val now = mine
++        menu.round(c, LEFT + 10f, 119.5f, RIGHT - LEFT - 20f, 0.8f, 0.4f, 0x50FFFFFF)
++        if (now == null) return
++        badges(c, LEFT + 18f, 130f, 10.4f, 4.4f, now.badges)
++        menu.write(
++            c, context.getString(R.string.alize_save_line, now.seen, now.played), RIGHT - 13f, 133.6f, 10f, 150f, DARK,
++            0xFFDCF0FF.toInt(), Paint.Align.RIGHT
++        )
++    }
++
++    /** The player's card: their own portrait is the game's, alive, in the window at the right. */
++    private fun trainer(c: Canvas, now: AlizeSave) {
++        AlizeLook.panel(c, LEFT, 35f, 260f, 212f, 14f)
++        val end = 248f
++        menu.write(c, now.name, LEFT + 13f, 57f, 18f, 104f, 0xFF061A40.toInt(), AlizeBattleMenu.GOLD)
++        menu.write(c, context.getString(R.string.alize_card_id, now.id), end, 55f, 9.6f, 62f, DARK, 0xFFBFE6FF.toInt(), Paint.Align.RIGHT)
++        menu.round(c, LEFT + 11f, 63.5f, end - LEFT - 9f, 0.8f, 0.4f, 0x60FFFFFF)
++        val money = java.text.NumberFormat.getIntegerInstance().format(now.money)
++        val rows = listOf(
++            context.getString(R.string.alize_card_money) to "$money ₽",
++            context.getString(R.string.alize_card_points) to "${now.points}",
++            context.getString(R.string.alize_title_dex) to context.getString(R.string.alize_title_count, now.caught, now.seen),
++            context.getString(R.string.alize_title_played) to now.played
++        )
++        rows.forEachIndexed { i, (name, value) ->
++            val y = 69f + i * 22.6f
++            menu.round(c, LEFT + 8f, y, 260f - LEFT - 16f, 17.6f, 6f, if (i % 2 == 0) 0x24FFFFFF else 0x12FFFFFF)
++            menu.oval(c, LEFT + 16f, y + 8.8f, 2.4f, 2.4f, ROWS[i])
++            menu.write(c, name, LEFT + 23f, y + 12.6f, 10.2f, 82f, DARK, 0xFFCFEAFF.toInt())
++            menu.write(c, value, end, y + 12.8f, 11f, 64f, DARK, align = Paint.Align.RIGHT)
 +        }
++        // As far as the window goes: the game writes its own there
++        box.set(LEFT + 8f, 165f, 305f, 188.5f)
++        menu.pill(c, box, GOLDEN, true)
++        val dark = 0xFF6A3A04.toInt()
++        menu.write(c, context.getString(R.string.alize_card_begun), LEFT + 20f, 180.6f, 10.8f, 122f, dark)
++        menu.write(c, now.begun, 295f, 180.8f, 11.4f, 76f, dark, align = Paint.Align.RIGHT)
++        menu.write(c, context.getString(R.string.alize_title_badges), LEFT + 13f, 204f, 10.2f, 50f, DARK, 0xFFCFEAFF.toInt())
++        badges(c, 150f, 200.4f, 13.6f, 5.6f, now.badges)
++    }
++
++    private fun titleOf(page: Int) = when (page) {
++        FIELD -> R.string.alize_cmd_team
++        FIELD_BAG -> R.string.alize_cmd_bag
++        OPTIONS -> R.string.alize_menu_options
++        TRAINER -> R.string.alize_menu_trainer
++        PC, FIVE -> R.string.alize_pc_title
++        else -> 0
 +    }
 +
 +    /** The options, with their values between two arrows. */
@@ -36829,7 +37114,7 @@ index 0000000..f18feca
 +    }
 +
 +    private fun back(c: Canvas, b: RectF) {
-+        menu.round(c, b.left, b.top, b.width(), b.height(), 9f, 0xE0081828.toInt())
++        AlizeLook.panel(c, b.left, b.top, b.right, b.bottom, b.height() / 2)
 +        val x = b.left + 9.5f
 +        menu.oval(c, x, b.centerY(), 6.2f, 6.2f, Color.WHITE)
 +        menu.oval(c, x, b.centerY(), 5.4f, 5.4f, 0xFFC83C3C.toInt())
@@ -36934,7 +37219,13 @@ index 0000000..f18feca
 +
 +        /** Pages that hide the game's top screen, under the pad's buttons. */
 +        fun covers(page: Int) = page == FIELD || page == FIELD_MENU || page == FIELD_BAG || page == FIELD_ITEM ||
-+            page == DEX_LIST || page == SUMMARY || page == DEX || page == PC || page == FIVE
++            page == DEX_LIST || page == SUMMARY || page == DEX || page == PC || page == FIVE ||
++            page == TRAINER || page == OPTIONS
++
++        /** Of the top screen, on the player's card: who they are. Left, top, right, bottom. */
++        val PORTRAIT = floatArrayOf(268f, 36f, 390f, 214f)
++        private const val DARK = 0xFF081828.toInt()
++        private val ROWS = intArrayOf(0xFFFFC93C.toInt(), 0xFFF06030.toInt(), 0xFFE0485A.toInt(), 0xFF7FD0F0.toInt())
 +
 +        private val OPTION_NAMES = intArrayOf(
 +            R.string.alize_option_speed, R.string.alize_option_battle, R.string.alize_option_style,
@@ -36975,10 +37266,10 @@ index 0000000..f18feca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..458d8f8
+index 0000000..4d57fc1
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1307 @@
+@@ -0,0 +1,1308 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -37101,6 +37392,7 @@ index 0000000..458d8f8
 +            wait = (late.toInt() + 24).coerceIn(wait + 8, MOST_DELAY)
 +            NativeLibrary.eyesOpen(true, wait)
 +        }
++        AlizeLook.calm = true
 +        note("a slow phone: ${late.toInt()} ms, one in $pace, held $wait ms")
 +        late = 0f
 +    }
@@ -38505,6 +38797,97 @@ index 0000000..35adc0e
 +        const val LIMIT = 300 // seconds
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSave.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSave.kt
+new file mode 100644
+index 0000000..91cba21
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSave.kt
+@@ -0,0 +1,85 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import java.text.DateFormat
++import java.util.Calendar
++import java.util.TimeZone
++import kotlin.concurrent.thread
++import org.citra.citra_emu.NativeLibrary
++
++/** The saved game, from its file; [now] is the same with what the game says of it while it runs. */
++data class AlizeSave(
++    val name: String, val id: Int, val money: Int, val points: Int, val badges: Int, val hours: Int, val minutes: Int,
++    val caught: Int, val seen: Int, val saved: String, val begun: String, val team: List<Mate>
++) {
++    data class Mate(val name: String, val level: Int, val hp: Float)
++
++    val played get() = "%d h %02d".format(hours, minutes)
++
++    companion object {
++        @Volatile private var last: AlizeSave? = null
++        @Volatile private var reading = false
++
++        /** From the file; null without one. [understood] is false for one that isn't as it should be. */
++        fun read(titleId: Long, understood: (Boolean) -> Unit = {}): AlizeSave? {
++            val text = try {
++                NativeLibrary.gameSave(titleId)
++            } catch (e: Exception) {
++                "?"
++            }
++            understood(text != "?")
++            val lines = text.split('\n').map { it.split('\t') }
++            val a = lines[0]
++            if (a.size < 16) return null
++            val v = a.drop(1).map { it.toIntOrNull() ?: 0 }
++            val local = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
++            val saved = if (v[6] == 0) "" else {
++                local.format(Calendar.getInstance().apply { set(v[6], v[7] - 1, v[8], v[9], v[10]) }.time)
++            }
++            // Days since the year 2000, by the console's own clock
++            val begun = if (v[14] !in 4000..36500) "" else {
++                val zone = TimeZone.getTimeZone("UTC")
++                val day = Calendar.getInstance(zone).apply {
++                    clear()
++                    set(2000, 0, 1)
++                    add(Calendar.DAY_OF_MONTH, v[14])
++                }
++                DateFormat.getDateInstance(DateFormat.SHORT).apply { timeZone = zone }.format(day.time)
++            }
++            return AlizeSave(
++                a[0], v[11], v[12], v[13], v[1], v[2], v[3], v[4], v[5], saved, begun,
++                lines.drop(1).filter { it.size >= 5 }.map {
++                    Mate(it[0], it[2].toIntOrNull() ?: 0, (it[3].toFloatOrNull() ?: 0f) / (it[4].toFloatOrNull() ?: 1f).coerceAtLeast(1f))
++                }
++            ).also { last = it }
++        }
++
++        /** Reads the file again, for the next time it is asked. */
++        fun refresh(titleId: Long) {
++            if (reading) return
++            reading = true
++            thread(name = "AlizeSave") {
++                read(titleId)
++                reading = false
++            }
++        }
++
++        fun forget() {
++            last = null
++        }
++
++        /** The player as the game has it now; null when that is not known. */
++        fun now(): AlizeSave? {
++            val file = last ?: return null
++            val f = NativeLibrary.gameFacts()
++            if (f.size < 7 || f[0] < 0) return null
++            fun pick(i: Int, else_: Int) = if (f[i] >= 0) f[i] else else_
++            return file.copy(
++                money = f[0], points = f[1], badges = f[2], hours = pick(3, file.hours), minutes = pick(4, file.minutes),
++                caught = pick(5, file.caught), seen = pick(6, file.seen)
++            )
++        }
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSceneView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSceneView.kt
 new file mode 100644
 index 0000000..c83cc35
@@ -39131,10 +39514,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..4f82b67
+index 0000000..1f7e10d
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1476 @@
+@@ -0,0 +1,1486 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -39338,6 +39721,7 @@ index 0000000..4f82b67
 +
 +    /** For the opening page. */
 +    var gameName = R.string.alize_title_game
++    private val gameId get() = if (gameName == R.string.alize_title_ruby) 0x000400000011C400L else 0x000400000011C500L
 +    private var pagesOpen = false
 +    private var pagesSince = 0L
 +    private var menuGone = false
@@ -39450,6 +39834,7 @@ index 0000000..4f82b67
 +                if (menu.inBattle) return false
 +                pages.remember(party)
 +                pages.withParty(party)
++                pages.player(AlizeSave.now())
 +                val words = said.firstOrNull { it.raw.length > 12 && it.age < 60000L }?.raw.orEmpty()
 +                pages.ask(AlizeMessage.linesOf(words), now.names.all { it in 8..40 })
 +            }
@@ -39477,7 +39862,11 @@ index 0000000..4f82b67
 +                pages.offer(use, bag.entries.firstOrNull { it.name == name })
 +                pages.tell(pages.fitting(written, now.lines, menu::gameWidth))
 +            }
-+            AlizePages.TRAINER -> if (menu.inBattle) return false
++            AlizePages.TRAINER -> {
++                if (menu.inBattle || !roomy || pages.plain) return false
++                if (pages.current != AlizePages.TRAINER) AlizeSave.refresh(gameId)
++                pages.player(AlizeSave.now() ?: return false)
++            }
 +            AlizePages.BOXES -> return false // shown as it is, see [focus]
 +            AlizePages.DEX -> {
 +                if (menu.inBattle || !roomy) return false
@@ -39575,7 +39964,7 @@ index 0000000..4f82b67
 +        }
 +        if (!now.fresh) return
 +        val time = SystemClock.uptimeMillis()
-+        if (now.page != AlizePages.SUMMARY && !now.dark) pages.plain = false
++        if (now.page != AlizePages.SUMMARY && now.page != AlizePages.TRAINER && !now.dark) pages.plain = false
 +        val ours = known(now)
 +        try {
 +            battlePage(now, time, ours)
@@ -39895,6 +40284,7 @@ index 0000000..4f82b67
 +        if (!NativeLibrary.isRunning()) { // another start of the game
 +            titleDone = false
 +            startedAt = 0L
++            AlizeSave.forget()
 +            AlizeSelect.forget()
 +        }
 +        AlizeDex.load(parent.context)
@@ -40188,7 +40578,10 @@ index 0000000..4f82b67
 +                )
 +            }
 +            // Open once the pictures have the game's page there
-+            frame.places = if (lens == null || SystemClock.uptimeMillis() - coverAt < LENS_MS) {
++            frame.places = if (cover == AlizePages.TRAINER) {
++                val p = AlizePages.PORTRAIT // of the top screen, which stays where it is
++                listOf(RectF(w / 2f + (p[0] - 200f) * u, p[1] * u, w / 2f + (p[2] - 200f) * u, p[3] * u))
++            } else if (lens == null || SystemClock.uptimeMillis() - coverAt < LENS_MS) {
 +                emptyList()
 +            } else {
 +                val round = hole(lens[0] - lens[2], lens[1] - lens[2], lens[0] + lens[2], lens[1] + lens[2])
@@ -40613,10 +41006,10 @@ index 0000000..4f82b67
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
 new file mode 100644
-index 0000000..1a2b0e0
+index 0000000..e256f11
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
-@@ -0,0 +1,445 @@
+@@ -0,0 +1,426 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -40674,6 +41067,7 @@ index 0000000..1a2b0e0
 +        Row(R.string.alize_select_reset, R.string.alize_select_reset_note, RESET)
 +    )
 +    private val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
++    private val beat = AlizeLook.Beat(this)
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val box = RectF()
 +    private var cursor = 0
@@ -40884,24 +41278,8 @@ index 0000000..1a2b0e0
 +        canvas.scale(s, s)
 +        canvas.translate(0f, (1f - t) * (1f - t) * 14f)
 +        val dark = 0xFF081828.toInt()
-+        box.set(LEFT, TOP, RIGHT, BOTTOM)
-+        paint.style = Paint.Style.FILL
-+        paint.color = Color.WHITE
-+        paint.setShadowLayer(7f, 0f, 2f, 0xC0020A14.toInt())
-+        paint.shader = LinearGradient(
-+            0f, TOP, 0f, BOTTOM, intArrayOf(0xFF17608F.toInt(), 0xFF103F73.toInt(), 0xFF0A2348.toInt()), null,
-+            Shader.TileMode.CLAMP
-+        )
-+        canvas.drawRoundRect(box, 13f, 13f, paint)
-+        paint.clearShadowLayer()
-+        paint.shader = null
-+        paint.style = Paint.Style.STROKE
-+        paint.strokeWidth = 1.6f
-+        paint.color = AlizeBattleMenu.GOLD
-+        canvas.drawRoundRect(box, 13f, 13f, paint)
-+        paint.style = Paint.Style.FILL
-+
-+        menu.write(canvas, context.getString(R.string.alize_select_title), LEFT + 13f, TOP + 16f, 13f, 170f, dark, AlizeBattleMenu.GOLD)
++        AlizeLook.panel(canvas, LEFT, TOP, RIGHT, BOTTOM, 14f, true)
++        AlizeLook.title(canvas, menu, context.getString(R.string.alize_select_title), LEFT + 11f, TOP + 16f)
 +        menu.oval(canvas, RIGHT - 15f, TOP + 11.5f, 7f, 7f, Color.WHITE)
 +        menu.oval(canvas, RIGHT - 15f, TOP + 11.5f, 6.1f, 6.1f, 0xFFC83C3C.toInt())
 +        menu.write(canvas, "B", RIGHT - 15f, TOP + 14.8f, 9f, 9f, 0, align = Paint.Align.CENTER)
@@ -40929,11 +41307,7 @@ index 0000000..1a2b0e0
 +            }
 +            if (here) {
 +                box.set(LEFT + 8f, y, RIGHT - 13f, y + STEP - 2.4f)
-+                paint.style = Paint.Style.STROKE
-+                paint.strokeWidth = 1.5f
-+                paint.color = AlizeBattleMenu.GOLD
-+                canvas.drawRoundRect(box, 7f, 7f, paint)
-+                paint.style = Paint.Style.FILL
++                AlizeLook.cursor(canvas, box, 7f)
 +            }
 +        }
 +        // How far down the list is
@@ -40954,7 +41328,7 @@ index 0000000..1a2b0e0
 +            menu.write(canvas, line, LEFT + 13f, NOTE + 10f + i * 11.5f, 8.8f, RIGHT - LEFT - 26f, dark, 0xFFDCE8F4.toInt())
 +        }
 +        canvas.restore()
-+        if (t < 1f) postInvalidateOnAnimation()
++        if (t < 1f) postInvalidateOnAnimation() else beat.next()
 +    }
 +
 +    @SuppressLint("ClickableViewAccessibility")
@@ -41064,10 +41438,10 @@ index 0000000..1a2b0e0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
 new file mode 100644
-index 0000000..af802df
+index 0000000..c1e6c93
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,272 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41152,8 +41526,7 @@ index 0000000..af802df
 +            c.restoreToCount(layer)
 +            if (here) {
 +                box.inset(-1.6f, -1.6f)
-+                stroke(1.7f, AlizeBattleMenu.GOLD)
-+                c.drawRoundRect(box, box.height() / 2, box.height() / 2, paint)
++                AlizeLook.cursor(c, box, box.height() / 2)
 +            }
 +        }
 +        c.restore()
@@ -41268,7 +41641,7 @@ index 0000000..af802df
 +            )
 +        }
 +        // What it holds
-+        menu.round(c, 150f, 200f, 194f, 16f, 8f, 0xA0081828.toInt())
++        AlizeLook.panel(c, 150f, 200f, 344f, 216f, 8f)
 +        menu.write(
 +            c, itemName.ifEmpty { context.getString(R.string.alize_no_item) }, 247f, 211.6f, 10f, 180f, DARK,
 +            if (itemName.isEmpty()) 0xFFB8C8D8.toInt() else 0xFFFFE9A8.toInt(), Paint.Align.CENTER
@@ -41312,22 +41685,7 @@ index 0000000..af802df
 +        }
 +    }
 +
-+    private fun stroke(w: Float, colour: Int) {
-+        paint.style = Paint.Style.STROKE
-+        paint.strokeWidth = w
-+        paint.color = colour
-+    }
-+
-+    private fun glass(c: Canvas, l: Float, t: Float, r: Float, b: Float) {
-+        box.set(l, t, r, b)
-+        paint.style = Paint.Style.FILL
-+        paint.color = Color.WHITE
-+        paint.shader = LinearGradient(0f, t, 0f, b, 0xD01D7FA6.toInt(), 0xE00F3568.toInt(), Shader.TileMode.CLAMP)
-+        c.drawRoundRect(box, 11f, 11f, paint)
-+        paint.shader = null
-+        stroke(1.2f, 0xD0FFFFFF.toInt())
-+        c.drawRoundRect(box, 11f, 11f, paint)
-+    }
++    private fun glass(c: Canvas, l: Float, t: Float, r: Float, b: Float) = AlizeLook.panel(c, l, t, r, b, 11f)
 +
 +    companion object {
 +        // The windows, in the game's bottom screen: x, y, radius
@@ -41358,10 +41716,10 @@ index 0000000..af802df
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
 new file mode 100644
-index 0000000..d711cb4
+index 0000000..a85f91a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTextView.kt
-@@ -0,0 +1,450 @@
+@@ -0,0 +1,442 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41679,11 +42037,7 @@ index 0000000..d711cb4
 +        }
 +    }
 +
-+    private fun glass(top: Float, bottom: Float) = LinearGradient(
-+        0f, top, 0f, bottom,
-+        intArrayOf(0xFF1D7FA6.toInt(), 0xFF14598E.toInt(), 0xFF0F3568.toInt()), null,
-+        Shader.TileMode.CLAMP
-+    )
++    private fun glass(top: Float, bottom: Float) = AlizeLook.ground(top, bottom)
 +
 +    /** Over the game's band: a quiet ground for the card. */
 +    private fun band(c: Canvas, top: Float) {
@@ -41708,10 +42062,8 @@ index 0000000..d711cb4
 +        paint.shader = glass(area.top, area.bottom)
 +        c.drawRoundRect(area, 12f, 12f, paint)
 +        paint.clearShadowLayer()
-+        paint.shader = LinearGradient(
-+            0f, area.top, 0f, area.top + 15f, 0x48FFFFFF, 0x06FFFFFF, Shader.TileMode.CLAMP
-+        )
-+        c.drawRoundRect(area.left + 5f, area.top + 2f, area.right - 5f, area.top + 15f, 10f, 10f, paint)
++        paint.shader = AlizeLook.light(area.left, area.top, area.right, area.bottom)
++        c.drawRoundRect(area, 12f, 12f, paint)
 +        paint.shader = null
 +        paint.style = Paint.Style.STROKE
 +        paint.strokeWidth = 1.6f
@@ -41740,8 +42092,8 @@ index 0000000..d711cb4
 +        paint.shader = glass(y, y + tall)
 +        c.drawRoundRect(left, y, right, y + tall, 11f, 11f, paint)
 +        paint.clearShadowLayer()
-+        paint.shader = LinearGradient(0f, y, 0f, y + 12f, 0x46FFFFFF, 0x04FFFFFF, Shader.TileMode.CLAMP)
-+        c.drawRoundRect(left + 2.5f, y + 1.4f, right - 2.5f, y + 12f, 9f, 9f, paint)
++        paint.shader = AlizeLook.light(left, y, right, y + tall)
++        c.drawRoundRect(left, y, right, y + tall, 11f, 11f, paint)
 +        paint.shader = null
 +        paint.color = when (whose) {
 +            1 -> 0xFF3FD6D0.toInt()
@@ -41787,10 +42139,8 @@ index 0000000..d711cb4
 +        paint.clearShadowLayer()
 +        paint.shader = glass(area.top, area.bottom)
 +        c.drawPath(path, paint)
-+        paint.shader = LinearGradient(
-+            0f, area.top, 0f, area.top + 15f, 0x48FFFFFF, 0x06FFFFFF, Shader.TileMode.CLAMP
-+        )
-+        c.drawRoundRect(area.left + 3f, area.top + 1.6f, area.right - 3f, area.top + 15f, 10f, 10f, paint)
++        paint.shader = AlizeLook.light(area.left, area.top, area.right, area.bottom)
++        c.drawPath(path, paint)
 +        paint.shader = null
 +        paint.style = Paint.Style.STROKE
 +        paint.strokeWidth = 1.5f
@@ -41814,10 +42164,10 @@ index 0000000..d711cb4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
 new file mode 100644
-index 0000000..b4577a1
+index 0000000..3c42233
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
-@@ -0,0 +1,532 @@
+@@ -0,0 +1,454 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41830,7 +42180,6 @@ index 0000000..b4577a1
 +import android.graphics.Color
 +import android.graphics.LinearGradient
 +import android.graphics.Paint
-+import android.graphics.Path
 +import android.graphics.RectF
 +import android.graphics.Shader
 +import android.os.SystemClock
@@ -41840,10 +42189,7 @@ index 0000000..b4577a1
 +import android.view.ViewGroup
 +import android.widget.FrameLayout
 +import androidx.core.graphics.ColorUtils
-+import java.text.DateFormat
-+import java.util.Calendar
 +import kotlin.concurrent.thread
-+import kotlin.math.sin
 +import org.citra.citra_emu.NativeLibrary
 +import org.citra.citra_emu.R
 +import org.citra.citra_emu.utils.EmulationMenuSettings
@@ -41866,12 +42212,6 @@ index 0000000..b4577a1
 +    private val music: StarsTitleMusic,
 +    private val gone: () -> Unit
 +) : FrameLayout(context) {
-+    private class Mate(val name: String, val level: Int, val hp: Float)
-+
-+    private class Save(
-+        val name: String, val badges: Int, val played: String, val caught: Int, val saved: String, val team: List<Mate>
-+    )
-+
 +    private val front = Front(context)
 +    private var cursor = 0
 +    private var help = false
@@ -41891,7 +42231,7 @@ index 0000000..b4577a1
 +    private var openedAt = 0L // when the menu was asked for
 +    private var enteringAt = 0L // when the game was
 +    private var fadeAt = Long.MAX_VALUE
-+    @Volatile private var save: Save? = null
++    @Volatile private var save: AlizeSave? = null
 +    private val levelText = context.getString(R.string.alize_title_level)
 +
 +    // On the way through the game's own screens
@@ -41919,33 +42259,12 @@ index 0000000..b4577a1
 +        val id = if (game == R.string.alize_title_ruby) 0x000400000011C400L else 0x000400000011C500L
 +        thread(name = "AlizeSave") { // its folder may not be known yet
 +            for (i in 0 until 12) {
-+                val text = try {
-+                    NativeLibrary.gameSave(id)
-+                } catch (e: Exception) {
-+                    "?"
-+                }
-+                save = read(text)
-+                if (save != null || text == "?") break
++                var clear = true
++                save = AlizeSave.read(id) { clear = it }
++                if (save != null || !clear) break
 +                Thread.sleep(500L)
 +            }
 +        }
-+    }
-+
-+    private fun read(text: String): Save? {
-+        val lines = text.split('\n').map { it.split('\t') }
-+        val a = lines[0]
-+        if (a.size < 12) return null
-+        val v = a.drop(1).map { it.toIntOrNull() ?: 0 }
-+        val day = if (v[6] == 0) "" else {
-+            val at = Calendar.getInstance().apply { set(v[6], v[7] - 1, v[8], v[9], v[10]) }
-+            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(at.time)
-+        }
-+        return Save(
-+            a[0], v[1], "%d h %02d".format(v[2], v[3]), v[4], day,
-+            lines.drop(1).filter { it.size >= 5 }.map {
-+                Mate(it[0], it[2].toIntOrNull() ?: 0, (it[3].toFloatOrNull() ?: 0f) / (it[4].toFloatOrNull() ?: 1f).coerceAtLeast(1f))
-+            }
-+        )
 +    }
 +
 +    /** Milliseconds into the opening. */
@@ -42106,7 +42425,6 @@ index 0000000..b4577a1
 +    private inner class Front(context: Context) : View(context) {
 +        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +        private val box = RectF()
-+        private val stone = Path()
 +
 +        private val across get() = width / (height / 240f)
 +
@@ -42172,7 +42490,7 @@ index 0000000..b4577a1
 +            paint.color = Color.WHITE
 +            canvas.drawRoundRect(box, 11.5f, 11.5f, paint)
 +            paint.shader = null
-+            jewel(canvas, 53f, 137.5f, 6.4f, 0xFF1B63D6.toInt(), true)
++            AlizeLook.jewel(canvas, 53f, 137.5f, 6.4f, 0xFF1B63D6.toInt())
 +            menu.write(canvas, context.getString(game), 65f, 143.4f, 16f, 140f, 0xFF061A4A.toInt())
 +            canvas.restore()
 +
@@ -42200,44 +42518,15 @@ index 0000000..b4577a1
 +            }
 +        }
 +
-+        /** A cut stone, or the place for one. */
-+        private fun jewel(canvas: Canvas, x: Float, y: Float, r: Float, colour: Int, there: Boolean) {
-+            stone.rewind()
-+            stone.moveTo(x, y - r)
-+            stone.lineTo(x + r, y)
-+            stone.lineTo(x, y + r)
-+            stone.lineTo(x - r, y)
-+            stone.close()
-+            paint.color = if (there) AlizeBattleMenu.GOLD else 0x60041628
-+            canvas.drawPath(stone, paint)
-+            if (!there) return
-+            val q = r * 0.74f
-+            for (side in intArrayOf(-1, 1)) {
-+                stone.rewind()
-+                stone.moveTo(x, y - q)
-+                stone.lineTo(x + side * q, y)
-+                stone.lineTo(x, y + q)
-+                stone.close()
-+                paint.color = ColorUtils.blendARGB(colour, if (side < 0) Color.WHITE else Color.BLACK, if (side < 0) 0.38f else 0.1f)
-+                canvas.drawPath(stone, paint)
-+            }
-+        }
-+
 +        private fun row(canvas: Canvas, r: RectF, y: Float, name: Int, value: String) {
 +            menu.write(canvas, context.getString(name), r.left + 14f, y, 9.4f, 80f, 0, 0xFFBFE6FF.toInt())
 +            menu.write(canvas, value, r.right - 14f, y, 11f, r.width() - 100f, 0, Color.WHITE, Paint.Align.RIGHT)
 +        }
 +
-+        private fun ring(canvas: Canvas, r: RectF, round: Float, t: Float) {
++        private fun ring(canvas: Canvas, r: RectF, round: Float) {
 +            box.set(r)
 +            box.inset(-2.4f, -2.4f)
-+            paint.style = Paint.Style.STROKE
-+            paint.strokeWidth = 2f
-+            paint.color = AlizeBattleMenu.GOLD
-+            paint.alpha = (190 + 65 * sin(t * 3.4f)).toInt()
-+            canvas.drawRoundRect(box, round, round, paint)
-+            paint.alpha = 255
-+            paint.style = Paint.Style.FILL
++            AlizeLook.cursor(canvas, box, round)
 +        }
 +
 +        private fun right(canvas: Canvas, t: Float, out: Float) {
@@ -42247,35 +42536,22 @@ index 0000000..b4577a1
 +                canvas.save()
 +                canvas.translate(260f * (1f - soft((t - i * 0.09f) / 0.5f) + out), 0f)
 +                if (pressed == i) canvas.scale(0.96f, 0.96f, r.centerX(), r.centerY())
-+                if (i == 0) card(canvas, r, t)
++                if (i == 0) card(canvas, r)
 +                else {
 +                    menu.pill(canvas, r, COLOURS[i], i == cursor)
 +                    menu.write(
 +                        canvas, context.getString(NAMES[i]), r.centerX(), r.centerY() + 3.6f, 10.4f, r.width() - 14f,
 +                        ColorUtils.blendARGB(COLOURS[i], Color.BLACK, 0.6f), align = Paint.Align.CENTER
 +                    )
-+                    if (i == cursor) ring(canvas, r, r.height() / 2 + 2.4f, t)
++                    if (i == cursor) ring(canvas, r, r.height() / 2 + 2.4f)
 +                }
 +                canvas.restore()
 +            }
 +        }
 +
-+        private fun card(canvas: Canvas, r: RectF, t: Float) {
++        private fun card(canvas: Canvas, r: RectF) {
 +            val known = save
-+            // Dark glass, lighter where the light comes from
-+            paint.color = Color.WHITE
-+            paint.shader = LinearGradient(
-+                0f, r.top, 0f, r.bottom, intArrayOf(0xE01C5FB4.toInt(), 0xEC0A3270.toInt(), 0xF2061D4A.toInt()), null, Shader.TileMode.CLAMP
-+            )
-+            paint.setShadowLayer(6f, 0f, 3f, 0xA0020A14.toInt())
-+            canvas.drawRoundRect(r, 14f, 14f, paint)
-+            paint.clearShadowLayer()
-+            paint.shader = null
-+            paint.style = Paint.Style.STROKE
-+            paint.strokeWidth = 1f
-+            paint.color = 0x90D8F6FF.toInt()
-+            canvas.drawRoundRect(r, 14f, 14f, paint)
-+            paint.style = Paint.Style.FILL
++            AlizeLook.panel(canvas, r.left, r.top, r.right, r.bottom, 14f)
 +
 +            if (help) {
 +                context.getString(R.string.alize_title_help).split('\n').forEachIndexed { i, line ->
@@ -42296,8 +42572,8 @@ index 0000000..b4577a1
 +                menu.write(canvas, known.name, r.left + 14f, r.top + 57f, 15f, r.width() - 28f, 0xFF061A4A.toInt())
 +                val y = r.top + 71.5f
 +                menu.write(canvas, context.getString(R.string.alize_title_badges), r.left + 14f, y + 3.4f, 9.4f, 50f, 0, 0xFFBFE6FF.toInt())
-+                for (i in 0 until 8) jewel(canvas, r.right - 19f - (7 - i) * 12f, y, 4.9f, BADGES[i], i < known.badges)
-+                row(canvas, r, r.top + 91f, R.string.alize_title_dex, known.caught.toString())
++                for (i in 0 until 8) AlizeLook.jewel(canvas, r.right - 19f - (7 - i) * 12f, y, 4.9f, AlizeLook.BADGES[i], i < known.badges)
++                row(canvas, r, r.top + 91f, R.string.alize_title_dex, context.getString(R.string.alize_title_count, known.caught, known.seen))
 +                row(canvas, r, r.top + 107f, R.string.alize_title_played, known.played)
 +                if (known.saved.isNotEmpty()) {
 +                    menu.write(
@@ -42306,7 +42582,7 @@ index 0000000..b4577a1
 +                    )
 +                }
 +            }
-+            if (cursor == 0) ring(canvas, r, 16.4f, t)
++            if (cursor == 0) ring(canvas, r, 16.4f)
 +        }
 +
 +        @SuppressLint("ClickableViewAccessibility")
@@ -42344,10 +42620,6 @@ index 0000000..b4577a1
 +        const val PLACES = 3
 +        val NAMES = intArrayOf(R.string.alize_title_continue, R.string.alize_title_keys, R.string.alize_title_original)
 +        val COLOURS = intArrayOf(0xFF1E8FD8.toInt(), 0xFF22B05C.toInt(), 0xFF6A7690.toInt())
-+        val BADGES = intArrayOf(
-+            0xFFC98A5A.toInt(), 0xFF4A7FE0.toInt(), 0xFFF0C02E.toInt(), 0xFFF06030.toInt(),
-+            0xFFB8C4D0.toInt(), 0xFF7FD0F0.toInt(), 0xFFE070B8.toInt(), 0xFF3AD0B8.toInt()
-+        )
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
@@ -44695,6 +44967,158 @@ index 0000000..62c5b6a
 +};
 +
 +} // namespace AlizeCheats
+diff --git a/src/android/app/src/main/jni/alize_mine6.h b/src/android/app/src/main/jni/alize_mine6.h
+new file mode 100644
+index 0000000..70797e2
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_mine6.h
+@@ -0,0 +1,146 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <array>
++#include <bit>
++#include <cstring>
++
++#include "alize_battle6.h"
++
++/**
++ * What the player's card says, while the game runs. The game keeps its save in memory in the order of
++ * the file, a little closer together: the Bag gives the start, and what the file says tells which
++ * place is the right one.
++ */
++namespace AlizeMine6 {
++
++using namespace AlizeBattle6;
++
++/// The Bag at 0x08C6EC70 and the money at 0x08C71DC0, in every published list for these games
++constexpr u32 MoneyFromBag = 0x3150;
++constexpr u32 DexMagic = 0x2F120F17;
++
++struct Known { // from the saved file
++    u32 id = 0, date = 0;
++    std::array<u16, 5> name{};
++};
++
++struct Facts {
++    int money = -1, points = -1, badges = -1, hours = -1, minutes = -1, caught = -1, seen = -1;
++};
++
++class Finder {
++public:
++    void Look(const PageMap& map, u32 bag, const Known& known) {
++        memory = &map;
++        facts = {};
++        if (bag && known.id) {
++            if (bag != from || known.id != of.id) {
++                from = bag;
++                of = known;
++                time = dex = 0;
++                mine = false;
++            }
++            of.date = known.date; // it was saved again
++            Read();
++        }
++        memory = nullptr;
++    }
++
++    const Facts& Get() const {
++        return facts;
++    }
++
++private:
++    template <typename T>
++    bool At(u32 address, T& out) const {
++        std::array<u8, sizeof(T)> bytes;
++        for (u32 i = 0; i < sizeof(T); i++) {
++            const std::size_t p = (address + i) / PageSize;
++            if (p >= memory->size() || !(*memory)[p]) {
++                return false;
++            }
++            bytes[i] = (*memory)[p][(address + i) % PageSize];
++        }
++        std::memcpy(&out, bytes.data(), sizeof(T));
++        return true;
++    }
++
++    /// The player's own block: the numbers and the name of the file, where the order says
++    bool Owner() const {
++        for (u32 a = from + 0x12000; a < from + 0x13000; a += 4) {
++            u32 id = 0;
++            std::array<u16, 5> name{};
++            if (At(a, id) && id == of.id && At(a + 0x48, name) && name == of.name) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    void Read() {
++        mine = mine || Owner();
++        if (!mine) {
++            return;
++        }
++        std::array<u8, 0x34> misc;
++        u32 money;
++        u16 points;
++        if (At(from + MoneyFromBag - 8, misc)) {
++            std::memcpy(&money, &misc[8], 4);
++            std::memcpy(&points, &misc[0x30], 2);
++            if (money <= 9999999 && points <= 9999) {
++                facts.money = static_cast<int>(money);
++                facts.points = points;
++                facts.badges = std::popcount(misc[0xC]);
++            }
++        }
++        std::array<u8, 8> clock;
++        if (!time && of.date) {
++            for (u32 a = from + 0xC80; a < from + 0xF00 && !time; a += 4) {
++                u32 date = 0;
++                if (At(a, clock)) {
++                    std::memcpy(&date, &clock[4], 4);
++                    if (date == of.date && clock[2] < 60 && clock[3] < 60) {
++                        time = a;
++                    }
++                }
++            }
++        }
++        if (time && At(time, clock) && clock[2] < 60 && clock[3] < 60) {
++            u16 hours;
++            std::memcpy(&hours, &clock[0], 2);
++            if (hours <= 999) {
++                facts.hours = hours;
++                facts.minutes = clock[2];
++            }
++        }
++        u32 magic = 0;
++        if (!dex) {
++            for (u32 a = from + 0x12800; a < from + 0x15000 && !dex; a += 4) {
++                if (At(a, magic) && magic == DexMagic) {
++                    dex = a;
++                }
++            }
++        }
++        std::array<u8, 0x60 * 5> flags;
++        if (dex && At(dex, magic) && magic == DexMagic && At(dex + 8, flags)) {
++            facts.caught = facts.seen = 0;
++            for (u32 i = 0; i < 0x60; i++) {
++                facts.caught += std::popcount(flags[i]);
++                facts.seen += std::popcount(static_cast<u8>(flags[i + 0x60] | flags[i + 0xC0] |
++                                                            flags[i + 0x120] | flags[i + 0x180]));
++            }
++        }
++    }
++
++    const PageMap* memory = nullptr;
++    Facts facts;
++    Known of;
++    u32 from = 0, time = 0, dex = 0;
++    bool mine = false;
++};
++
++} // namespace AlizeMine6
 diff --git a/src/android/app/src/main/jni/alize_party6.h b/src/android/app/src/main/jni/alize_party6.h
 new file mode 100644
 index 0000000..1c6ac44
@@ -45290,10 +45714,10 @@ index 0000000..467043e
 +} // namespace AlizeRecord
 diff --git a/src/android/app/src/main/jni/alize_save6.h b/src/android/app/src/main/jni/alize_save6.h
 new file mode 100644
-index 0000000..61ebec1
+index 0000000..32e8570
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_save6.h
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,122 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -45313,10 +45737,12 @@ index 0000000..61ebec1
 +
 +constexpr std::size_t Size = 0x76000;
 +// Places in the file, as PKHeX documents them
-+constexpr std::size_t PlayTime = 0x1800, Misc = 0x4200, Status = 0x14000, Party = 0x14200, Dex = 0x15000;
++constexpr std::size_t GameTime = 0x1200, PlayTime = 0x1800, Misc = 0x4200, Status = 0x14000, Party = 0x14200, Dex = 0x15000;
 +
 +struct Save {
 +    std::u16string name;
++    u32 id = 0, when = 0, begun = 0; // the player's numbers; the last save; seconds since 2000
++    int money = 0, points = 0;
 +    int gender = 0, badges = 0, hours = 0, minutes = 0, caught = 0, seen = 0;
 +    int year = 0, month = 0, day = 0, hour = 0, minute = 0;
 +    std::vector<AlizeProbe::Member> team;
@@ -45341,6 +45767,11 @@ index 0000000..61ebec1
 +        return false; // no game was saved yet, or this is not what we think
 +    }
 +    const u32 when = AlizeProbe::Read<u32>(d + PlayTime + 4);
++    save.when = when;
++    save.id = AlizeProbe::Read<u32>(d + Status);
++    save.begun = AlizeProbe::Read<u32>(d + GameTime + 0x18);
++    save.money = static_cast<int>(std::min<u32>(AlizeProbe::Read<u32>(d + Misc + 8), 9999999));
++    save.points = AlizeProbe::Read<u16>(d + Misc + 0x30);
 +    save.year = when & 0xFFF;
 +    save.month = (when >> 12) & 0xF;
 +    save.day = (when >> 16) & 0x1F;
@@ -45387,7 +45818,8 @@ index 0000000..61ebec1
 +        }
 +    };
 +    text(s.name);
-+    for (const int v : {s.gender, s.badges, s.hours, s.minutes, s.caught, s.seen, s.year, s.month, s.day, s.hour, s.minute}) {
++    for (const int v : {s.gender, s.badges, s.hours, s.minutes, s.caught, s.seen, s.year, s.month, s.day, s.hour, s.minute,
++                        static_cast<int>(s.id & 0xFFFF), s.money, s.points, static_cast<int>(s.begun / 86400)}) {
 +        number(v);
 +    }
 +    for (const auto& m : s.team) {
@@ -45849,7 +46281,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..a540c83 100644
+index 7b45154..e56fafa 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -45868,7 +46300,7 @@ index 7b45154..a540c83 100644
  #include "core/hle/service/am/am.h"
  #include "core/hle/service/fs/archive.h"
  #include "core/hle/service/nfc/nfc.h"
-@@ -56,6 +58,16 @@
+@@ -56,6 +58,17 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
@@ -45876,6 +46308,7 @@ index 7b45154..a540c83 100644
 +#include "jni/alize_battle6.h"
 +#include "core/file_sys/alize_smooth_state.h"
 +#include "jni/alize_cheats.h"
++#include "jni/alize_mine6.h"
 +#include "jni/alize_party6.h"
 +#include "jni/alize_probe.h"
 +#include "jni/alize_record.h"
@@ -45885,7 +46318,7 @@ index 7b45154..a540c83 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -80,6 +92,7 @@
+@@ -80,6 +93,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -45893,7 +46326,7 @@ index 7b45154..a540c83 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +221,468 @@ static bool CheckMicPermission() {
+@@ -208,6 +222,478 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -45915,6 +46348,9 @@ index 7b45154..a540c83 100644
 +AlizeTexts::Finder hud_texts;    // emulation thread only
 +AlizeBag6::Finder hud_bag;       // emulation thread only
 +AlizeParty6::Finder hud_party;   // emulation thread only
++AlizeMine6::Finder hud_mine;     // emulation thread only
++AlizeMine6::Known hud_known;     // these two guarded by hud_mutex
++AlizeMine6::Facts hud_facts;
 +std::vector<jlong> hud_party_numbers; // these two guarded by hud_mutex
 +std::u16string hud_party_names;
 +std::vector<jint> hud_party_details; // 13 for each: five statistics, item, ability, nature, number, PP Ups
@@ -46010,6 +46446,12 @@ index 7b45154..a540c83 100644
 +    std::u16string messages = hud_texts.List();
 +    hud_bag.Look(map);
 +    hud_party.Look(map);
++    AlizeMine6::Known known;
++    {
++        std::scoped_lock lock{hud_mutex};
++        known = hud_known;
++    }
++    hud_mine.Look(map, hud_bag.Address(), known);
 +    std::vector<jlong> party{0, static_cast<jlong>(hud_party.Team().size())};
 +    std::u16string party_names;
 +    std::vector<jint> details;
@@ -46038,6 +46480,7 @@ index 7b45154..a540c83 100644
 +    std::scoped_lock lock{hud_mutex};
 +    hud_messages = std::move(messages);
 +    hud_bag_items = std::move(bag_items);
++    hud_facts = hud_mine.Get();
 +    hud_party_numbers = std::move(party);
 +    hud_party_details = std::move(details);
 +    hud_party_names = std::move(party_names);
@@ -46362,7 +46805,7 @@ index 7b45154..a540c83 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +842,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +853,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -46370,7 +46813,7 @@ index 7b45154..a540c83 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1400,346 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1411,369 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -46476,6 +46919,20 @@ index 7b45154..a540c83 100644
 +    return env->NewStringUTF(cheat_info.c_str());
 +}
 +
++// The player's card as it is now: money, points, badges, hours, minutes, caught, seen; -1 when unknown
++jintArray Java_org_citra_citra_1emu_NativeLibrary_gameFacts(JNIEnv* env,
++                                                            [[maybe_unused]] jobject obj) {
++    std::array<jint, 7> all;
++    {
++        std::scoped_lock lock{hud_mutex};
++        const auto& f = hud_facts;
++        all = {f.money, f.points, f.badges, f.hours, f.minutes, f.caught, f.seen};
++    }
++    jintArray result = env->NewIntArray(static_cast<jsize>(all.size()));
++    env->SetIntArrayRegion(result, 0, static_cast<jsize>(all.size()), all.data());
++    return result;
++}
++
 +// What the saved game says of it; empty without one, "?" when it is not understood. Only read.
 +jstring Java_org_citra_citra_1emu_NativeLibrary_gameSave(JNIEnv* env,
 +                                                         [[maybe_unused]] jobject obj,
@@ -46495,6 +46952,15 @@ index 7b45154..a540c83 100644
 +    AlizeSave6::Save save;
 +    if (file.ReadBytes(data.data(), data.size()) != data.size() || !AlizeSave6::Read(data, save)) {
 +        return env->NewStringUTF("?");
++    }
++    {
++        std::scoped_lock lock{hud_mutex};
++        hud_known.id = save.id;
++        hud_known.date = save.when;
++        hud_known.name = {};
++        for (std::size_t i = 0; i < std::min<std::size_t>(save.name.size(), 5); i++) {
++            hud_known.name[i] = static_cast<u16>(save.name[i]);
++        }
 +    }
 +    const std::u16string line = AlizeSave6::Line(save);
 +    return env->NewString(reinterpret_cast<const jchar*>(line.data()), static_cast<jsize>(line.size()));
@@ -67253,10 +67719,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..c528c24
+index 0000000..e3578ef
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,222 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -67361,6 +67827,13 @@ index 0000000..c528c24
 +    <string name="alize_title_dex">Pokédex</string>
 +    <string name="alize_title_saved">Sauvegardé le %1$s</string>
 +    <string name="alize_title_level">Nv. %1$d</string>
++    <string name="alize_title_count">%1$d pris · %2$d vus</string>
++    <string name="alize_card_money">Argent</string>
++    <string name="alize_card_points">Points de Combat</string>
++    <string name="alize_card_id">N° ID %1$05d</string>
++    <string name="alize_card_begun">Début de l’aventure</string>
++    <string name="alize_save_line">%1$d vus  ·  %2$s</string>
++    <string name="alize_pc_title">PC</string>
 +    <string name="alize_title_going">C\'est parti…</string>
 +    <string name="alize_title_help">X : menu   ·   B : retour ou courir\nL + R : affiche l\'écran du bas\nCroix ou stick, puis A : choisir en combat\nTu peux aussi tout toucher au doigt</string>
 +    <string name="alize_title_ruby">Pokémon Rubis Oméga</string>
@@ -67557,10 +68030,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..289e662
+index 0000000..66b7dc9
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,222 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -67665,6 +68138,13 @@ index 0000000..289e662
 +    <string name="alize_title_dex">Pokédex</string>
 +    <string name="alize_title_saved">Saved on %1$s</string>
 +    <string name="alize_title_level">Lv. %1$d</string>
++    <string name="alize_title_count">%1$d caught · %2$d seen</string>
++    <string name="alize_card_money">Money</string>
++    <string name="alize_card_points">Battle Points</string>
++    <string name="alize_card_id">ID No. %1$05d</string>
++    <string name="alize_card_begun">Adventure started</string>
++    <string name="alize_save_line">%1$d seen  ·  %2$s</string>
++    <string name="alize_pc_title">PC</string>
 +    <string name="alize_title_going">Here we go…</string>
 +    <string name="alize_title_help">X: menu   ·   B: back, or run\nL + R: shows the bottom screen\nD-pad or stick, then A: choose in battle\nYou can also touch everything</string>
 +    <string name="alize_title_ruby">Pokémon Omega Ruby</string>
