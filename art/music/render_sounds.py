@@ -65,6 +65,10 @@ SOUNDS = {
              + [(i * .05, drop(70 + i * 5, .12), .2, .4 - i * .25) for i in range(4)], .28, 8, .46),
     'enter': (1.15, [(0, rush(.5), .5, 0)] + [(.26 + i * .035, glass(m, .7), .3, -.5 + i * .2) for i, m in enumerate((62, 69, 74, 78, 81, 86))],
               .35, 6, .50),
+    # A rush of wind that climbs, then a chord of glass that opens
+    'mega': (1.7, [(0, rush(.62), .55, 0)] + [(.05 + i * .045, drop(58 + i * 3, .16, 9), .22, -.6 + i * .13) for i in range(10)]
+             + [(.52, glass(m, 1.1), .30, -.6 + i * .2) for i, m in enumerate((50, 57, 62, 69, 74, 78, 81))]
+             + [(.60 + i * .05, glass(m, .7), .22, .6 - i * .17) for i, m in enumerate((86, 90, 93, 98, 102, 105, 110))], .45, 4.5, .55),
 }
 for name, (length, parts, wet, decay, peak) in SOUNDS.items():
     x = room(mix(length, parts), wet, decay)
