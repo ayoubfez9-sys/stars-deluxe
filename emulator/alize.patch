@@ -47976,7 +47976,7 @@ index 5196f66..b4f0a5a 100644
                      pos = p
                      gain = g
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
-index 8648a15..c33a172 100644
+index 8648a15..7dfaa44 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ui/main/MainActivity.kt
 @@ -86,7 +86,10 @@ class MainActivity :
@@ -47991,7 +47991,27 @@ index 8648a15..c33a172 100644
          private const val STARS_TITLE_ID = 0x00040000001B5000L
          // Where the installed v1.2 update lives in the user folder (an empty id0/id1, as
          // Azahar uses).
-@@ -318,7 +321,9 @@ class MainActivity :
+@@ -98,6 +101,7 @@ class MainActivity :
+         private var starsFolderLogged = ""
+         // Set before an auto-start, cleared once the game has run 20 s or closes normally.
+         const val STARS_AUTOSTART_PENDING = "StarsDeluxe_AutoStartPending"
++        private const val ALIZE_ACCURATE = "Alize_AccurateShadersApplied"
+         private const val STARS_LIGHT_DEFAULTS = "StarsDeluxe_LightDefaultsApplied"
+         const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
+     }
+@@ -264,7 +268,10 @@ class MainActivity :
+                             // starting: a tester's Waydroid with software Vulkan looped boot -> crash
+                             // -> boot and could never reach Settings): stay on this screen once.
+                             val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
+-                            if (setupDone) starsApplyLightDefaults()
++                            if (setupDone) {
++                                starsApplyLightDefaults()
++                                alizeAccurateShaders()
++                            }
+                             // Only a real crash counts: a force stop, a swipe away or a low-memory kill while
+                             // starting is not the graphics driver (QA force-stops most likely moved the
+                             // owner's Thor to OpenGL ES, ~10% slower, 15 Dec).
+@@ -318,7 +325,9 @@ class MainActivity :
                                      android.widget.Toast.LENGTH_LONG
                                  ).show()
                              }
@@ -48002,7 +48022,7 @@ index 8648a15..c33a172 100644
                                  starsLaunched = true
                                  starsAutoStartTried = true
                                  prefs.edit().putBoolean(STARS_AUTOSTART_PENDING, true).apply()
-@@ -359,6 +364,8 @@ class MainActivity :
+@@ -359,6 +368,8 @@ class MainActivity :
      }
  
      override fun onDestroy() {
@@ -48011,7 +48031,7 @@ index 8648a15..c33a172 100644
          super.onDestroy()
      }
  
-@@ -577,6 +584,7 @@ class MainActivity :
+@@ -577,6 +588,7 @@ class MainActivity :
          OpenFileResultContract()
      ) { result: Intent? ->
          if (result == null) {
@@ -48019,7 +48039,7 @@ index 8648a15..c33a172 100644
              return@registerForActivityResult
          }
  
-@@ -588,32 +596,50 @@ class MainActivity :
+@@ -588,32 +600,50 @@ class MainActivity :
              return@registerForActivityResult
          }
  
@@ -48083,7 +48103,30 @@ index 8648a15..c33a172 100644
      // Stars Deluxe: was the last exit a crash (Java or native, a signal, an ANR)? A force stop,
      // a swipe away, a low-memory kill or the app closing itself is not. Android 10 has no exit
      // reasons: counted as a crash there, as before.
-@@ -797,16 +823,59 @@ class MainActivity :
+@@ -677,6 +707,22 @@ class MainActivity :
+         }
+     }
+ 
++    // Alizé: on many of the lighter GPUs some Pokémon are all white (Mudkip, on an Adreno 642L): the
++    // 3DS says 0 times infinity is 0, they say it is no number, and the light on the model is lost.
++    // Accurate multiplication is on there, once: turned off by hand afterwards, it stays off.
++    private fun alizeAccurateShaders() {
++        if (!org.citra.citra_emu.utils.GraphicsUtil.isLightGpu) return
++        val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
++        if (prefs.getBoolean(ALIZE_ACCURATE, false)) return
++        val accurate = org.citra.citra_emu.features.settings.model.BooleanSetting.SHADERS_ACCURATE_MUL
++        accurate.boolean = true
++        settingsViewModel.settings.saveSetting(
++            accurate, org.citra.citra_emu.features.settings.utils.SettingsFile.FILE_NAME_CONFIG
++        )
++        prefs.edit().putBoolean(ALIZE_ACCURATE, true).apply()
++        org.citra.citra_emu.utils.Log.info("[Alizé] accurate multiplication on for this GPU")
++    }
++
+     // Stars Deluxe: the update's program must be a readable, decrypted 3DS program ("NCCH" header
+     // with the no-crypto flag), or the emulator skips it without a word and the game runs as v1.0
+     // to a black screen. A tester's update had the right size and place but couldn't be read (12
+@@ -797,16 +843,59 @@ class MainActivity :
          if (!starsUpdateReadable(names)) {
              return
          }
