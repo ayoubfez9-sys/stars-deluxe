@@ -41344,7 +41344,7 @@ index 0000000..cecee70
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..4d57fc1
+index 0000000..933b18c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 @@ -0,0 +1,1308 @@
@@ -41786,7 +41786,7 @@ index 0000000..4d57fc1
 +            frame,
 +            bubble,
 +            menu,
-+            nav && Color.red(at(700, 130)) > 215,
++            nav && Color.red(at(690, 15)) > 215,
 +            if (bottom && menu) IntArray(6) { icon(27 + it % 2 * 160, 59 + it / 2 * 60) } else null,
 +            bottom && allBlack(),
 +            nav,
@@ -42083,21 +42083,21 @@ index 0000000..4d57fc1
 +        return true
 +    }
 +
-+    /** The PokéNav's orange side, on the bottom screen beside the top one: one colour, or dimmed. */
++    /**
++     * The PokéNav's orange ground, on the bottom screen beside the top one: one colour, or dimmed. Looked at over
++     * and beside its page only: under that, a little picture is added at the right with each of its
++     * programs (Navi-Dex, Navi-Fun, Navi-TV).
++     */
 +    private fun navSide(): Boolean {
-+        val one = at(700, 130)
++        val one = at(690, 15)
 +        val r = Color.red(one)
 +        if (r < 40 || Color.green(one) * 100 !in r * 58..r * 76 ||
 +            Color.blue(one) * 100 !in r * 15..r * 36
 +        ) {
 +            return false
 +        }
-+        for (x in intArrayOf(680, 700, 714)) {
-+            for (y in intArrayOf(100, 130, 160, 185)) {
-+                if (!near(at(x, y), r, Color.green(one), Color.blue(one), 12)) return false
-+            }
-+        }
-+        return true
++        fun same(x: Int, y: Int) = near(at(x, y), r, Color.green(one), Color.blue(one), 14)
++        return intArrayOf(662, 676, 704, 715).all { same(it, 15) } && (35..195 step 20).count { same(650, it) } >= 6
 +    }
 +
 +    /**
