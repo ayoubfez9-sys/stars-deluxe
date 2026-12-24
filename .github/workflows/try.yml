@@ -1,0 +1,39 @@
+# Installs a published APK on a virtual phone and opens the Bank: pictures and the log come out as an artifact.
+name: Try
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alize]
+    paths: [".github/try/**", ".github/workflows/try.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: The APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$(cat .github/try/release)" -p '*.apk' -O app.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: sh .github/try/bank.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: try
+          path: out
