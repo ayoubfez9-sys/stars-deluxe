@@ -99,6 +99,29 @@ seventh.SetMoves([33, 0, 0, 0]);
 seventh.RefreshChecksum();
 sun.SetBoxSlotAtIndex(seventh, 0, 0);
 
+// For the trial on a phone (.github/try): "make" writes the two saves there, "look" says what is in them now
+if (args.Length > 1 && args[0] is "make" or "look")
+{
+    foreach (var (name, sav) in new[] { ("as", sapphire), ("us", sun) })
+    {
+        var path = Path.Combine(args[1], name);
+        if (args[0] == "make")
+        {
+            File.WriteAllBytes(path, sav.Write().ToArray());
+            continue;
+        }
+        var now = new Desk();
+        now.Load(name, File.ReadAllBytes(path));
+        for (int b = -1; b < 5; b++)
+        {
+            var slots = JsonDocument.Parse(now.Ask(Encoding.UTF8.GetBytes($"{{\"do\":\"box\",\"name\":\"{name}\",\"box\":{b}}}"))).RootElement.GetProperty("slots").EnumerateArray();
+            foreach (var (one, i) in slots.Select((z, i) => (z, i)).Where(z => z.z.ValueKind == JsonValueKind.Object))
+                Console.WriteLine($"FOUND {name} box {b} slot {i}: {one.GetProperty("name").GetString()} level {one.GetProperty("level").GetInt32()} format {one.GetProperty("format").GetInt32()}");
+        }
+    }
+    return 0;
+}
+
 var desk = new Desk();
 string Ask(string q) => Encoding.UTF8.GetString(desk.Ask(Encoding.UTF8.GetBytes(q)));
 string Error(string q) => JsonDocument.Parse(Ask(q)).RootElement is var e && e.TryGetProperty("error", out var v)
