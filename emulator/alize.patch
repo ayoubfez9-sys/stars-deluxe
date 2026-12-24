@@ -34896,10 +34896,10 @@ index 0000000..3f4b1e4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
 new file mode 100644
-index 0000000..6103ccd
+index 0000000..9a218df
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,444 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -35111,7 +35111,9 @@ index 0000000..6103ccd
 +        sea(canvas)
 +        val u = unit
 +        canvas.save()
-+        canvas.scale(width / 400f, height / 240f)
++        val cover = maxOf(width / 400f, height / 240f) // round bubbles, whichever way the phone is
++        canvas.translate((width - 400f * cover) / 2f, 0f)
++        canvas.scale(cover, cover)
 +        AlizeLook.water(canvas)
 +        canvas.restore()
 +        canvas.save()
