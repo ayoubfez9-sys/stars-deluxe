@@ -33266,10 +33266,20 @@ index abd7cd1..a532066 100644
          org.citra.citra_emu.utils.StarsCrashReport.recordLastExit(this)
          application = this
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..31d9476 100644
+index 8cb95dd..9090053 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,126 @@ object NativeLibrary {
+@@ -174,6 +174,9 @@ object NativeLibrary {
+         }.toTypedArray()
+     }
+ 
++    /** The small pictures of the Pokémon in this game, see jni/alize_icons.cpp. */
++    external fun alizeIcons(path: String): ByteArray?
++
+     private external fun getInstalledGamePathsImpl(): Array<String?>
+ 
+     // Create the config.ini file.
+@@ -241,6 +244,126 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -33836,10 +33846,10 @@ index 0000000..11f90ce
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt
 new file mode 100644
-index 0000000..b36f82e
+index 0000000..b0353bc
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt
-@@ -0,0 +1,523 @@
+@@ -0,0 +1,553 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -33883,11 +33893,13 @@ index 0000000..b36f82e
 +    private val worker = Executors.newSingleThreadExecutor()
 +    private val main = Handler(Looper.getMainLooper())
 +    private lateinit var files: BankFiles
++    private lateinit var icons: BankIcons
 +    private lateinit var view: BankView
 +    private lateinit var sheet: BankSheet
 +    private var games: List<BankGame> = emptyList() // those with a save
 +    private val read = HashMap<BankGame, ByteArray>() // as they were when opened
 +    private val touched = HashSet<String>()
++    private val lastBox = HashMap<String, Int>() // which one was open, in each game
 +    private var shown: Spot? = null
 +    private var one: JSONObject? = null
 +
@@ -33901,8 +33913,9 @@ index 0000000..b36f82e
 +        }
 +        BankEngine.language = Locale.getDefault().language.takeIf { it in setOf("fr", "de", "es", "it", "ja", "ko") } ?: "en"
 +        files = BankFiles(this)
-+        view = BankView(this, this)
-+        sheet = BankSheet(this, ::change) { hideSheet() }
++        icons = BankIcons(this)
++        view = BankView(this, icons, this)
++        sheet = BankSheet(this, icons, ::change) { hideSheet() }
 +        sheet.visibility = View.GONE
 +        setContentView(FrameLayout(this).apply {
 +            val all = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -34017,6 +34030,15 @@ index 0000000..b36f82e
 +            Opened(good, broken, back)
 +        }) { o ->
 +            games = o.games
++            val installed = intent.getLongArrayExtra(INSTALLED) ?: LongArray(0)
++            view.tabs = ALL.mapNotNull { g ->
++                val state = when (g) {
++                    in o.games -> Tab.State.READY
++                    in o.broken -> Tab.State.DAMAGED
++                    else -> if (g.title() in installed) Tab.State.NO_SAVE else return@mapNotNull null
++                }
++                Tab(g.id, getString(g.title), TINTS.getValue(g.id), state)
++            }
 +            val first = o.games.firstOrNull { it.id == now } ?: o.games.firstOrNull()
 +            val boxes = BankEngine.ask("about", "name" to BankEngine.BANK).getInt("boxes")
 +            view.bank = Side(BankEngine.BANK, getString(R.string.alize_bank), boxes, view.bank?.box ?: 0)
@@ -34087,13 +34109,20 @@ index 0000000..b36f82e
 +        d.show()
 +    }
 +
-+    override fun chooseGame() {
-+        if (games.size < 2) return
-+        dialog().setTitle(R.string.alize_bank_which_game).setItems(games.map { getString(it.title) }.toTypedArray()) { _, i ->
-+            take(games[i], 0)
-+            view.choose(null)
-+            refresh()
-+        }.show()
++    override fun chooseGame(tab: Tab) {
++        when (tab.state) {
++            Tab.State.NO_SAVE -> tell(R.string.alize_bank, getString(R.string.alize_bank_no_save_of, tab.name))
++            Tab.State.DAMAGED -> tell(R.string.alize_bank, getString(R.string.alize_bank_skipped, tab.name))
++            Tab.State.READY -> {
++                val old = view.game
++                if (old?.name == tab.id) return
++                if (old != null) lastBox[old.name] = old.box
++                take(games.first { it.id == tab.id }, lastBox[tab.id] ?: 0)
++                AlizeSounds.play(AlizeSounds.OPEN)
++                view.choose(null)
++                refresh()
++            }
++        }
 +    }
 +
 +    private fun json(s: Spot) = JSONObject().put("name", s.name).put("box", s.box).put("slot", s.slot)
@@ -34187,7 +34216,7 @@ index 0000000..b36f82e
 +            when (i) {
 +                0 -> copies()
 +                1 -> tell(R.string.alize_bank_help, getString(R.string.alize_bank_help_text))
-+                else -> tell(R.string.alize_bank_about, getString(R.string.alize_bank_about_text))
++                else -> tell(R.string.alize_bank_about, getString(R.string.alize_bank_about_text) + icons.why.let { if (it.isEmpty()) "" else "\n\n" + getString(R.string.alize_bank_no_icons, it) })
 +            }
 +        }.show()
 +    }
@@ -34360,7 +34389,18 @@ index 0000000..b36f82e
 +            BankGame("x", R.string.alize_game_x, 0x055D00L), BankGame("y", R.string.alize_game_y, 0x055E00L)
 +        )
 +
-+        fun launch(context: Context) = context.startActivity(Intent(context, BankActivity::class.java))
++        private const val INSTALLED = "installed"
++        private val TINTS = mapOf(
++            "us" to 0xFFE8702A.toInt(), "um" to 0xFF7B4FD6.toInt(), "as" to 0xFF2A78E4.toInt(), "or" to 0xFFD23B3B.toInt(),
++            "sn" to 0xFFE09A22.toInt(), "mn" to 0xFF4F5FC8.toInt(), "x" to 0xFF2F8FC0.toInt(), "y" to 0xFFC8406A.toInt()
++        )
++
++        /** With the games of the library: one without a save is shown all the same, and why it is not open. */
++        fun launch(context: Context) {
++            val games = org.citra.citra_emu.utils.GameHelper.cachedGameList.toList()
++            BankIcons.make(context.applicationContext, games)
++            context.startActivity(Intent(context, BankActivity::class.java).putExtra(INSTALLED, games.map { it.titleId }.toLongArray()))
++        }
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankEngine.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankEngine.kt
@@ -34429,10 +34469,10 @@ index 0000000..80b2130
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankFiles.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankFiles.kt
 new file mode 100644
-index 0000000..62527e9
+index 0000000..439d7d4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankFiles.kt
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,219 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -34457,6 +34497,8 @@ index 0000000..62527e9
 +class BankGame(val id: String, val title: Int, val low: Long) {
 +    val path get() =
 +        "/sdmc/Nintendo 3DS/$ZEROS/$ZEROS/title/00040000/%08x/data/00000001/main".format(low)
++
++    fun title() = 0x0004000000000000L or low
 +
 +    private companion object {
 +        const val ZEROS = "00000000000000000000000000000000"
@@ -34650,12 +34692,198 @@ index 0000000..62527e9
 +        }
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankIcons.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankIcons.kt
+new file mode 100644
+index 0000000..1729fc4
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankIcons.kt
+@@ -0,0 +1,180 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.bank
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.os.SystemClock
++import android.util.LruCache
++import java.io.File
++import java.io.RandomAccessFile
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++import java.util.concurrent.atomic.AtomicBoolean
++import kotlin.concurrent.thread
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.model.Game
++import org.citra.citra_emu.utils.Log
++
++/**
++ * The small picture of each Pokémon, read once out of the player's own game (see jni/alize_icons.h) and kept
++ * on the phone. The app itself comes with none.
++ */
++class BankIcons(context: Context) {
++    private val home = folder(context)
++    private var file: RandomAccessFile? = null
++    private var species = 0
++    private var pictures = 0
++    private var whose = ShortArray(0) // male, female, first form, how many forms
++    private var forms = ShortArray(0)
++    private var start = 0L
++    private var lookedAt = -9999L
++    private val ready = LruCache<Int, Bitmap>(160)
++
++    /** Opens the file as soon as it is there: the other process may still be making it. */
++    private fun open(): Boolean {
++        if (file != null) return true
++        val now = SystemClock.uptimeMillis()
++        if (now - lookedAt < 700L) return false
++        lookedAt = now
++        val f = File(home, FILE)
++        if (!f.exists()) return false
++        return try {
++            val r = RandomAccessFile(f, "r")
++            val head = ByteArray(16).also(r::readFully)
++            val h = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
++            species = h.getInt(4)
++            val listed = h.getInt(8)
++            pictures = h.getInt(12)
++            fun shorts(n: Int) = ShortArray(n).also { ByteBuffer.wrap(ByteArray(n * 2).also(r::readFully)).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
++            whose = shorts(species * 4)
++            forms = shorts(listed)
++            start = r.filePointer
++            if (r.length() != start + pictures * SIZE) throw IllegalStateException("cut short")
++            file = r
++            true
++        } catch (e: Exception) {
++            Log.error("[Alizé] pictures: $e")
++            f.delete()
++            false
++        }
++    }
++
++    val working get() = !open() && File(home, WORKING).let { it.exists() && System.currentTimeMillis() - it.lastModified() < 60_000L }
++
++    /** Why there is none, for the player to tell. */
++    val why get() = if (open()) "" else File(home, WHY).takeIf { it.exists() }?.readText().orEmpty()
++
++    fun of(kind: Int, form: Int, female: Boolean, egg: Boolean): Bitmap? {
++        if (!open()) return null
++        val at = when {
++            egg -> if (pictures == LAST_IS_EGG) pictures - 1 else return null
++            kind !in 1 until species -> return null
++            form < whose[kind * 4 + 3] -> forms[whose[kind * 4 + 2].toInt().and(0xFFFF) + form].toInt()
++            female -> whose[kind * 4 + 1].toInt()
++            else -> whose[kind * 4].toInt()
++        }
++        ready.get(at)?.let { return it }
++        return try {
++            val bytes = ByteArray(SIZE)
++            file!!.seek(start + at.toLong() * SIZE)
++            file!!.readFully(bytes)
++            draw(bytes)?.also { ready.put(at, it) }
++        } catch (e: Exception) {
++            Log.error("[Alizé] picture $at: $e")
++            null
++        }
++    }
++
++    /** Only what is drawn, four times bigger with round edges instead of squares. */
++    private fun draw(bytes: ByteArray): Bitmap? {
++        val px = IntArray(W * H) {
++            val v = bytes[it * 2].toInt().and(255) or (bytes[it * 2 + 1].toInt().and(255) shl 8)
++            fun five(shift: Int) = (v shr shift and 31) * 255 / 31
++            if (v and 1 == 0) 0 else 0xFF000000.toInt() or (five(11) shl 16) or (five(6) shl 8) or five(1)
++        }
++        val on = px.indices.filter { px[it] != 0 }
++        if (on.isEmpty()) return null
++        val l = on.minOf { it % W }
++        val t = on.first() / W
++        // One more empty line all round, for the edges
++        val w = on.maxOf { it % W } - l + 3
++        val h = on.last() / W - t + 3
++        val cut = IntArray(w * h)
++        for (y in 1 until h - 1) for (x in 1 until w - 1) cut[y * w + x] = px[(t + y - 1) * W + l + x - 1]
++        val big = twice(twice(cut, w, h), w * 2, h * 2)
++        return Bitmap.createBitmap(big, w * SCALE, h * SCALE, Bitmap.Config.ARGB_8888)
++    }
++
++    private fun twice(p: IntArray, w: Int, h: Int): IntArray { // Scale2x
++        val out = IntArray(w * h * 4)
++        for (y in 0 until h) for (x in 0 until w) {
++            val e = p[y * w + x]
++            val up = if (y > 0) p[(y - 1) * w + x] else e
++            val down = if (y < h - 1) p[(y + 1) * w + x] else e
++            val left = if (x > 0) p[y * w + x - 1] else e
++            val right = if (x < w - 1) p[y * w + x + 1] else e
++            val o = (y * 4 * w) + x * 2
++            val corner = up != down && left != right
++            out[o] = if (corner && left == up) left else e
++            out[o + 1] = if (corner && up == right) right else e
++            out[o + 2 * w] = if (corner && left == down) left else e
++            out[o + 2 * w + 1] = if (corner && down == right) right else e
++        }
++        return out
++    }
++
++    companion object {
++        private const val W = 64
++        private const val H = 32
++        private const val SIZE = W * H * 2
++        private const val LAST_IS_EGG = 1154 // Ultra Sun and Ultra Moon
++        const val SCALE = 4
++        private const val FILE = "icons.bin"
++        private const val WHY = "why.txt"
++        private const val WORKING = "working"
++        private val busy = AtomicBoolean()
++
++        private fun folder(context: Context) = File(context.filesDir, "alize-icons").apply { mkdirs() }
++
++        /** In the main process, whenever the list of the games is read: does nothing once it is done. */
++        fun make(context: Context, games: List<Game>) {
++            val home = folder(context)
++            if (File(home, FILE).exists() || !busy.compareAndSet(false, true)) return
++            thread(name = "AlizeIcons", priority = Thread.MIN_PRIORITY) {
++                val working = File(home, WORKING)
++                try {
++                    // The newest games first, for they know every kind
++                    val mine = BankActivity.ALL.sortedBy { ORDER.indexOf(it.id) }.flatMap { g -> games.filter { it.titleId == g.title() } }
++                    if (mine.isEmpty()) return@thread
++                    working.writeText("")
++                    val why = StringBuilder()
++                    for (g in mine) {
++                        working.setLastModified(System.currentTimeMillis())
++                        val data = NativeLibrary.alizeIcons(g.path) ?: continue
++                        if (data.size > 16 && String(data, 0, 4, Charsets.US_ASCII) == "ALIC") {
++                            val new = File(home, "icons.new")
++                            new.writeBytes(data)
++                            if (new.renameTo(File(home, FILE))) {
++                                File(home, WHY).delete()
++                                return@thread
++                            }
++                        } else {
++                            why.append("%08x".format(g.titleId.toInt())).append(": ").append(String(data)).append('\n')
++                        }
++                    }
++                    File(home, WHY).writeText(why.toString().trim())
++                } catch (e: Throwable) {
++                    Log.error("[Alizé] pictures: $e")
++                    runCatching { File(home, WHY).writeText(e.toString()) }
++                } finally {
++                    working.delete()
++                    busy.set(false)
++                }
++            }
++        }
++
++        private val ORDER = listOf("us", "um", "sn", "mn", "as", "or", "x", "y")
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankSheet.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankSheet.kt
 new file mode 100644
-index 0000000..3f4b1e4
+index 0000000..c8e8977
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankSheet.kt
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,247 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -34680,10 +34908,11 @@ index 0000000..3f4b1e4
 +
 +/** All there is to know of one Pokémon, and what can be changed: a touch on a line. */
 +@SuppressLint("ViewConstructor")
-+class BankSheet(context: Context, private val change: (String) -> Unit, private val close: () -> Unit) : View(context) {
++class BankSheet(context: Context, private val icons: BankIcons, private val change: (String) -> Unit, private val close: () -> Unit) : View(context) {
 +    private val menu = AlizeBattleMenu(context, { _, _ -> }, {})
 +    private val zones = ArrayList<Pair<RectF, String>>()
 +    private val box = RectF()
++    private val picture = Paint(Paint.FILTER_BITMAP_FLAG)
 +    private var one: JSONObject? = null
 +    private var insets = intArrayOf(0, 0, 0, 0)
 +    private var scroll = 0f
@@ -34758,7 +34987,15 @@ index 0000000..3f4b1e4
 +        val y = p.top + 21f
 +        menu.oval(c, x, y, 18f, 18f, Color.WHITE)
 +        menu.oval(c, x, y, 16.4f, 16.4f, tint)
-+        menu.typeIcon(c, types.first() - 1, x, y, 9f, Color.WHITE)
++        val art = icons.of(m.getInt("species"), m.getInt("form"), m.getInt("gender") == 1, m.getBoolean("egg"))
++        if (art == null) {
++            menu.typeIcon(c, types.first() - 1, x, y, 9f, Color.WHITE)
++        } else {
++            menu.oval(c, x, y + 1f, 14.6f, 14.6f, 0x50FFFFFF)
++            val s = 40f / (40f * BankIcons.SCALE)
++            box.set(x - art.width * s / 2, y - art.height * s / 2, x + art.width * s / 2, y + art.height * s / 2)
++            c.drawBitmap(art, null, box, picture)
++        }
 +        val at = p.left + 44f
 +        val sex = when (m.getInt("gender")) {
 +            0 -> " ♂"
@@ -34896,10 +35133,10 @@ index 0000000..3f4b1e4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
 new file mode 100644
-index 0000000..a0f2878
+index 0000000..b1509e9
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankView.kt
-@@ -0,0 +1,444 @@
+@@ -0,0 +1,509 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -34955,16 +35192,21 @@ index 0000000..a0f2878
 +    val least get() = if (name == BankEngine.BANK) 0 else -1
 +}
 +
++/** One of the player's games, at the top; [state] is what there is of its save. */
++class Tab(val id: String, val name: String, val tint: Int, val state: State) {
++    enum class State { READY, NO_SAVE, DAMAGED }
++}
++
 +/**
 + * The Bank: a game's box and one of the bank's, side by side or one above the other. A touch chooses, a
 + * second one elsewhere moves there. In units of 1/240 of the shorter side.
 + */
 +@SuppressLint("ViewConstructor")
-+class BankView(context: Context, private val host: Host) : View(context) {
++class BankView(context: Context, private val icons: BankIcons, private val host: Host) : View(context) {
 +    interface Host {
 +        fun turn(side: Side, by: Int)
 +        fun chooseBox(side: Side)
-+        fun chooseGame()
++        fun chooseGame(tab: Tab)
 +        fun move(from: Spot, to: Spot)
 +        fun send(from: Spot)
 +        fun sendAll()
@@ -34983,6 +35225,7 @@ index 0000000..a0f2878
 +    private val box = RectF()
 +    private val pictures = HashMap<String, Bitmap?>()
 +
++    var tabs: List<Tab> = emptyList()
 +    var game: Side? = null
 +    var bank: Side? = null
 +    var changed = false
@@ -35048,10 +35291,19 @@ index 0000000..a0f2878
 +            val left = 6f + side * (half + 6f)
 +            out.set(left, 27f, left + half, h - 31f)
 +        } else {
-+            val tall = (h - 30f - 38f - 6f) / 2f
-+            val top = 30f + side * (tall + 6f)
++            val tall = (h - 48f - 38f - 6f) / 2f
++            val top = 48f + side * (tall + 6f)
 +            out.set(6f, top, w - 6f, top + tall)
 +        }
++    }
++
++    /** The games: beside the title when the phone lies down, under it when it stands. */
++    private fun tabPlace(i: Int, out: RectF) {
++        val from = if (wide) 108f else 6f
++        val to = if (wide) w - 124f else w - 6f
++        val each = min((to - from + 4f) / tabs.size, 104f)
++        val top = if (wide) 5f else 27f
++        out.set(from + i * each, top, from + (i + 1) * each - 4f, top + 17f)
 +    }
 +
 +    private fun slotPlace(panel: RectF, team: Boolean, i: Int, out: RectF) {
@@ -35123,6 +35375,7 @@ index 0000000..a0f2878
 +        key(canvas, LEAVE, "‹")
 +        AlizeLook.title(canvas, menu, context.getString(R.string.alize_bank), 34f, 18.5f)
 +        key(canvas, MORE, "⋯")
++        tabs.forEachIndexed { i, t -> tab(canvas, t, i) }
 +        button(SAVE, box)
 +        menu.pill(canvas, RectF(box), if (changed) GOLDEN else QUIET, changed)
 +        menu.write(
@@ -35152,6 +35405,23 @@ index 0000000..a0f2878
 +        val b = RectF(box)
 +        AlizeLook.panel(c, b.left, b.top, b.right, b.bottom, 9f)
 +        menu.write(c, sign, b.centerX(), b.centerY() + 5f, 15f, 20f, DARK, align = Paint.Align.CENTER)
++    }
++
++    private fun tab(c: Canvas, t: Tab, i: Int) {
++        val b = RectF()
++        tabPlace(i, b)
++        val open = game?.name == t.id
++        val there = t.state == Tab.State.READY
++        val tint = if (!there) 0xFF56657A.toInt() else if (open) t.tint else ColorUtils.blendARGB(t.tint, 0xFF0B2A52.toInt(), 0.55f)
++        menu.pill(c, b, tint, open)
++        menu.write(
++            c, if (there) t.name else "! " + t.name, b.centerX(), b.centerY() + 3.3f, 9.4f, b.width() - 10f,
++            ColorUtils.blendARGB(tint, Color.BLACK, 0.6f), if (open) Color.WHITE else 0xD0FFFFFF.toInt(), Paint.Align.CENTER
++        )
++        if (open) {
++            b.inset(-1.4f, -1.4f)
++            AlizeLook.cursor(c, b, b.height() / 2)
++        }
 +    }
 +
 +    private fun panel(c: Canvas, side: Side, at: Int) {
@@ -35193,6 +35463,11 @@ index 0000000..a0f2878
 +    }
 +
 +    private fun resident(c: Canvas, r: Resident, b: RectF) {
++        val icon = icons.of(r.species, r.form, r.gender == 1, r.egg)
++        if (icon != null) {
++            sprite(c, r, b, icon)
++            return tell(c, r, b)
++        }
 +        val size = min(b.width() * 0.62f, b.height() - 8.5f)
 +        val x = b.centerX()
 +        val y = b.top + 1.5f + size / 2
@@ -35217,6 +35492,28 @@ index 0000000..a0f2878
 +            if (r.egg) menu.oval(c, x, y, size * 0.17f, size * 0.22f, 0xFFFFF4DC.toInt())
 +            else menu.typeIcon(c, r.types.first() - 1, x, y, size * 0.27f, Color.WHITE)
 +        }
++        tell(c, r, b)
++    }
++
++    /** The game's own small picture: all at the same scale, feet on the same line. */
++    private fun sprite(c: Canvas, r: Resident, b: RectF, art: Bitmap) {
++        val s = min(b.width() * 0.98f / 40f, (b.height() - 6.5f) / 30f) / BankIcons.SCALE
++        val x = b.centerX()
++        val foot = b.bottom - 7.4f
++        val tint = AlizeBattleMenu.typeColour(r.types.first())
++        val wide = b.height() * 0.5f
++        paint.color = Color.WHITE
++        paint.shader = RadialGradient(x, b.centerY() - 2f, wide, ColorUtils.setAlphaComponent(tint, 0x78), 0x00FFFFFF and tint, Shader.TileMode.CLAMP)
++        c.drawCircle(x, b.centerY() - 2f, wide, paint)
++        paint.shader = null
++        val half = art.width * s / 2
++        menu.oval(c, x, foot - 0.8f, half * 0.72f, 1.7f, 0x55020A18)
++        box.set(x - half, foot - art.height * s, x + half, foot)
++        c.drawBitmap(art, null, box, picture)
++    }
++
++    private fun tell(c: Canvas, r: Resident, b: RectF) {
++        val x = b.centerX()
 +        if (!r.egg) menu.write(c, "${r.level}", b.left + 2.5f, b.top + 6.6f, 6f, 14f, DARK, 0xFFFFE2A6.toInt())
 +        if (r.shiny) menu.write(c, "★", b.right - 2.5f, b.top + 7f, 7f, 9f, DARK, AlizeBattleMenu.GOLD, Paint.Align.RIGHT)
 +        if (r.item) menu.oval(c, b.right - 4.4f, b.bottom - 9.6f, 1.6f, 1.6f, 0xFF9BF0B4.toInt())
@@ -35238,6 +35535,7 @@ index 0000000..a0f2878
 +                val sex = if (r.gender == 0) " ♂" else if (r.gender == 1) " ♀" else ""
 +                menu.write(c, "${r.name}$sex  ${if (r.egg) "" else menu.levelText(r.level)}", 13f, y, 10f, room, DARK)
 +            }
++            icons.working -> menu.write(c, context.getString(R.string.alize_bank_icons), 13f, y, 8.6f, room, DARK, 0xFFFFE9A8.toInt())
 +            else -> menu.write(c, context.getString(R.string.alize_bank_hint), 13f, y, 8.6f, room, DARK, 0xFFCFEAFF.toInt())
 +        }
 +        if (r != null) {
@@ -35301,6 +35599,11 @@ index 0000000..a0f2878
 +            spot != null && hit(SHEET, x, y) -> return host.show(spot)
 +        }
 +        val p = RectF()
++        tabs.forEachIndexed { i, t ->
++            tabPlace(i, p)
++            p.inset(-2f, -4f)
++            if (p.contains(x, y)) return host.chooseGame(t)
++        }
 +        listOf(game, bank).forEachIndexed { i, side ->
 +            placeOf(i, p)
 +            if (side == null || !p.contains(x, y)) return@forEachIndexed
@@ -35308,7 +35611,6 @@ index 0000000..a0f2878
 +                when {
 +                    x < p.left + 27f -> host.turn(side, -1)
 +                    x > p.right - 27f -> host.turn(side, 1)
-+                    i == 0 && x < p.centerX() -> host.chooseGame()
 +                    else -> host.chooseBox(side)
 +                }
 +                return
@@ -47175,11 +47477,23 @@ index 4235071..1110bbc 100644
                      if (extension.contains(fileExtension)) {
                          filePaths.add(file?.uri.toString())
                      }
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
+index afc7e1b..7361f96 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
+@@ -49,6 +49,7 @@ object GameHelper {
+             .apply()
+ 
+         cachedGameList = games.toMutableList()
++        org.citra.citra_emu.bank.BankIcons.make(context, cachedGameList.toList())
+         return games.toList()
+     }
+ 
 diff --git a/src/android/app/src/main/jni/CMakeLists.txt b/src/android/app/src/main/jni/CMakeLists.txt
-index 251788e..34039e7 100644
+index 251788e..de12d0a 100644
 --- a/src/android/app/src/main/jni/CMakeLists.txt
 +++ b/src/android/app/src/main/jni/CMakeLists.txt
-@@ -1,4 +1,11 @@
+@@ -1,4 +1,13 @@
  add_library(citra-android SHARED
 +    alize_bag6.h
 +    alize_party6.h
@@ -47188,10 +47502,12 @@ index 251788e..34039e7 100644
 +    alize_texts.h
 +    alize_probe.h
 +    alize_watch.h
++    alize_icons.cpp
++    alize_icons.h
      android_common/android_common.cpp
      android_common/android_common.h
      applets/mii_selector.cpp
-@@ -53,3 +60,7 @@ if (ENABLE_VULKAN)
+@@ -53,3 +62,7 @@ if (ENABLE_VULKAN)
  endif()
  
  set(CPACK_PACKAGE_EXECUTABLES ${CPACK_PACKAGE_EXECUTABLES} citra-android)
@@ -48075,6 +48391,488 @@ index 0000000..62c5b6a
 +};
 +
 +} // namespace AlizeCheats
+diff --git a/src/android/app/src/main/jni/alize_icons.cpp b/src/android/app/src/main/jni/alize_icons.cpp
+new file mode 100644
+index 0000000..ab57884
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_icons.cpp
+@@ -0,0 +1,64 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#include <jni.h>
++#include "alize_icons.h"
++#include "common/logging/log.h"
++#include "core/file_sys/romfs_reader.h"
++#include "core/loader/loader.h"
++#include "jni/android_common/android_common.h"
++
++extern "C" {
++
++/// The small pictures of the game at this path, or, when there is none, why (which does not begin with ALIC).
++JNIEXPORT jbyteArray JNICALL Java_org_citra_citra_1emu_NativeLibrary_alizeIcons(JNIEnv* env, jobject,
++                                                                                jstring j_path) {
++    std::string why;
++    std::vector<u8> out;
++    std::shared_ptr<FileSys::RomFSReader> romfs;
++    std::vector<u8> code;
++    const auto loader = Loader::GetLoader(GetJString(env, j_path));
++    if (!loader) {
++        why = "not opened";
++    } else if (const auto r = loader->ReadRomFS(romfs); r != Loader::ResultStatus::Success || !romfs) {
++        why = "no files, " + std::to_string(static_cast<int>(r));
++    } else if (const auto c = loader->ReadCode(code); c != Loader::ResultStatus::Success) {
++        why = "no code, " + std::to_string(static_cast<int>(c));
++    } else {
++        // A window on the file: the pictures are a thousand little pieces, side by side
++        constexpr std::size_t Window = 512 * 1024;
++        std::vector<u8> window;
++        u64 from = 0;
++        const u64 size = romfs->GetSize();
++        const auto read = [&](u64 offset, void* to, std::size_t length) {
++            if (offset > size || length > size - offset) {
++                return false;
++            }
++            if (length > Window) {
++                return romfs->ReadFile(offset, length, static_cast<u8*>(to)) == length;
++            }
++            if (offset < from || offset + length > from + window.size()) {
++                window.resize(static_cast<std::size_t>(std::min<u64>(Window, size - offset)));
++                from = offset;
++                if (romfs->ReadFile(offset, window.size(), window.data()) != window.size()) {
++                    window.clear();
++                    return false;
++                }
++            }
++            std::memcpy(to, window.data() + (offset - from), length);
++            return true;
++        };
++        out = AlizeIcons::Make(read, code, why);
++    }
++    LOG_INFO(Frontend, "Alizé, pictures of the Pokémon: {}", why);
++    if (out.empty()) {
++        out.assign(why.begin(), why.end());
++    }
++    jbyteArray array = env->NewByteArray(static_cast<jsize>(out.size()));
++    if (array) {
++        env->SetByteArrayRegion(array, 0, static_cast<jsize>(out.size()),
++                                reinterpret_cast<const jbyte*>(out.data()));
++    }
++    return array;
++}
++}
+diff --git a/src/android/app/src/main/jni/alize_icons.h b/src/android/app/src/main/jni/alize_icons.h
+new file mode 100644
+index 0000000..9146f6d
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_icons.h
+@@ -0,0 +1,406 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++//
++// The formats and the lookup table follow the Ultra Sun plugin of Stars Deluxe
++// (plugin/Sources/UI/PokeIcons.cpp, RomfsText.cpp and GameAssets.cpp, GPLv3).
++
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++#include <cstring>
++#include <functional>
++#include <string>
++#include <vector>
++
++/**
++ * The small pictures of the Pokémon, out of the player's own game: each one from its RomFS, and which is
++ * whose from the table in its code. Nothing of a game comes with the app.
++ */
++namespace AlizeIcons {
++
++using u8 = std::uint8_t;
++using u16 = std::uint16_t;
++using u32 = std::uint32_t;
++using u64 = std::uint64_t;
++using Read = std::function<bool(u64 offset, void* out, std::size_t size)>;
++
++constexpr u32 Wide = 64, High = 32;
++constexpr u32 CodeAt = 0x00100000, EntryBytes = 16;
++
++inline u16 Get16(const u8* p) {
++    return static_cast<u16>(p[0] | p[1] << 8);
++}
++inline u32 Get32(const u8* p) {
++    return static_cast<u32>(p[0] | p[1] << 8 | p[2] << 16) | static_cast<u32>(p[3]) << 24;
++}
++inline u64 Get64(const u8* p) {
++    return Get32(p) | static_cast<u64>(Get32(p + 4)) << 32;
++}
++
++/// A file of the RomFS; [read] starts at its header, or at its third level.
++inline bool Find(const Read& read, const std::string& path, u64& offset, u64& size) {
++    u8 head[0x60];
++    u64 level = 0;
++    if (!read(0, head, sizeof(head))) {
++        return false;
++    }
++    if (std::memcmp(head, "IVFC", 4) == 0) {
++        const u32 log = Get32(head + 0x4C);
++        if (log > 20) {
++            return false;
++        }
++        const u64 block = 1ull << log;
++        level = (0x60 + Get32(head + 0x08) + block - 1) / block * block;
++        if (!read(level, head, 0x28)) {
++            return false;
++        }
++    }
++    const u32 dirs_size = Get32(head + 0x10), files_size = Get32(head + 0x20);
++    if (Get32(head) != 0x28 || dirs_size > 0x100000 || files_size > 0x400000) {
++        return false;
++    }
++    std::vector<u8> dirs(dirs_size), files(files_size);
++    if (!read(level + Get32(head + 0x0C), dirs.data(), dirs_size) ||
++        !read(level + Get32(head + 0x1C), files.data(), files_size)) {
++        return false;
++    }
++    const u64 data = level + Get32(head + 0x24);
++    const auto named = [](const std::vector<u8>& t, u32 at, const std::string& name) {
++        if (at + 4 > t.size() || Get32(&t[at]) != name.size() * 2 ||
++            at + 4 + name.size() * 2 > t.size()) {
++            return false;
++        }
++        for (std::size_t i = 0; i < name.size(); i++) {
++            if (Get16(&t[at + 4 + i * 2]) != static_cast<u8>(name[i])) {
++                return false;
++            }
++        }
++        return true;
++    };
++    u32 dir = 0;
++    for (std::size_t start = 0;;) {
++        const std::size_t slash = path.find('/', start);
++        const bool last = slash == std::string::npos;
++        const std::string part = path.substr(start, last ? slash : slash - start);
++        if (dir + 0x18 > dirs.size()) {
++            return false;
++        }
++        const auto& table = last ? files : dirs;
++        const u32 name_at = last ? 0x1C : 0x14;
++        u32 entry = Get32(&dirs[dir + (last ? 0x0C : 0x08)]);
++        for (u32 steps = 0; entry != 0xFFFFFFFF; steps++) {
++            if (entry + u64{name_at} + 4 > table.size() || steps > 100000) {
++                return false;
++            }
++            if (named(table, entry + name_at, part)) {
++                break;
++            }
++            entry = Get32(&table[entry + 4]);
++        }
++        if (entry == 0xFFFFFFFF) {
++            return false;
++        }
++        if (last) {
++            offset = data + Get64(&files[entry + 0x08]);
++            size = Get64(&files[entry + 0x10]);
++            return true;
++        }
++        dir = entry;
++        start = slash + 1;
++    }
++}
++
++struct Part {
++    u64 offset;
++    u32 size;
++};
++
++/// Where each file of a GARC is.
++inline bool Parts(const Read& read, u64 garc, u64 size, std::vector<Part>& out) {
++    u8 head[0x1C], chunk[12];
++    if (!read(garc, head, sizeof(head)) || std::memcmp(head, "CRAG", 4) != 0 ||
++        !read(garc + Get32(head + 4), chunk, 8) || std::memcmp(chunk, "OTAF", 4) != 0) {
++        return false;
++    }
++    const u64 at = garc + Get32(head + 4) + Get32(chunk + 4);
++    const u32 data = Get32(head + 0x10);
++    if (!read(at, chunk, 12) || std::memcmp(chunk, "BTAF", 4) != 0) {
++        return false;
++    }
++    const u32 bytes = Get32(chunk + 4), count = Get32(chunk + 8);
++    if (count == 0 || count > 8192 || bytes < 12 || bytes > 0x100000) {
++        return false;
++    }
++    std::vector<u8> table(bytes);
++    if (!read(at, table.data(), bytes)) {
++        return false;
++    }
++    std::size_t p = 12;
++    for (u32 i = 0; i < count; i++) {
++        if (p + 4 > table.size()) {
++            return false;
++        }
++        u32 variants = 0;
++        for (u32 bits = Get32(&table[p]); bits; bits >>= 1) {
++            variants += bits & 1;
++        }
++        if (variants == 0 || p + 4 + 12 * variants > table.size()) {
++            return false;
++        }
++        const u32 start = Get32(&table[p + 4]), length = Get32(&table[p + 12]);
++        if (length > 0x100000 || u64{data} + start + length > size) {
++            return false;
++        }
++        out.push_back({garc + data + start, length});
++        p += 4 + 12 * variants;
++    }
++    return true;
++}
++
++inline bool Unpack(const std::vector<u8>& in, std::vector<u8>& out) {
++    if (in.size() < 4 || in[0] != 0x11) {
++        out = in;
++        return !in.empty();
++    }
++    const std::size_t size = Get32(in.data()) >> 8;
++    if (size == 0 || size > 0x100000) {
++        return false;
++    }
++    out.clear();
++    out.reserve(size);
++    std::size_t p = 4;
++    while (out.size() < size) {
++        if (p >= in.size()) {
++            return false;
++        }
++        const u8 flags = in[p++];
++        for (int bit = 7; bit >= 0 && out.size() < size; bit--) {
++            if (!((flags >> bit) & 1)) {
++                if (p >= in.size()) {
++                    return false;
++                }
++                out.push_back(in[p++]);
++                continue;
++            }
++            if (p + 1 >= in.size()) {
++                return false;
++            }
++            const u32 kind = in[p] >> 4;
++            const std::size_t need = kind == 0 ? 3 : kind == 1 ? 4 : 2;
++            if (p + need > in.size()) {
++                return false;
++            }
++            std::size_t length, back;
++            if (kind == 0) {
++                length = ((in[p] & 15) << 4 | in[p + 1] >> 4) + 0x11;
++                back = ((in[p + 1] & 15) << 8 | in[p + 2]) + 1;
++            } else if (kind == 1) {
++                length = ((in[p] & 15) << 12 | in[p + 1] << 4 | in[p + 2] >> 4) + 0x111;
++                back = ((in[p + 2] & 15) << 8 | in[p + 3]) + 1;
++            } else {
++                length = kind + 1;
++                back = ((in[p] & 15) << 8 | in[p + 1]) + 1;
++            }
++            p += need;
++            if (back > out.size()) {
++                return false;
++            }
++            for (; length && out.size() < size; length--) {
++                out.push_back(out[out.size() - back]);
++            }
++        }
++    }
++    return true;
++}
++
++/// A BFLIM (seventh generation) or BCLIM (sixth), into 64x32 pixels of 5551, bit 0 for "there".
++inline bool Picture(const std::vector<u8>& file, std::vector<u16>& out) {
++    if (file.size() < 0x28) {
++        return false;
++    }
++    const u8* foot = file.data() + file.size() - 0x28;
++    const bool newer = std::memcmp(foot, "FLIM", 4) == 0;
++    if ((!newer && std::memcmp(foot, "CLIM", 4) != 0) || std::memcmp(foot + 0x14, "imag", 4) != 0) {
++        return false;
++    }
++    const u32 w = Get16(foot + 0x1C), h = Get16(foot + 0x1E);
++    const u32 format = newer ? foot[0x22] : Get32(foot + 0x20);
++    const bool turned = newer && (foot[0x23] & 4);
++    if (w == 0 || h == 0 || w > Wide || h > High || format < 7 || format > 9) {
++        return false;
++    }
++    const auto power = [](u32 v) {
++        u32 n = 8;
++        while (n < v) {
++            n <<= 1;
++        }
++        return n;
++    };
++    const u32 tw = power(turned ? h : w), th = power(turned ? w : h), bytes = format == 9 ? 4 : 2;
++    if (std::size_t{tw} * th * bytes > file.size() - 0x28) {
++        return false;
++    }
++    std::vector<u16> texels(tw * th);
++    u32 i = 0;
++    for (u32 ty = 0; ty < th; ty += 8) {
++        for (u32 tx = 0; tx < tw; tx += 8) {
++            for (u32 k = 0; k < 64; k++, i++) {
++                const u32 x = (k & 1) | ((k >> 1) & 2) | ((k >> 2) & 4);
++                const u32 y = ((k >> 1) & 1) | ((k >> 2) & 2) | ((k >> 3) & 4);
++                u32 v;
++                if (format == 9) {
++                    const u8* p = &file[i * 4];
++                    v = (p[3] >> 3) << 11 | (p[2] >> 3) << 6 | (p[1] >> 3) << 1 | (p[0] >= 128);
++                } else {
++                    v = Get16(&file[i * 2]);
++                    if (format == 8) {
++                        const auto five = [&](u32 shift) { return ((v >> shift) & 15) * 31 / 15; };
++                        v = five(12) << 11 | five(8) << 6 | five(4) << 1 | ((v & 15) >= 8);
++                    }
++                }
++                texels[(ty + y) * tw + tx + x] = static_cast<u16>(v);
++            }
++        }
++    }
++    out.assign(Wide * High, 0);
++    for (u32 y = 0; y < h; y++) {
++        for (u32 x = 0; x < w; x++) {
++            out[y * Wide + x] = turned ? texels[x * tw + (tw - 1 - y)] : texels[y * tw + x];
++        }
++    }
++    return true;
++}
++
++struct Whose {
++    u16 male, female;
++    std::vector<u16> forms;
++};
++
++/**
++ * The game's own table: 16 bytes for each species, from 0; its picture, the female's, where the pictures of
++ * its forms are listed, and how many. Its place changes with each version, not how it begins: Bulbasaur
++ * has the first picture, Ivysaur the second, neither with another form.
++ */
++inline std::vector<Whose> Table(const std::vector<u8>& code, u32 pictures) {
++    static constexpr u8 First[EntryBytes] = {1, 0, 1};
++    const auto good = [&](std::size_t at) {
++        const u8* e = &code[at];
++        const u32 male = Get16(e), female = Get16(e + 2), forms = Get32(e + 4), count = Get16(e + 12);
++        if (male == 0 || male >= pictures || female == 0 || female >= pictures) {
++            return false;
++        }
++        if (forms == 0) {
++            return true;
++        }
++        if (count == 0 || count > 64 || forms < CodeAt || forms - CodeAt + count * 2 > code.size()) {
++            return false;
++        }
++        for (u32 i = 0; i < count; i++) {
++            if (Get16(&code[forms - CodeAt + i * 2]) >= pictures) {
++                return false;
++            }
++        }
++        return true;
++    };
++    std::vector<Whose> best;
++    for (std::size_t at = EntryBytes; at + 3 * EntryBytes < code.size(); at += 4) {
++        const u8* e = &code[at];
++        if (std::memcmp(e, First, 14) != 0 || Get16(e + 16) != 2 || Get16(e + 18) != 2 || Get32(e + 20) != 0) {
++            continue;
++        }
++        std::size_t end = at;
++        while (end + EntryBytes <= code.size() && (end - at) / EntryBytes < 1000 && good(end)) {
++            end += EntryBytes;
++        }
++        const std::size_t count = (end - at) / EntryBytes;
++        if (count < 700 || count <= best.size()) {
++            continue;
++        }
++        best.assign(1, {});
++        for (std::size_t p = at; p < end; p += EntryBytes) {
++            Whose w{Get16(&code[p]), Get16(&code[p + 2]), {}};
++            if (const u32 forms = Get32(&code[p + 4])) {
++                for (u32 i = 0; i < Get16(&code[p + 12]); i++) {
++                    w.forms.push_back(Get16(&code[forms - CodeAt + i * 2]));
++                }
++            }
++            best.push_back(std::move(w));
++        }
++    }
++    return best;
++}
++
++/**
++ * Everything in one file: "ALIC", how many species, how many forms in all, how many pictures; for each species
++ * male, female, its first form in the list and how many (u16 each); the list; the pictures. Says why when empty.
++ */
++inline std::vector<u8> Make(const Read& read, const std::vector<u8>& code, std::string& why) {
++    u64 garc = 0, size = 0;
++    std::vector<Part> parts;
++    std::vector<u16> one;
++    std::vector<u8> packed, plain;
++    const auto load = [&](const Part& p) {
++        packed.resize(p.size);
++        return p.size && read(p.offset, packed.data(), p.size) && Unpack(packed, plain) && Picture(plain, one);
++    };
++    // Sun and Moon, Alpha Sapphire, X and Y: known by what is in it, not by the game's name
++    for (const char* path : {"a/0/6/2", "a/0/9/1", "a/0/9/3"}) {
++        parts.clear();
++        if (Find(read, path, garc, size) && Parts(read, garc, size, parts) && parts.size() >= 722 &&
++            load(parts[1]) && load(parts[2])) {
++            why = path;
++            break;
++        }
++        parts.clear();
++    }
++    if (parts.empty()) {
++        why = "no pictures";
++        return {};
++    }
++    const auto table = Table(code, static_cast<u32>(parts.size()));
++    if (table.empty()) {
++        why += ": no table in " + std::to_string(code.size()) + " bytes";
++        return {};
++    }
++    std::vector<u8> out;
++    const auto put = [&out](u32 v, int bytes) {
++        for (int i = 0; i < bytes; i++) {
++            out.push_back(static_cast<u8>(v >> (i * 8)));
++        }
++    };
++    std::vector<u16> forms;
++    out.insert(out.end(), {'A', 'L', 'I', 'C'});
++    std::size_t total = 0;
++    for (const auto& w : table) {
++        total += w.forms.size();
++    }
++    put(static_cast<u32>(table.size()), 4);
++    put(static_cast<u32>(total), 4);
++    put(static_cast<u32>(parts.size()), 4);
++    for (const auto& w : table) {
++        put(w.male, 2);
++        put(w.female, 2);
++        put(static_cast<u32>(forms.size()), 2);
++        put(static_cast<u32>(w.forms.size()), 2);
++        forms.insert(forms.end(), w.forms.begin(), w.forms.end());
++    }
++    for (const u16 f : forms) {
++        put(f, 2);
++    }
++    u32 bad = 0;
++    for (const auto& p : parts) {
++        if (!load(p)) {
++            bad++;
++            one.assign(Wide * High, 0);
++        }
++        for (const u16 v : one) {
++            put(v, 2);
++        }
++    }
++    why += ": " + std::to_string(parts.size()) + " pictures, " + std::to_string(table.size() - 1) + " species, " +
++           std::to_string(bad) + " not read";
++    return bad * 10 > parts.size() ? std::vector<u8>{} : out;
++}
++
++} // namespace AlizeIcons
 diff --git a/src/android/app/src/main/jni/alize_mine6.h b/src/android/app/src/main/jni/alize_mine6.h
 new file mode 100644
 index 0000000..70797e2
@@ -70878,10 +71676,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..1bdc011
+index 0000000..b4eb3bb
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,307 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -71125,7 +71923,6 @@ index 0000000..1bdc011
 +    <string name="alize_bank_empty">Cette boîte est vide</string>
 +    <string name="alize_bank_box">Boîte %1$d</string>
 +    <string name="alize_bank_which_box">Quelle boîte ?</string>
-+    <string name="alize_bank_which_game">Quel jeu ?</string>
 +    <string name="alize_bank_rename">Renommer</string>
 +    <string name="alize_bank_search">Rechercher</string>
 +    <string name="alize_bank_nickname">Nom</string>
@@ -71159,6 +71956,9 @@ index 0000000..1bdc011
 +    <string name="alize_bank_damaged">Cette sauvegarde est abîmée.</string>
 +    <string name="alize_bank_bug">Quelque chose n’a pas marché. Rien n’a été écrit.</string>
 +    <string name="alize_bank_busy">La Banque enregistre : attends un instant avant de jouer</string>
++    <string name="alize_bank_no_save_of">%1$s : pas de sauvegarde trouvée.\n\nOuvre le jeu, sauvegarde une fois dedans (la vraie sauvegarde du jeu, pas la rapide), ferme-le, puis reviens ici.</string>
++    <string name="alize_bank_icons">Je récupère les images des Pokémon dans ton jeu…</string>
++    <string name="alize_bank_no_icons">Les images des Pokémon n’ont pas pu être lues dans ton jeu. Envoie-moi ça :\n%1$s</string>
 +    <string name="alize_bank_no_save">Aucune sauvegarde trouvée. Sauvegarde une fois dans un jeu (Saphir Alpha, Ultra Soleil…), puis reviens.</string>
 +    <string name="alize_bank_skipped">Cette sauvegarde n’a pas pu être lue : %1$s</string>
 +    <string name="alize_bank_was_put_back">La dernière fois, l’enregistrement a été interrompu. Tout a été remis comme avant.</string>
@@ -71168,7 +71968,7 @@ index 0000000..1bdc011
 +    <string name="alize_bank_restore_sure">Remettre les sauvegardes et la Banque comme elles étaient le %1$s ? Ce que tu as joué depuis dans ces jeux sera perdu.</string>
 +    <string name="alize_bank_restored">C’est remis</string>
 +    <string name="alize_bank_help">Comment ça marche</string>
-+    <string name="alize_bank_help_text">• Touche un Pokémon, puis une case pour l’y mettre. Touche-le deux fois pour ouvrir sa fiche.\n• Glisse une boîte, ou touche les flèches, pour changer. L’équipe est avant la première boîte.\n• Touche le nom du jeu pour en choisir un autre.\n• Rien n’est écrit tant que tu ne touches pas Enregistrer, et une copie est faite à chaque fois.\n• De Saphir Alpha à Ultra Soleil, un Pokémon est converti. La Banque garde ce qu’il était, pour qu’il puisse revenir, comme il était alors.\n• Ferme le jeu avant d’enregistrer ici.</string>
++    <string name="alize_bank_help_text">• Touche un Pokémon, puis une case pour l’y mettre. Touche-le deux fois pour ouvrir sa fiche.\n• Glisse une boîte, ou touche les flèches, pour changer. L’équipe est avant la première boîte.\n• Tes jeux sont en haut : touche-en un pour ouvrir ses boîtes. En gris, il n’a pas encore de sauvegarde.\n• Rien n’est écrit tant que tu ne touches pas Enregistrer, et une copie est faite à chaque fois.\n• De Saphir Alpha à Ultra Soleil, un Pokémon est converti. La Banque garde ce qu’il était, pour qu’il puisse revenir, comme il était alors.\n• Ferme le jeu avant d’enregistrer ici.</string>
 +    <string name="alize_bank_about">À propos de PKHeX</string>
 +    <string name="alize_bank_about_text">La Banque fonctionne avec le moteur de PKHeX, de Kaphotics et ses contributeurs, un logiciel libre sous GPLv3 : github.com/kwsch/PKHeX. Alizé n’y est pas affilié. Le code de la Banque est dans le dossier bank du dépôt d’Alizé.</string>
 +    <string name="alize_bank_before_title">Revenir comme avant ?</string>
@@ -71272,10 +72072,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..062b2cd
+index 0000000..83a083b
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,307 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -71519,7 +72319,6 @@ index 0000000..062b2cd
 +    <string name="alize_bank_empty">This box is empty</string>
 +    <string name="alize_bank_box">Box %1$d</string>
 +    <string name="alize_bank_which_box">Which box?</string>
-+    <string name="alize_bank_which_game">Which game?</string>
 +    <string name="alize_bank_rename">Rename</string>
 +    <string name="alize_bank_search">Search</string>
 +    <string name="alize_bank_nickname">Name</string>
@@ -71553,6 +72352,9 @@ index 0000000..062b2cd
 +    <string name="alize_bank_damaged">This save is damaged.</string>
 +    <string name="alize_bank_bug">Something went wrong. Nothing was written.</string>
 +    <string name="alize_bank_busy">The Bank is saving: wait a moment before you play</string>
++    <string name="alize_bank_no_save_of">%1$s: no save was found.\n\nOpen the game, save once inside it (its own save, not a save state), close it, then come back here.</string>
++    <string name="alize_bank_icons">I’m fetching the pictures of the Pokémon in your game…</string>
++    <string name="alize_bank_no_icons">The pictures of the Pokémon could not be read in your game. Send me this:\n%1$s</string>
 +    <string name="alize_bank_no_save">No save was found. Save once in a game (Alpha Sapphire, Ultra Sun…), then come back.</string>
 +    <string name="alize_bank_skipped">This save could not be read: %1$s</string>
 +    <string name="alize_bank_was_put_back">The last time, saving was interrupted. Everything was put back as before.</string>
@@ -71562,7 +72364,7 @@ index 0000000..062b2cd
 +    <string name="alize_bank_restore_sure">Put the saves and the Bank back as they were on %1$s? What you have played since then in those games is lost.</string>
 +    <string name="alize_bank_restored">Put back</string>
 +    <string name="alize_bank_help">How it works</string>
-+    <string name="alize_bank_help_text">• Touch a Pokémon, then a place to move it there. Touch it twice to open its summary.\n• Slide a box, or touch the arrows, to go to the next one. The team comes before the first box.\n• Touch the name of the game to choose another.\n• Nothing is written until you touch Save, and a copy is made each time.\n• From Alpha Sapphire to Ultra Sun, a Pokémon is converted. The Bank keeps what it was, so that it can come back, as it was then.\n• Close the game before you save here.</string>
++    <string name="alize_bank_help_text">• Touch a Pokémon, then a place to move it there. Touch it twice to open its summary.\n• Slide a box, or touch the arrows, to go to the next one. The team comes before the first box.\n• Your games are at the top: touch one to open its boxes. A grey one has no save yet.\n• Nothing is written until you touch Save, and a copy is made each time.\n• From Alpha Sapphire to Ultra Sun, a Pokémon is converted. The Bank keeps what it was, so that it can come back, as it was then.\n• Close the game before you save here.</string>
 +    <string name="alize_bank_about">About PKHeX</string>
 +    <string name="alize_bank_about_text">The Bank works with the engine of PKHeX, by Kaphotics and its contributors, free software under the GPLv3: github.com/kwsch/PKHeX. Alizé is not affiliated with it. The source of the Bank is in the bank folder of Alizé’s repository.</string>
 +    <string name="alize_bank_before_title">Go back as before?</string>
