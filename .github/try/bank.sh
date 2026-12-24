@@ -28,11 +28,22 @@ cat > prefs.xml <<X
 X
 a push prefs.xml /data/local/tmp/prefs.xml > /dev/null
 a shell "mkdir -p /data/data/$P/shared_prefs; cp /data/local/tmp/prefs.xml /data/data/$P/shared_prefs/${P}_preferences.xml; chown -R \$(stat -c %u:%g /data/data/$P) /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+# This virtual phone remembers the folder as chosen for the app, as the system's picker would have it
+cat > grants.xml <<X
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<uri-grants>
+<uri-grant sourceUserId="0" targetUserId="0" sourcePkg="com.android.externalstorage" targetPkg="$P" uri="$TREE" prefix="true" modeFlags="3" createdTime="$(date +%s)000" />
+</uri-grants>
+X
+a shell stop; sleep 3
+a push grants.xml /data/system/urigrants.xml > /dev/null
+a shell "chown system:system /data/system/urigrants.xml; chmod 600 /data/system/urigrants.xml; restorecon /data/system/urigrants.xml; setprop sys.boot_completed 0"
+a shell start
+for i in $(seq 1 40); do sleep 3; [ "$(a shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; done
+sleep 15; a shell input keyevent 82
 a logcat -c
 adb logcat > out/log.txt 2>/dev/null &
-# The folder is lent to the app as its own choice in the system's picker would
-a shell am start -n $P/org.citra.citra_emu.bank.BankActivity -d "$TREE" --grant-read-uri-permission --grant-write-uri-permission \
-  --grant-prefix-uri-permission --grant-persistable-uri-permission | tail -3
+a shell am start -n $P/org.citra.citra_emu.bank.BankActivity | tail -3
 sleep 25; see 1; a shell cat /data/data/$P/shared_prefs/${P}_preferences.xml; a shell dumpsys activity permissions | grep -A6 $P | head -20; press 1; sleep 2
 a shell input tap 135 455; sleep 2; see 2       # the first of the box
 a shell input tap 855 2310; sleep 3; see 3      # to the bank
