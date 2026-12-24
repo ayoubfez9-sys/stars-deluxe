@@ -19,6 +19,7 @@ public sealed partial class Desk
 
     private void Welcome(List<PKM> all, Utf8JsonWriter w)
     {
+        ParseSettings.ClearActiveTrainer(); // in nobody's hands yet
         guests = all;
         w.WriteStartArray("slots");
         foreach (var pk in all)
@@ -98,6 +99,7 @@ public sealed partial class Desk
 
     public PKM Open(MysteryGift card)
     {
+        ParseSettings.ClearActiveTrainer();
         if (card is not (WC6 or WC7) || !card.IsEntity || card.IsEgg)
             throw new Refused(card.IsEgg ? "egg" : "card");
         PKM? best = null;
@@ -173,6 +175,9 @@ public sealed partial class Desk
 
     // Made on request
 
+    private static readonly EncounterTypeGroup[] Ways =
+        [EncounterTypeGroup.Static, EncounterTypeGroup.Slot, EncounterTypeGroup.Egg, EncounterTypeGroup.Trade, EncounterTypeGroup.Mystery];
+
     public sealed record Wish(ushort Species, byte Form, byte Level, bool Shiny, bool Six)
     {
         public byte? Gender { get; init; }
@@ -192,6 +197,9 @@ public sealed partial class Desk
     /// </summary>
     public PKM? Build(Wish wish)
     {
+        ParseSettings.ClearActiveTrainer();
+        RecentTrainerCache.SetRecentTrainer(Player(wish.Six ? GameVersion.AS : GameVersion.US));
+        EncounterMovesetGenerator.PriorityList = Ways;
         PKM? near = null;
         ReadOnlyMemory<ushort> moves = wish.Set is { } set ? set.Moves.Where(z => z != 0).ToArray() : Array.Empty<ushort>();
         foreach (var wanted in moves.Length == 0 ? [moves] : new[] { moves, Array.Empty<ushort>() })

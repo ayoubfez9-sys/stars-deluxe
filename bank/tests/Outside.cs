@@ -42,7 +42,7 @@ public static class Outside
                 if (pk is not null && pk.Species == s && pk.Format == (six ? 6 : 7) && new LegalityAnalysis(pk) is var la && la.Valid)
                     right++;
                 else
-                    wrong.Add(pk is null ? $"{s} none" : $"{s} {new LegalityAnalysis(pk).Report("en").Split('\n')[0].Trim()}");
+                    wrong.Add(pk is null ? $"{s} none" : $"{s} {new LegalityAnalysis(pk).Report("en").Replace("\r", "").Replace('\n', '|')}");
             }
             Console.WriteLine($"made for {(six ? "Alpha Sapphire" : "Ultra Sun")}: {right} legal, {wrong.Count} not, {clock.ElapsedMilliseconds} ms, the longest {longest}");
             foreach (var z in wrong.Take(60))
@@ -72,7 +72,7 @@ public static class Outside
                 if (new LegalityAnalysis(pk).Valid)
                     legal++;
                 else if (cards - legal < 25)
-                    Console.WriteLine($"    card {gen}/{i} {card.CardHeader} {card.Species}: {new LegalityAnalysis(pk).Report("en").Split('\n')[0].Trim()}");
+                    Console.WriteLine($"    card {gen}/{i} {card.CardHeader} {card.Species}: {new LegalityAnalysis(pk).Report("en").Replace("\r", "").Replace('\n', '|')}");
             }
         }
         check($"cards: {legal} legal of {cards}", legal > cards * 0.9, "");

@@ -392,6 +392,8 @@ public sealed partial class Desk
         w.WriteBoolean("canGoBack", pk.Format == 7 && bank.Before.ContainsKey(Bank.KeyOf(pk)));
         if (p.InGame)
             ParseSettings.InitFromSaveFileData(saves[p.Name]);
+        else
+            ParseSettings.ClearActiveTrainer();
         var la = new LegalityAnalysis(pk);
         w.WriteBoolean("legal", la.Valid);
         w.WriteString("why", la.Valid ? "" : la.Report(language));
