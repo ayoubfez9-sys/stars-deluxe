@@ -4650,10 +4650,10 @@ index f028f7c..17c3fd5 100644
                      0,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..8d59d27
+index 0000000..81ac691
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,266 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -4737,6 +4737,32 @@ index 0000000..8d59d27
 +        if (moving) postInvalidateOnAnimation()
 +    }
 +
++    /** [m]'s card somewhere else, for the team page; true while its bar still moves. */
++    fun paint(c: Canvas, m: AlizeBattleMenu.Member, left: Float, top: Float, width: Float): Boolean {
++        box.set(left, top, left + width, top + 38.6f)
++        return card(c, m, true, -1f)
++    }
++
++    /** How many the trainer in front has, those that can still fight in gold. */
++    private fun others(c: Canvas) {
++        val all = menu.otherTeam
++        if (all.isEmpty()) return
++        val step = 10.5f
++        val wide = all.size * step + 7f
++        bar.set(393f - wide, box.bottom - 8f, 393f, box.bottom + 12f)
++        paint.style = Paint.Style.FILL
++        paint.color = 0xF0123F7C.toInt()
++        c.drawRoundRect(bar, 6f, 6f, paint)
++        all.forEachIndexed { i, on ->
++            val x = bar.left + 8.8f + i * step
++            val y = box.bottom + 6f
++            paint.color = if (on) Color.WHITE else 0xFF5A6B80.toInt()
++            c.drawCircle(x, y, 4.1f, paint)
++            paint.color = if (on) AlizeBattleMenu.GOLD else 0xFF27364A.toInt()
++            c.drawCircle(x, y, 3.1f, paint)
++        }
++    }
++
 +    private fun side(c: Canvas, side: Side, player: Boolean): Boolean {
 +        val m = side.member ?: return false
 +        val plate = side.plate ?: return false
@@ -4749,6 +4775,15 @@ index 0000000..8d59d27
 +            c.saveLayerAlpha(0f, 0f, 400f, 240f, (t * 255).toInt())
 +        } else {
 +            c.save()
++        }
++        if (!player) {
++            others(c)
++            // The game's own row of balls would show between the card and the edge
++            if (menu.otherTeam.isNotEmpty()) {
++                paint.style = Paint.Style.FILL
++                paint.color = 0xFF166FA2.toInt()
++                c.drawRect(380f, box.top + 1f, 401f, box.top + 17f, paint)
++            }
 +        }
 +        val moving = card(c, m, player, plate.hp)
 +        c.restoreToCount(layer)
@@ -4887,10 +4922,10 @@ index 0000000..8d59d27
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..b938bf9
+index 0000000..1f92680
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1057 @@
+@@ -0,0 +1,1083 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -5010,6 +5045,26 @@ index 0000000..b938bf9
 +        }
 +    }
 +
++    private var wild = false
++
++    /** A trainer's Pokémon, true for those that can fight; empty before a wild one. */
++    val otherTeam: List<Boolean>
++        get() = if (foes.isEmpty() || (wild && foes.size == 1)) emptyList()
++        else foes.sortedByDescending { it.hp > 0 }.take(6).map { it.hp > 0 }
++
++    /** A message of this battle: a wild Pokémon is always called so when it appears. */
++    fun heard(raw: String) {
++        // (not "sauvages", as a ball's description has it)
++        if (raw.contains(" sauvage ") || raw.contains("wild ", true)) wild = true
++    }
++
++    /** How long the game's own letters make a name on its bottom screen. */
++    fun gameWidth(name: String): Float {
++        return ruler.measureText(name) * 1.09f
++    }
++
++    val team: List<Member> get() = members
++
 +    /** The team as last seen, for the opening page. */
 +    fun teamLine() = members.take(6).joinToString(", ") { "${it.name} ${levelText(it.level)}" }
 +
@@ -5053,6 +5108,11 @@ index 0000000..b938bf9
 +        typeface = font
 +        fontVariationSettings = "'wght' 900"
 +        strokeJoin = Paint.Join.ROUND
++    }
++    private val ruler = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        typeface = font
++        fontVariationSettings = "'wght' 700"
++        textSize = 12.2f
 +    }
 +    private val box = RectF()
 +    private val part = RectF()
@@ -5170,6 +5230,7 @@ index 0000000..b938bf9
 +        val now = list.firstOrNull { it.key == activeKey }
 +        val fainted = before != null && before.hp > 0 && now != null && now.key == before.key &&
 +            now.hp == 0 && list.any { it.hp > 0 }
++        if (list.isEmpty()) wild = false
 +        members = list
 +        foes = others
 +        if (now == null) nextMember() else if (now.hp == 0) doubt = true
@@ -6367,10 +6428,10 @@ index 0000000..a5ed682
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
 new file mode 100644
-index 0000000..d83dc6a
+index 0000000..5b09a2e
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,288 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6416,6 +6477,14 @@ index 0000000..d83dc6a
 +    private var held = false
 +    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +    private val box = RectF()
++
++    /** Where the panel's left side is: clear of the pad's buttons. */
++    var side = LEFT
++        set(value) {
++            if (field == value) return
++            field = value
++            invalidate()
++        }
 +
 +    val ready get() = visibility == VISIBLE && entries.isNotEmpty()
 +
@@ -6529,7 +6598,7 @@ index 0000000..d83dc6a
 +        canvas.save()
 +        canvas.scale(s, s)
 +        bar(canvas)
-+        canvas.translate(LEFT, TOP)
++        canvas.translate(side, TOP)
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
 +        paint.shader = LinearGradient(
@@ -6608,16 +6677,16 @@ index 0000000..d83dc6a
 +
 +    @SuppressLint("ClickableViewAccessibility")
 +    override fun onTouchEvent(e: MotionEvent): Boolean {
-+        val x = e.x / width * 400f - LEFT
++        val x = e.x / width * 400f - side
 +        val y = e.y / width * 400f - TOP
 +        val at = entries.indices.firstOrNull {
 +            place(it, box)
 +            box.contains(x, y)
-+        } ?: if (y > BAR - TOP && x + LEFT in CLOSE_X..CLOSE_X + HINT) CLOSE else -1
++        } ?: if (y > BAR - TOP && x + side in CLOSE_X..CLOSE_X + HINT) CLOSE else -1
 +        when (e.actionMasked) {
 +            MotionEvent.ACTION_DOWN -> {
 +                // The panel keeps its touches; the rest of the screen goes to the pad
-+                val panel = x > 0f && y in 0f..HEIGHT
++                val panel = x in 0f..WIDTH && y in 0f..HEIGHT
 +                if (!panel && at < 0) return false
 +                pressed = at
 +                if (at >= 0) feel()
@@ -6794,12 +6863,406 @@ index 0000000..548f6a0
 +        private val SYMBOLS = mapOf(0xE08E to "♂", 0xE08F to "♀", 0xE07F to "\u202F", 0xE08D to "…")
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
+new file mode 100644
+index 0000000..9374fb4
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
+@@ -0,0 +1,388 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.SystemClock
++import android.view.HapticFeedbackConstants
++import android.view.MotionEvent
++import android.view.View
++import androidx.core.graphics.ColorUtils
++import kotlin.math.abs
++import org.citra.citra_emu.NativeLibrary
++import org.citra.citra_emu.R
++import org.citra.citra_emu.utils.EmulationMenuSettings
++
++/**
++ * The pages behind a battle's menu, on the game's main screen: the team, what to do with the chosen
++ * one, and the Bag's pockets. AlizePlates recognises the game's own page on its bottom screen, which
++ * stays hidden; each button here is a tap on the same one there. Between the two HP cards, and clear
++ * of the pad's stick and buttons.
++ */
++@SuppressLint("ViewConstructor")
++class AlizePages(
++    context: Context,
++    private val menu: AlizeBattleMenu,
++    private val cards: AlizeBattleCards,
++    private val tap: (Float, Float) -> Unit
++) : View(context) {
++    private class Item(
++        val box: RectF, val x: Float, val y: Float, val name: Int = 0, val colour: Int = 0,
++        val icon: Int = 0, val member: AlizeBattleMenu.Member? = null
++    )
++
++    private var page = NONE
++    private var items: List<Item> = emptyList()
++    private var team: List<AlizeBattleMenu.Member> = emptyList()
++    private var chosen: Long = 0L
++    private var cursor = 0
++    private var pressed = -1
++    private var openedAt = 0L
++    private var tappedAt = 0L
++    private var held = false
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val box = RectF()
++
++    // Where the game keeps each Pokémon on its page: whoever comes in changes places with the first
++    private val order = ArrayList<Long>()
++
++    val ready get() = visibility == VISIBLE && page != NONE
++
++    /** Follows the changes; [active] is who is out, when that is known. */
++    fun track(members: List<AlizeBattleMenu.Member>, active: Long?) {
++        val keys = members.map { it.key }
++        if (keys.isEmpty()) {
++            order.clear()
++            return
++        }
++        if (order.size != keys.size || !order.containsAll(keys)) {
++            order.clear()
++            order.addAll(keys)
++        }
++        val at = order.indexOf(active ?: return)
++        if (at > 0) {
++            order[at] = order[0]
++            order[0] = active
++        }
++    }
++
++    /**
++     * The members in the places of the game's page, as its picture shows them ([slots]: how long the
++     * names are, how full the bars); null unless there is exactly one way to read it. A wrong name
++     * here would send the wrong Pokémon.
++     */
++    fun inPlace(
++        slots: List<AlizePlates.Slot>, members: List<AlizeBattleMenu.Member>, width: (String) -> Float
++    ): List<AlizeBattleMenu.Member>? {
++        if (slots.size != members.size || members.any { it.name.isEmpty() }) return null
++        fun fits(s: AlizePlates.Slot, m: AlizeBattleMenu.Member): Boolean {
++            val w = width(m.name)
++            return abs(s.name - w) <= 6f + w * 0.07f &&
++                abs(s.hp - m.hp.toFloat() / m.maxHp.coerceAtLeast(1)) <= 0.1f
++        }
++        val expected = order.mapNotNull { key -> members.firstOrNull { it.key == key } }
++        if (expected.size == slots.size && slots.indices.all { fits(slots[it], expected[it]) }) {
++            return expected
++        }
++        var found: List<AlizeBattleMenu.Member>? = null
++        var ways = 0
++        fun next(done: List<AlizeBattleMenu.Member>) {
++            if (ways > 1) return
++            if (done.size == slots.size) {
++                ways++
++                found = done
++                return
++            }
++            for (m in members) if (m !in done && fits(slots[done.size], m)) next(done + m)
++        }
++        next(emptyList())
++        if (ways != 1) return null
++        order.clear()
++        found?.forEach { order.add(it.key) }
++        return found
++    }
++
++    /** [members]: in the places of the game's page; [last]: the last item used can be used again. */
++    fun show(newPage: Int, members: List<AlizeBattleMenu.Member>, last: Boolean) {
++        val same = page == newPage
++        if (!same) {
++            openedAt = SystemClock.uptimeMillis()
++            tappedAt = 0L
++            pressed = -1
++            page = newPage
++            cursor = 0
++        }
++        if (newPage == NONE) {
++            if (!same) {
++                items = emptyList()
++                invalidate()
++            }
++            return
++        }
++        if (members.isNotEmpty()) team = members
++        val list = ArrayList<Item>()
++        when (newPage) {
++            TEAM -> team.forEachIndexed { i, m ->
++                val x = if (i % 2 == 0) LEFT else MIDDLE
++                val y = 42f + i / 2 * 45f
++                list += Item(
++                    RectF(x, y, x + CARD, y + 38.6f), if (i % 2 == 0) 80f else 240f,
++                    30f + i / 2 * 60f + i % 2 * 7f, member = m
++                )
++            }
++            CONFIRM -> {
++                list += Item(RectF(LEFT, 88f, RIGHT, 116f), 160f, 95f, R.string.alize_page_send, GREEN, 3)
++                val third = (RIGHT - LEFT - 8f) / 3f
++                for ((i, one) in listOf(
++                    Triple(R.string.alize_page_heal, 160f, 174f), Triple(R.string.alize_page_summary, 62f, 209f),
++                    Triple(R.string.alize_page_moves, 187f, 209f)
++                ).withIndex()) {
++                    val x = LEFT + i * (third + 4f)
++                    list += Item(RectF(x, 124f, x + third, 146f), one.second, one.third, one.first, BLUE, -1)
++                }
++            }
++            else -> {
++                val names = intArrayOf(
++                    R.string.alize_page_hp, R.string.alize_page_balls, R.string.alize_page_status,
++                    R.string.alize_page_battle
++                )
++                val places = arrayOf(80f to 50f, 240f to 67f, 80f to 122f, 240f to 137f)
++                val colours = intArrayOf(GREEN, 0xFFE0559E.toInt(), BLUE, 0xFFF06A3E.toInt())
++                for (i in 0 until 4) {
++                    val x = if (i % 2 == 0) LEFT else MIDDLE
++                    val y = 56f + i / 2 * 38f
++                    list += Item(
++                        RectF(x, y, x + CARD, y + 30f), places[i].first, places[i].second, names[i],
++                        colours[i], 4 + i
++                    )
++                }
++                if (last) {
++                    list += Item(
++                        RectF(LEFT, 132f, RIGHT, 156f), 125f, 214f, R.string.alize_page_last, GOLDEN, 1
++                    )
++                }
++            }
++        }
++        list += Item(RectF(LEFT, 179f, LEFT + 66f, 197f), BACK_X, BACK_Y, R.string.alize_hd_back)
++        items = list
++        cursor = cursor.coerceIn(0, list.size - 1)
++        invalidate()
++    }
++
++    private fun feel() {
++        if (EmulationMenuSettings.hapticFeedback) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++    }
++
++    private fun pick(i: Int) {
++        val item = items.getOrNull(i) ?: return
++        val now = SystemClock.uptimeMillis()
++        if (now - openedAt < 120L || now - tappedAt < 700L) return // the game is on its way
++        tappedAt = now
++        cursor = i
++        item.member?.let { chosen = it.key }
++        tap(item.x, item.y)
++        invalidate()
++    }
++
++    private fun move(dx: Int, dy: Int) {
++        val from = items.getOrNull(cursor)?.box ?: return
++        val to = items.indices.filter { i ->
++            val b = items[i].box
++            if (dx != 0) (b.centerX() - from.centerX()) * dx > 8f && abs(b.centerY() - from.centerY()) < 14f
++            else (b.centerY() - from.centerY()) * dy > 8f
++        }.minByOrNull { i ->
++            val b = items[i].box
++            abs(b.centerY() - from.centerY()) * (if (dx != 0) 1f else 3f) + abs(b.centerX() - from.centerX())
++        } ?: return
++        cursor = to
++        feel()
++        invalidate()
++    }
++
++    fun onButton(button: Int): Boolean {
++        when (button) {
++            NativeLibrary.ButtonType.DPAD_UP -> move(0, -1)
++            NativeLibrary.ButtonType.DPAD_DOWN -> move(0, 1)
++            NativeLibrary.ButtonType.DPAD_LEFT -> move(-1, 0)
++            NativeLibrary.ButtonType.DPAD_RIGHT -> move(1, 0)
++            NativeLibrary.ButtonType.BUTTON_A -> {
++                feel()
++                pick(cursor)
++            }
++            NativeLibrary.ButtonType.BUTTON_B -> pick(items.size - 1)
++            else -> return false
++        }
++        return true
++    }
++
++    fun onStick(x: Float, y: Float) {
++        val far = maxOf(abs(x), abs(y))
++        if (far < 0.35f) held = false
++        if (held || far < 0.6f) return
++        held = true
++        if (abs(x) > abs(y)) move(if (x > 0) 1 else -1, 0) else move(0, if (y > 0) 1 else -1)
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        if (page == NONE || width == 0) return
++        val s = width / 400f
++        val since = SystemClock.uptimeMillis() - openedAt
++        val t = (since / 160f).coerceIn(0f, 1f)
++        canvas.save()
++        canvas.scale(s, s)
++        // A shade between the two HP cards, soft at its ends
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, 22f, 0f, 208f,
++            intArrayOf(0x00061524, 0xB4061524.toInt(), 0xB4061524.toInt(), 0x00061524),
++            floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP
++        )
++        paint.alpha = (t * 255).toInt()
++        canvas.drawRect(0f, 22f, 400f, 208f, paint)
++        paint.shader = null
++        paint.alpha = 255
++
++        var moving = t < 1f
++        if (page == CONFIRM) team.firstOrNull { it.key == chosen }?.let {
++            moving = cards.paint(canvas, it, 146f, 42f, CARD) || moving
++        }
++        items.forEachIndexed { i, item ->
++            val b = item.box
++            canvas.save()
++            val slide = 1f - ((since - i * 25f) / 170f).coerceIn(0f, 1f)
++            if (slide > 0f) moving = true
++            canvas.translate(slide * slide * 18f, 0f)
++            if (pressed == i) canvas.scale(0.96f, 0.96f, b.centerX(), b.centerY())
++            when {
++                item.member != null -> {
++                    moving = cards.paint(canvas, item.member, b.left, b.top, CARD) || moving
++                    if (item.member.hp == 0) {
++                        menu.round(canvas, b.left, b.top, b.width(), b.height(), 11f, 0xA0040C18.toInt())
++                    }
++                    if (i == 0) {
++                        menu.round(canvas, b.left + 36f, b.bottom - 5f, 48f, 9f, 4.5f, GOLDEN)
++                        menu.write(
++                            canvas, context.getString(R.string.alize_page_out), b.left + 60f, b.bottom + 1.8f,
++                            6.6f, 44f, 0, 0xFF0E1B2E.toInt(), Paint.Align.CENTER
++                        )
++                    }
++                }
++                i == items.size - 1 -> back(canvas, b)
++                else -> button(canvas, item, i == cursor)
++            }
++            if (i == cursor) {
++                box.set(b)
++                box.inset(-2f, -2f)
++                val r = if (item.member != null) 13f else box.height() / 2
++                paint.style = Paint.Style.STROKE
++                paint.strokeWidth = 2.2f
++                paint.color = AlizeBattleMenu.GOLD
++                paint.setShadowLayer(4f, 0f, 0f, AlizeBattleMenu.GOLD)
++                canvas.drawRoundRect(box, r, r, paint)
++                paint.clearShadowLayer()
++                paint.style = Paint.Style.FILL
++            }
++            canvas.restore()
++        }
++        canvas.restore()
++        if (moving) postInvalidateOnAnimation()
++    }
++
++    private fun back(c: Canvas, b: RectF) {
++        menu.round(c, b.left, b.top, b.width(), b.height(), 9f, 0xE0081828.toInt())
++        val x = b.left + 9.5f
++        menu.oval(c, x, b.centerY(), 6.2f, 6.2f, Color.WHITE)
++        menu.oval(c, x, b.centerY(), 5.4f, 5.4f, 0xFFC83C3C.toInt())
++        menu.write(c, "B", x, b.centerY() + 3f, 8.4f, 9f, 0, align = Paint.Align.CENTER)
++        menu.write(
++            c, context.getString(R.string.alize_hd_back), b.left + 20f, b.centerY() + 3.6f, 10f, 42f,
++            0xFF081828.toInt()
++        )
++    }
++
++    private fun button(c: Canvas, item: Item, on: Boolean) {
++        val b = item.box
++        menu.pill(c, b, item.colour, on)
++        val dark = ColorUtils.blendARGB(item.colour, Color.BLACK, 0.6f)
++        val name = context.getString(item.name)
++        if (item.icon < 0) {
++            menu.write(c, name, b.centerX(), b.centerY() + 4f, 10.6f, b.width() - 12f, dark, align = Paint.Align.CENTER)
++            return
++        }
++        val s = b.height() * 0.27f
++        val x = b.left + b.height() / 2 + 2f
++        val y = b.centerY()
++        val cut = ColorUtils.blendARGB(item.colour, Color.BLACK, 0.12f)
++        when (item.icon) {
++            4 -> { // a bottle
++                menu.round(c, x - s * 0.36f, y - s * 1.05f, s * 0.72f, s * 0.5f, s * 0.12f, Color.WHITE)
++                menu.round(c, x - s * 0.72f, y - s * 0.5f, s * 1.44f, s * 1.5f, s * 0.36f, Color.WHITE)
++                menu.round(c, x - s * 0.12f, y - s * 0.16f, s * 0.24f, s * 0.8f, 0f, cut)
++                menu.round(c, x - s * 0.4f, y + s * 0.12f, s * 0.8f, s * 0.24f, 0f, cut)
++            }
++            5 -> { // a target
++                menu.ring(c, x, y, s * 1.05f, s * 0.28f, Color.WHITE)
++                menu.oval(c, x, y, s * 0.42f, s * 0.42f, Color.WHITE)
++            }
++            6 -> { // a drop
++                menu.poly(c, floatArrayOf(0f, -1.05f, 0.62f, 0.1f, -0.62f, 0.1f), x, y, s, Color.WHITE)
++                menu.oval(c, x, y + s * 0.34f, s * 0.7f, s * 0.7f, Color.WHITE)
++            }
++            7 -> menu.commandIcon(c, 0, x, y, s, cut)
++            else -> menu.commandIcon(c, item.icon, x, y, s, cut)
++        }
++        val at = x + s + 6f
++        menu.write(c, name, at, y + 4.6f, 13f, b.right - 9f - at, dark)
++    }
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: MotionEvent): Boolean {
++        val x = e.x / width * 400f
++        val y = e.y / width * 400f
++        val at = items.indexOfFirst { it.box.contains(x, y) }
++        when (e.actionMasked) {
++            MotionEvent.ACTION_DOWN -> {
++                if (page == NONE || at < 0) return false // for the pad
++                pressed = at
++                feel()
++            }
++            MotionEvent.ACTION_MOVE -> if (at != pressed) pressed = -1
++            MotionEvent.ACTION_CANCEL -> pressed = -1
++            MotionEvent.ACTION_UP -> {
++                val i = pressed
++                pressed = -1
++                if (i >= 0) pick(i)
++            }
++        }
++        invalidate()
++        return true
++    }
++
++    companion object {
++        const val NONE = 0
++        const val TEAM = 1
++        const val CONFIRM = 2
++        const val BAG = 3
++
++        // Between the stick and the pad's buttons, in the top screen's pixels
++        private const val LEFT = 78f
++        private const val MIDDLE = 214f
++        private const val RIGHT = 344f
++        private const val CARD = 130f
++
++        private const val BACK_X = 301f
++        private const val BACK_Y = 222f
++        private const val GREEN = 0xFF22B05C.toInt()
++        private const val BLUE = 0xFF2A86E6.toInt()
++        private const val GOLDEN = 0xFFF2A018.toInt()
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..f91dfc7
+index 0000000..448cdf8
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,770 @@
+@@ -0,0 +1,866 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -6862,8 +7325,15 @@ index 0000000..f91dfc7
 +        val black: Boolean = false, // both screens are, between two pages
 +        val nav: Boolean = false, // the PokéNav is there, dimmed or not: this is no battle
 +        val idle: Boolean = false, // a battle's bottom screen out of focus: nothing to choose now
++        val page: Int = 0, // the battle page on the bottom screen, see AlizePages
++        val slots: List<Slot> = emptyList(), // who is on its team page
++        val last: Boolean = false, // its Bag offers the last item again
++        val dark: Boolean = false, // the bottom screen is black
 +        val fresh: Boolean = true // a picture not told about before
 +    )
++
++    /** One of the team page's places: how long the name is, in the game's pixels; the HP, 0 to 1. */
++    class Slot(val name: Int, val hp: Float)
 +
 +    private class Due(val at: Long, val seen: Seen)
 +
@@ -6901,6 +7371,7 @@ index 0000000..f91dfc7
 +    private val handler = Handler.createAsync(Looper.getMainLooper())
 +    private var running = false
 +    private var busy = false
++    private var busySince = 0L
 +    private var failures = 0
 +    private val bitmap by lazy { Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888) }
 +    private val wideCopy by lazy { IntArray(720 * 240) }
@@ -6911,6 +7382,16 @@ index 0000000..f91dfc7
 +
 +    /** Pictures can't be taken on this phone: the cards then go with the menu. */
 +    val blind get() = !early && failures > 40
++
++    val works get() = running
++
++    /** From the beginning again, forgetting what was seen. */
++    fun again() {
++        if (!running) return
++        note("started again")
++        run(false)
++        run(true)
++    }
 +
 +    fun run(on: Boolean) {
 +        if (on == running) return
@@ -6991,6 +7472,11 @@ index 0000000..f91dfc7
 +            stalls = 0
 +            return
 +        }
++        if (!early && busy && now - busySince > 1200L) { // that copy never came back
++            note("copy lost")
++            busy = false
++            lookIn(0L)
++        }
 +        if (!early || now - arrivedAt < 350L || NativeLibrary.eyesShown() - shownThen < 10L) return
 +        note("no pictures for ${now - arrivedAt} ms")
 +        due.clear()
@@ -7031,7 +7517,8 @@ index 0000000..f91dfc7
 +        changed(
 +            Seen(
 +                own, foe, band, frame, bubble, menu, present.seen.field, icons, present.seen.black,
-+                present.seen.nav, present.seen.idle, fresh
++                present.seen.nav, present.seen.idle, present.seen.page, present.seen.slots,
++                present.seen.last, present.seen.dark, fresh
 +            )
 +        )
 +    }
@@ -7063,6 +7550,7 @@ index 0000000..f91dfc7
 +        val top = ((frame.height() - 240 * unit) / 2).toInt()
 +        val area = Rect(left, top, left + (across * unit).toInt(), top + (240 * unit).toInt())
 +        busy = true
++        busySince = SystemClock.uptimeMillis()
 +        try {
 +            PixelCopy.request(view, area, if (both) wide else bitmap, { result ->
 +                busy = false
@@ -7106,10 +7594,19 @@ index 0000000..f91dfc7
 +        // The game's plates and its band are only ever seen without all of those
 +        val fight = !menu && !nav && frame == null && bubble == null && (bottom || battle)
 +        val idle = bottom && fight && resting()
++        val dark = bottom && blackBelow()
++        val slots = if (bottom && fight && !idle && !dark) teamPage() else emptyList()
++        val page = when {
++            !bottom || !fight || idle || dark -> AlizePages.NONE
++            slots.isNotEmpty() -> AlizePages.TEAM
++            confirmPage() -> AlizePages.CONFIRM
++            bagPage() -> AlizePages.BAG
++            else -> AlizePages.NONE
++        }
 +        val seen = Seen(
 +            if (fight) plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true) else null,
 +            if (fight) plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false) else null,
-+            if (fight && (battle || idle || blackBelow())) message() else null,
++            if (fight && (battle || idle || dark)) message() else null,
 +            frame,
 +            bubble,
 +            menu,
@@ -7117,7 +7614,11 @@ index 0000000..f91dfc7
 +            if (bottom && menu) IntArray(6) { icon(27 + it % 2 * 160, 59 + it / 2 * 60) } else null,
 +            bottom && allBlack(),
 +            nav,
-+            idle
++            idle,
++            page,
++            slots,
++            page == AlizePages.BAG && blueBelow(205, 214),
++            dark
 +        )
 +        noteSeen(seen)
 +        return seen
@@ -7135,6 +7636,9 @@ index 0000000..f91dfc7
 +            if (s.menu) append(" menuX")
 +            if (s.nav) append(" nav")
 +            if (s.idle) append(" repos")
++            if (s.dark) append(" bas noir")
++            if (s.page != 0) append(" page ${s.page}")
++            s.slots.forEach { append(" [${it.name} ${(it.hp * 100).toInt()}]") }
 +            if (s.black) append(" noir")
 +        }
 +        if (what == noted) return
@@ -7415,6 +7919,61 @@ index 0000000..f91dfc7
 +        return like(520, 60, 198, 34, 24) && like(560, 60, 188, 32, 7) &&
 +            like(705, 100, 182, 182, 182) && like(430, 205, 119, 96, 54)
 +    }
++
++    private fun greenBelow(x: Int, y: Int): Boolean {
++        val p = at(400 + x, y)
++        return Color.green(p) - Color.red(p) > 35 && Color.green(p) - Color.blue(p) > 25
++    }
++
++    private fun blueBelow(x: Int, y: Int): Boolean {
++        val p = at(400 + x, y)
++        return Color.blue(p) > 170 && Color.green(p) > 150 && Color.blue(p) - Color.red(p) > 70
++    }
++
++    private fun yellowBelow(x: Int, y: Int): Boolean {
++        val p = at(400 + x, y)
++        return Color.red(p) > 195 && Color.green(p) > 165 && Color.blue(p) < 115 &&
++            Color.red(p) - Color.blue(p) > 110
++    }
++
++    private fun confirmPage() = greenBelow(80, 120) && greenBelow(240, 120) && greenBelow(80, 60) &&
++        greenBelow(240, 70) && blueBelow(60, 174) && blueBelow(25, 209) && blueBelow(150, 209)
++
++    private fun bagPage() = yellowBelow(10, 40) && yellowBelow(310, 52) && yellowBelow(10, 100) &&
++        yellowBelow(310, 120)
++
++    /** Who is on a battle's team page, from the first place on; empty when it is another page. */
++    private fun teamPage(): List<Slot> {
++        val green = listOf(10 to 155, 310 to 165, 10 to 100, 310 to 108).count { greenBelow(it.first, it.second) }
++        if (green < 3) return emptyList()
++        val found = ArrayList<Slot>()
++        for (i in 0 until 6) {
++            val left = 400 + i % 2 * 168
++            val top = i / 2 * 60 + i % 2 * 7
++            val rim = (35..38).maxOf { y -> (68 until 132).count { high(at(left + it, top + y)) < 95 } }
++            if (rim < 30) {
++                // Nobody here, and nobody after
++                continue
++            }
++            if (found.size != i) return emptyList()
++            var from = -1
++            var to = -1
++            for (x in 34 until 104) {
++                if ((13 until 25).any { high(at(left + x, top + it)) < 110 }) {
++                    if (from < 0) from = x
++                    to = x
++                }
++            }
++            val bar = (33..34).maxOf { y -> (70 until 131).count { gaugeColour(at(left + it, top + y)) } }
++            found.add(Slot(to - from + 1, bar / 61f))
++        }
++        return found
++    }
++
++    private fun high(p: Int) = maxOf(Color.red(p), Color.green(p), Color.blue(p))
++
++    private fun gaugeColour(p: Int) = Color.blue(p) < 110 &&
++        (Color.green(p) > 150 && Color.red(p) < 130 || Color.red(p) > 170 && Color.blue(p) < 90)
 +
 +    private fun blackBelow(): Boolean {
 +        for (y in 20 until 240 step 40) {
@@ -7983,10 +8542,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..f67f793
+index 0000000..09590ee
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,844 @@
+@@ -0,0 +1,953 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -8027,6 +8586,7 @@ index 0000000..f67f793
 +
 +    private val cards = AlizeBattleCards(parent.context, menu)
 +
++    private val pages = AlizePages(parent.context, menu, cards, ::tapGame)
 +    private var ownPlate: AlizePlates.Plate? = null
 +    private var foePlate: AlizePlates.Plate? = null
 +    private val plates = AlizePlates(surface, ::seen)
@@ -8040,6 +8600,15 @@ index 0000000..f67f793
 +    private var navSeen = 0
 +    private var idleSeen = 0
 +    private var memberCount = 0
++    private var seenAt = 0L
++    private var seenShown = 0L
++
++    // The battle's pages on its bottom screen, as the picture shows them
++    private var commandsSeen = false // in this battle
++    private var pageWanted = 0L // chosen in the menu, not there yet
++    private var pageShown = false
++    private var strangeSince = 0L // a page that has no HD version, since
++    private var dismissed = false // the player closed its window
 +
 +    // The X menu: ours over the game's (which is read behind it), then the page chosen there with
 +    // both screens side by side, until the menu or the field is back
@@ -8063,11 +8632,73 @@ index 0000000..f67f793
 +    /** The texts of the game's message boxes, the last to change first. */
 +    fun messages(texts: List<AlizeMessage.Source>) {
 +        said = texts
++        texts.forEach { if (it.age < 20000L) menu.heard(it.raw) }
 +        if (!menu.inBattle) battleAt = 0L
 +        else texts.firstOrNull { menu.asks(it.raw) }?.let { battleAt = it.at }
 +    }
 +
++    /** Shows the HD version of the battle's page, or the game's own when there is none. */
++    private fun battlePage(now: AlizePlates.Seen) {
++        if (!plates.early || !menu.inBattle || !hdBattle || mode != MODE_WINDOW) {
++            pages.show(AlizePages.NONE, emptyList(), false)
++            pageShown = false
++            strangeSince = 0L
++            return
++        }
++        if (!now.fresh) return
++        val time = SystemClock.uptimeMillis()
++        val team = if (now.page == AlizePages.TEAM) {
++            pages.inPlace(now.slots, menu.team, menu::gameWidth)
++        } else {
++            null
++        }
++        if (now.page != AlizePages.NONE && (now.page != AlizePages.TEAM || team != null)) {
++            closeAuto()
++            dismissed = false
++            pageWanted = 0L
++            strangeSince = 0L
++            pageShown = true
++            pages.show(now.page, team.orEmpty(), now.last)
++            return
++        }
++        pages.show(AlizePages.NONE, emptyList(), false)
++        val menuUp = gamePage != AlizeBattleMenu.NONE
++        if (now.idle || now.dark || now.nav || menuUp) {
++            if (menuUp && pageWanted != 0L && time - pageWanted < 1500L) return
++            if (!now.dark) closeAuto()
++            dismissed = false
++            pageWanted = 0L
++            strangeSince = 0L
++            pageShown = false
++            return
++        }
++        val expected = pageWanted != 0L || pageShown
++        val inFight = now.own != null || now.foe != null || now.frame != null
++        if (!commandsSeen || dismissed || open || !(expected || inFight)) {
++            if (!open) strangeSince = 0L
++            return
++        }
++        if (strangeSince == 0L) {
++            strangeSince = time
++        } else if (time - strangeSince > (if (expected) 450L else 800L)) {
++            AlizePlates.note("page without HD")
++            pageWanted = 0L
++            strangeSince = 0L
++            openSub()
++        }
++    }
++
++    private fun closeAuto() {
++        if (!open || !sub || !subAuto) return
++        window.release()
++        open = false
++        sub = false
++        place()
++    }
++
 +    private fun seen(now: AlizePlates.Seen) {
++        seenAt = SystemClock.uptimeMillis()
++        seenShown = NativeLibrary.eyesShown()
 +        if (now.fresh) {
 +            navSeen = if (now.nav) navSeen + 1 else 0
 +            idleSeen = if (now.idle) idleSeen + 1 else 0
@@ -8089,6 +8720,7 @@ index 0000000..f67f793
 +        ownPlate = now.own
 +        foePlate = now.foe
 +        menu.platesSeen(now.own, now.foe)
++        battlePage(now)
 +        showCards()
 +        when {
 +            now.band != null -> {
@@ -8274,6 +8906,8 @@ index 0000000..f67f793
 +        parent.addView(curtain, ViewGroup.LayoutParams(1, 1))
 +        menu.visibility = View.GONE
 +        parent.addView(menu, ViewGroup.LayoutParams(1, 1))
++        pages.visibility = View.GONE
++        parent.addView(pages, ViewGroup.LayoutParams(1, 1))
 +        dock.visibility = View.GONE
 +        parent.addView(dock, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(button, ViewGroup.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)))
@@ -8286,6 +8920,7 @@ index 0000000..f67f793
 +        plates.run(false)
 +        parent.removeView(texts)
 +        parent.removeView(dock)
++        parent.removeView(pages)
 +        parent.removeView(curtain)
 +        title?.let { parent.removeView(it) }
 +        title = null
@@ -8304,6 +8939,7 @@ index 0000000..f67f793
 +            return
 +        }
 +        window.release()
++        if (open && subAuto) dismissed = true
 +        open = !open
 +        // With the menus on the game, the bottom screen opens large and bare, only on demand
 +        sub = open && hdBattle
@@ -8314,6 +8950,10 @@ index 0000000..f67f793
 +    }
 +
 +    private fun openGamePage() {
++        if (plates.early) { // its HD version comes with the picture of it
++            pageWanted = SystemClock.uptimeMillis()
++            return
++        }
 +        // After the tap that opens that page is over: moving the screen would move the touch
 +        menu.postDelayed({ openSub() }, 180L)
 +    }
@@ -8342,8 +8982,19 @@ index 0000000..f67f793
 +        val members = if (away) emptyList() else team
 +        val foes = if (away) emptyList() else others
 +        gamePage = page
++        if (members.isEmpty()) commandsSeen = false
++        else if (page != AlizeBattleMenu.NONE) commandsSeen = true
++        // Whatever the reason: what was seen must not outlive the pictures it was seen in
++        if (plates.works && SystemClock.uptimeMillis() - seenAt > 700L &&
++            NativeLibrary.eyesShown() - seenShown > 20L
++        ) {
++            seenAt = SystemClock.uptimeMillis()
++            seenShown = NativeLibrary.eyesShown()
++            plates.again()
++        }
 +        menu.said = said.firstOrNull { it.at == battleAt }?.raw.orEmpty()
 +        val fainted = menu.update(page, members, foes)
++        pages.track(members, menu.known?.key)
 +        plates.battle = members.isNotEmpty()
 +        if (members.isNotEmpty() && page == AlizeBattleMenu.COMMANDS && gamePageBefore != page) {
 +            prefs.edit().putString(PREF_TEAM, menu.teamLine()).apply()
@@ -8367,7 +9018,7 @@ index 0000000..f67f793
 +                sub = false
 +                place()
 +            }
-+        } else if (fainted) {
++        } else if (fainted && !plates.early) {
 +            // The game asks who comes next on its bottom screen
 +            menu.postDelayed({
 +                if (!open && gamePage == AlizeBattleMenu.NONE && menu.signature != 17) openSub()
@@ -8430,7 +9081,7 @@ index 0000000..f67f793
 +        }
 +        if (button in held) return true
 +        if (button !in passed && ((menu.active && menu.onButton(button)) ||
-+                (dock.ready && dock.onButton(button)))
++                (pages.ready && pages.onButton(button)) || (dock.ready && dock.onButton(button)))
 +        ) {
 +            held.add(button)
 +            return true
@@ -8504,6 +9155,16 @@ index 0000000..f67f793
 +        resize(dock, (400f * unit).toInt(), (240f * unit).toInt())
 +        dock.x = surface.left + (w - 400f * unit) / 2
 +        dock.y = surface.top + (h - 240f * unit) / 2
++        // Beside the pad's buttons, not over them
++        val controls = parent.findViewById<View>(R.id.surface_input_overlay) as? InputOverlay
++        val faces = controls?.facesLeft()?.let {
++            (it + controls.left - surface.left - (w - 400f * unit) / 2) / unit - 5f - AlizeDock.WIDTH
++        }
++        dock.side = if (faces != null && faces > 130f) minOf(faces, AlizeDock.LEFT) else AlizeDock.LEFT
++        pages.visibility = if (hdBattle && usable && !open && !pagesOpen) View.VISIBLE else View.GONE
++        resize(pages, (400f * unit).toInt(), (240f * unit).toInt())
++        pages.x = dock.x
++        pages.y = dock.y
 +        resize(
 +            menu,
 +            ((AlizeBattleMenu.RIGHT - AlizeBattleMenu.LEFT) * unit).toInt(),
@@ -8815,6 +9476,13 @@ index 0000000..f67f793
 +            val dock = current?.dock
 +            if (axis == NativeLibrary.ButtonType.STICK_LEFT && dock != null && dock.ready) {
 +                dock.onStick(y)
++                return NativeLibrary.onGamePadMoveEvent(device, axis, 0f, 0f)
++            }
++            val pages = current?.pages
++            if (axis == NativeLibrary.ButtonType.STICK_LEFT && pages != null && pages.ready &&
++                menu?.active != true
++            ) {
++                pages.onStick(x, y)
 +                return NativeLibrary.onGamePadMoveEvent(device, axis, 0f, 0f)
 +            }
 +            if (axis == NativeLibrary.ButtonType.STICK_LEFT && menu != null && menu.active) {
@@ -9425,10 +10093,22 @@ index 0000000..9cf7789
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-index 6c4c063..b97ed06 100644
+index 6c4c063..afb39e1 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
-@@ -92,9 +92,13 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -44,6 +44,11 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+     SurfaceView(context, attrs),
+     OnTouchListener {
+     private val overlayButtons: MutableSet<InputOverlayDrawableButton> = HashSet()
++
++    /** Alizé: where A, B, X and Y begin, from the left; null when they aren't on screen. */
++    fun facesLeft(): Int? = overlayButtons.filter {
++        it.id in NativeLibrary.ButtonType.BUTTON_A..NativeLibrary.ButtonType.BUTTON_Y && it.bounds.width() > 0
++    }.minOfOrNull { it.bounds.left }
+     private val overlayDpads: MutableSet<InputOverlayDrawableDpad> = HashSet()
+     private val overlayJoysticks: MutableSet<InputOverlayDrawableJoystick> = HashSet()
+     private var isInEditMode = false
+@@ -92,9 +97,13 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
      }
  
      fun drawControls(canvas: Canvas) {
@@ -9442,7 +10122,7 @@ index 6c4c063..b97ed06 100644
      }
  
      /** Stars Deluxe: the buttons also drawn above the HD menus ("On-screen controls over menus"). */
-@@ -103,6 +107,10 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -103,6 +112,10 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              EmulationMenuSettings.controlsOverMenus
  
      private fun swapScreen() {
@@ -9453,7 +10133,7 @@ index 6c4c063..b97ed06 100644
          val isEnabled = !EmulationMenuSettings.swapScreens
          EmulationMenuSettings.swapScreens = isEnabled
          NativeLibrary.swapScreens(
-@@ -182,7 +190,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -182,7 +195,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
  
              val hasActiveOverlay = hasActiveButtons || hasActiveDpad || hasActiveJoystick
  
@@ -9464,7 +10144,7 @@ index 6c4c063..b97ed06 100644
                  if (isActionMove) {
                      NativeLibrary.onTouchMoved(xPosition.toFloat(), yPosition.toFloat())
                      continue
-@@ -219,7 +229,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -219,7 +234,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                          ComboHelper.comboActivate(button.status)
                      }
  
@@ -9473,7 +10153,7 @@ index 6c4c063..b97ed06 100644
                          NativeLibrary.TOUCHSCREEN_DEVICE,
                          button.id,
                          button.status
-@@ -243,22 +253,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -243,22 +258,22 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                      }
                      anyOverlayStateChanged = true
  
@@ -9500,7 +10180,7 @@ index 6c4c063..b97ed06 100644
                          NativeLibrary.TOUCHSCREEN_DEVICE,
                          dpad.rightId,
                          dpad.rightStatus
-@@ -282,7 +292,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -282,7 +297,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                      anyOverlayStateChanged = true
  
                      val axisID = joystick.joystickId
@@ -9509,7 +10189,7 @@ index 6c4c063..b97ed06 100644
                          NativeLibrary.TOUCHSCREEN_DEVICE,
                          axisID,
                          joystick.xAxis,
-@@ -297,7 +307,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -297,7 +312,7 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
                  invalidate()
              }
  
@@ -9518,7 +10198,7 @@ index 6c4c063..b97ed06 100644
                  isActionDown &&
                  !anyOverlayStateChanged
              ) {
-@@ -446,8 +456,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -446,8 +461,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9529,7 +10209,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_A,
                      orientation
                  )
-@@ -457,8 +467,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -457,8 +472,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9540,7 +10220,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_B,
                      orientation
                  )
-@@ -468,8 +478,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -468,8 +483,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9551,7 +10231,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_X,
                      orientation
                  )
-@@ -479,8 +489,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -479,8 +494,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9562,7 +10242,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_Y,
                      orientation
                  )
-@@ -490,8 +500,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -490,8 +505,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9573,7 +10253,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.TRIGGER_L,
                      orientation
                  )
-@@ -501,8 +511,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -501,8 +516,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9584,7 +10264,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.TRIGGER_R,
                      orientation
                  )
-@@ -512,8 +522,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -512,8 +527,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9595,7 +10275,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_ZL,
                      orientation
                  )
-@@ -523,8 +533,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -523,8 +538,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9606,7 +10286,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_ZR,
                      orientation
                  )
-@@ -534,8 +544,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -534,8 +549,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9617,7 +10297,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_START,
                      orientation
                  )
-@@ -545,8 +555,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -545,8 +560,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9628,7 +10308,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_SELECT,
                      orientation
                  )
-@@ -556,9 +566,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -556,9 +571,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayDpads.add(
                  initializeOverlayDpad(
                      context,
@@ -9641,7 +10321,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.DPAD_UP,
                      NativeLibrary.ButtonType.DPAD_DOWN,
                      NativeLibrary.ButtonType.DPAD_LEFT,
-@@ -571,9 +581,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -571,9 +586,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayJoysticks.add(
                  initializeOverlayJoystick(
                      context,
@@ -9654,7 +10334,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.STICK_LEFT,
                      orientation
                  )
-@@ -583,9 +593,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -583,9 +598,9 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayJoysticks.add(
                  initializeOverlayJoystick(
                      context,
@@ -9667,7 +10347,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.STICK_C,
                      orientation
                  )
-@@ -595,8 +605,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -595,8 +610,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9678,7 +10358,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_HOME,
                      orientation
                  )
-@@ -607,8 +617,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -607,8 +622,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9689,7 +10369,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_SWAP,
                      orientation
                  )
-@@ -619,8 +629,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -619,8 +634,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -9700,7 +10380,7 @@ index 6c4c063..b97ed06 100644
                      NativeLibrary.ButtonType.BUTTON_TURBO,
                      orientation
                  )
-@@ -631,8 +641,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
+@@ -631,8 +646,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) :
              overlayButtons.add(
                  initializeOverlayButton(
                      context,
@@ -25538,10 +26218,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..3517757
+index 0000000..8339b4c
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,109 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -25640,6 +26320,16 @@ index 0000000..3517757
 +    <string name="alize_title_going">C\'est parti…</string>
 +    <string name="alize_title_help">X : menu   ·   B : retour ou courir\nL + R : affiche l\'écran du bas\nCroix ou stick, puis A : choisir en combat\nTu peux aussi tout toucher au doigt</string>
 +    <string name="alize_title_ruby">Pokémon Rubis Oméga</string>
++    <string name="alize_page_send">Envoyer au combat</string>
++    <string name="alize_page_heal">Soigner</string>
++    <string name="alize_page_summary">Résumé</string>
++    <string name="alize_page_moves">Capacités</string>
++    <string name="alize_page_hp">Soins PV/PP</string>
++    <string name="alize_page_balls">Balls</string>
++    <string name="alize_page_status">Soins statut</string>
++    <string name="alize_page_battle">Objets combat</string>
++    <string name="alize_page_last">Dernier objet utilisé</string>
++    <string name="alize_page_out">Au combat</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..184a6dc 100644
@@ -25717,10 +26407,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..8c04cf2
+index 0000000..2245487
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,109 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -25819,6 +26509,16 @@ index 0000000..8c04cf2
 +    <string name="alize_title_going">Here we go…</string>
 +    <string name="alize_title_help">X: menu   ·   B: back, or run\nL + R: shows the bottom screen\nD-pad or stick, then A: choose in battle\nYou can also touch everything</string>
 +    <string name="alize_title_ruby">Pokémon Omega Ruby</string>
++    <string name="alize_page_send">Send into battle</string>
++    <string name="alize_page_heal">Heal</string>
++    <string name="alize_page_summary">Summary</string>
++    <string name="alize_page_moves">Moves</string>
++    <string name="alize_page_hp">HP/PP</string>
++    <string name="alize_page_balls">Balls</string>
++    <string name="alize_page_status">Status</string>
++    <string name="alize_page_battle">Battle items</string>
++    <string name="alize_page_last">Last item used</string>
++    <string name="alize_page_out">In battle</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..5efee6b 100644
