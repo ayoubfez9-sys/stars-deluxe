@@ -32070,10 +32070,10 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..aeffd05 100644
+index 8cb95dd..e04bf26 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-@@ -241,6 +241,120 @@ object NativeLibrary {
+@@ -241,6 +241,123 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -32120,6 +32120,9 @@ index 8cb95dd..aeffd05 100644
 +
 +    /** Whether the game may write in other letters than the Latin ones. */
 +    external fun gameAllScripts(all: Boolean)
++
++    /** Alizé: the saved game in a few numbers, "" without one, "?" when not understood. */
++    external fun gameSave(titleId: Long): String
 +
 +    /** Reads one of the game's pictures out of [every]. */
 +    external fun eyesPace(every: Int)
@@ -39128,10 +39131,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..307a188
+index 0000000..4f82b67
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1475 @@
+@@ -0,0 +1,1476 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -39562,6 +39565,7 @@ index 0000000..307a188
 +
 +    /** Shows the HD version of the battle's page, or the game's own when there is none. */
 +    private fun battlePage(now: AlizePlates.Seen) {
++        title?.seen(now)
 +        if (!plates.early || !hdBattle || mode != MODE_WINDOW || !gameStarted || title != null) {
 +            pages.show(AlizePages.NONE, emptyList(), false)
 +            pageShown = false
@@ -39771,7 +39775,7 @@ index 0000000..307a188
 +        if (startedAt != 0L && now - startedAt > 40000L) titleDone = true
 +        if (titleDone || surface.width <= surface.height) return
 +        val sound = music ?: return
-+        title = AlizeTitle(parent.context, menu, gameName, prefs.getString(PREF_TEAM, "").orEmpty(), sound) {
++        title = AlizeTitle(parent.context, menu, gameName, sound) {
 +            title?.let { parent.removeView(it) }
 +            title = null
 +            titleDone = true
@@ -41810,10 +41814,10 @@ index 0000000..d711cb4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
 new file mode 100644
-index 0000000..5761c8b
+index 0000000..b4577a1
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeTitle.kt
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,532 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41826,6 +41830,7 @@ index 0000000..5761c8b
 +import android.graphics.Color
 +import android.graphics.LinearGradient
 +import android.graphics.Paint
++import android.graphics.Path
 +import android.graphics.RectF
 +import android.graphics.Shader
 +import android.os.SystemClock
@@ -41835,38 +41840,65 @@ index 0000000..5761c8b
 +import android.view.ViewGroup
 +import android.widget.FrameLayout
 +import androidx.core.graphics.ColorUtils
++import java.text.DateFormat
++import java.util.Calendar
++import kotlin.concurrent.thread
 +import kotlin.math.sin
 +import org.citra.citra_emu.NativeLibrary
 +import org.citra.citra_emu.R
 +import org.citra.citra_emu.utils.EmulationMenuSettings
++import org.citra.citra_emu.utils.TurboHelper
 +
 +/**
-+ * Our own opening page, up from the moment the game is chosen, in place of the loading card.
-+ * With its own music: bubbles gather in the deep sea, the logo lands in a burst of light and
-+ * sapphire, then goes aside for the last team seen and a small menu. "Play" goes on to the
-+ * game's own menu, pressing Start through its opening. Original artwork and music throughout.
++ * Our own opening, up from the moment the game is chosen until the player is back in it: the game's
++ * own opening, title and first menu are never seen.
++ *   1. with its own music, the logo lands in a burst of light and sapphire, and waits for a press;
++ *   2. the logo goes aside for the saved game, read from its file, and its team;
++ *   3. "Continue" goes through the game's own screens underneath, quickly, and this page only
++ *      leaves once the field is there.
++ * Original artwork and music throughout.
 + */
 +@SuppressLint("ViewConstructor")
 +class AlizeTitle(
 +    context: Context,
 +    private val menu: AlizeBattleMenu,
 +    private val game: Int,
-+    private val team: String,
 +    private val music: StarsTitleMusic,
 +    private val gone: () -> Unit
 +) : FrameLayout(context) {
++    private class Mate(val name: String, val level: Int, val hp: Float)
++
++    private class Save(
++        val name: String, val badges: Int, val played: String, val caught: Int, val saved: String, val team: List<Mate>
++    )
++
 +    private val front = Front(context)
 +    private var cursor = 0
 +    private var help = false
 +    private var pressed = -1
 +    private var leavingAt = 0L
 +    private var stickHeld = false
-+    private val scene = StarsTitle(context, if (game == R.string.alize_title_ruby) StarsTitle.Tone.DUSK else StarsTitle.Tone.SEA)
++    private val scene = StarsTitle(
++        context, if (game == R.string.alize_title_ruby) StarsTitle.Tone.DUSK else StarsTitle.Tone.SEA
++    ).apply {
++        prompt = context.getString(R.string.alize_title_prompt)
++        starting = ""
++        startingBright = 1.9f
++    }
 +    private val still = !ValueAnimator.areAnimatorsEnabled()
 +    private var createdAt = 0L // the first picture of this page
 +    private var began = 0L // when the opening started, with its music
-+    private var waiting = false // "Play" was chosen before the game was there
++    private var openedAt = 0L // when the menu was asked for
++    private var enteringAt = 0L // when the game was
 +    private var fadeAt = Long.MAX_VALUE
++    @Volatile private var save: Save? = null
++    private val levelText = context.getString(R.string.alize_title_level)
++
++    // On the way through the game's own screens
++    private var firstPress = 0L
++    private var presses = 0
++    private var fieldSince = 0L
++    private var closed = false // its screens are black, or the field is there: no press now
 +
 +    /** What the game is doing while it loads, as "120/900". */
 +    var loading = ""
@@ -41876,8 +41908,45 @@ index 0000000..5761c8b
 +        set(value) {
 +            if (field != 0L) return
 +            field = value
-+            if (waiting) play()
++            if (enteringAt != 0L) enter()
 +        }
++
++    init {
++        val all = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
++        addView(front, all)
++        elevation = 24f * resources.displayMetrics.density // over the loading card
++        isClickable = true
++        val id = if (game == R.string.alize_title_ruby) 0x000400000011C400L else 0x000400000011C500L
++        thread(name = "AlizeSave") { // its folder may not be known yet
++            for (i in 0 until 12) {
++                val text = try {
++                    NativeLibrary.gameSave(id)
++                } catch (e: Exception) {
++                    "?"
++                }
++                save = read(text)
++                if (save != null || text == "?") break
++                Thread.sleep(500L)
++            }
++        }
++    }
++
++    private fun read(text: String): Save? {
++        val lines = text.split('\n').map { it.split('\t') }
++        val a = lines[0]
++        if (a.size < 12) return null
++        val v = a.drop(1).map { it.toIntOrNull() ?: 0 }
++        val day = if (v[6] == 0) "" else {
++            val at = Calendar.getInstance().apply { set(v[6], v[7] - 1, v[8], v[9], v[10]) }
++            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(at.time)
++        }
++        return Save(
++            a[0], v[1], "%d h %02d".format(v[2], v[3]), v[4], day,
++            lines.drop(1).filter { it.size >= 5 }.map {
++                Mate(it[0], it[2].toIntOrNull() ?: 0, (it[3].toFloatOrNull() ?: 0f) / (it[4].toFloatOrNull() ?: 1f).coerceAtLeast(1f))
++            }
++        )
++    }
 +
 +    /** Milliseconds into the opening. */
 +    private fun clock(): Long {
@@ -41885,38 +41954,47 @@ index 0000000..5761c8b
 +        if (createdAt == 0L) createdAt = now
 +        if (began == 0L) {
 +            // The star waits for its music, though not for long
-+            if (still) began = now - MENU_AT * 10
++            if (still) began = now - PROMPT_AT * 10
 +            else if (music.ready || now - createdAt > 2500L) began = now - HELD
 +            else return HELD
 +        }
 +        return now - began
 +    }
 +
-+    /** A press during the opening goes straight to the menu. */
-+    private fun skipped(): Boolean {
-+        val s = clock()
-+        if (s >= MENU_AT) return false
-+        if (began != 0L && s < ASIDE_AT) began -= ASIDE_AT - s
-+        return true
++    private val busy get() = leavingAt != 0L || enteringAt != 0L
++
++    /** A press before the menu is there opens it. */
++    private fun opened(): Boolean {
++        val now = SystemClock.uptimeMillis()
++        if (openedAt != 0L) return now - openedAt >= MENU_AFTER
++        if (clock() < LANDED_AT) return false // the logo first
++        openedAt = now
++        feel()
++        return false
 +    }
 +
-+    init {
-+        val all = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-+        addView(front, all)
-+        elevation = 24f * resources.displayMetrics.density // over the loading card
-+        isClickable = true
++    /** The game does not get there: it is shown as it is, if the player asks or after a while. */
++    private fun rescued(): Boolean {
++        if (leavingAt != 0L || firstPress == 0L || SystemClock.uptimeMillis() - firstPress < 15000L) return false
++        leave(0L)
++        return true
 +    }
 +
 +    override fun onDetachedFromWindow() {
 +        music.finish() // however this page went away
++        if (firstPress != 0L) TurboHelper.reloadTurbo(false)
 +        super.onDetachedFromWindow()
 +    }
 +
 +    fun onButton(button: Int): Boolean {
-+        if (leavingAt != 0L || waiting || skipped()) return true
++        if (busy) {
++            rescued()
++            return true
++        }
++        if (!opened()) return true
 +        when (button) {
-+            NativeLibrary.ButtonType.DPAD_UP -> move(-1)
-+            NativeLibrary.ButtonType.DPAD_DOWN -> move(1)
++            NativeLibrary.ButtonType.DPAD_UP, NativeLibrary.ButtonType.DPAD_LEFT -> move(-1)
++            NativeLibrary.ButtonType.DPAD_DOWN, NativeLibrary.ButtonType.DPAD_RIGHT -> move(1)
 +            NativeLibrary.ButtonType.BUTTON_A -> pick(cursor)
 +            NativeLibrary.ButtonType.BUTTON_START -> pick(0)
 +            NativeLibrary.ButtonType.BUTTON_B -> help = false
@@ -41927,7 +42005,7 @@ index 0000000..5761c8b
 +
 +    fun onStick(y: Float) {
 +        if (kotlin.math.abs(y) < 0.35f) stickHeld = false
-+        if (stickHeld || kotlin.math.abs(y) < 0.6f || leavingAt != 0L || waiting) return
++        if (stickHeld || kotlin.math.abs(y) < 0.6f || busy || openedAt == 0L) return
 +        stickHeld = true
 +        move(if (y > 0) 1 else -1)
 +    }
@@ -41937,7 +42015,7 @@ index 0000000..5761c8b
 +    }
 +
 +    private fun move(by: Int) {
-+        cursor = (cursor + by + NAMES.size) % NAMES.size
++        cursor = (cursor + by + PLACES) % PLACES
 +        feel()
 +        front.invalidate()
 +    }
@@ -41946,28 +42024,71 @@ index 0000000..5761c8b
 +        cursor = i
 +        feel()
 +        when (i) {
-+            0 -> play()
++            0 -> {
++                help = false
++                enteringAt = SystemClock.uptimeMillis()
++                scene.starting = context.getString(if (save != null) R.string.alize_title_resume else R.string.alize_title_going)
++                if (readyAt != 0L) enter()
++            }
 +            1 -> help = !help
-+            else -> leave(0L) // the loading card, if the game is not there yet
++            else -> leave(0L)
 +        }
 +        front.invalidate()
 +    }
 +
-+    private fun play() {
-+        if (readyAt == 0L) {
-+            waiting = true
++    private fun enter() {
++        if (firstPress != 0L) return
++        val now = SystemClock.uptimeMillis()
++        val first = (readyAt + 1500L - now).coerceIn(0L, 1500L) // it hears nothing at first
++        firstPress = now + first
++        if (save == null) {
++            // A new game, or a save not understood: only to the game's own menu
++            for (at in longArrayOf(0L, 1000L, 2000L)) {
++                postDelayed({ if (isAttachedToWindow) press(NativeLibrary.ButtonType.BUTTON_START) }, first + at)
++            }
++            postDelayed({ if (isAttachedToWindow) leave(0L) }, first + 2600L)
 +            return
 +        }
-+        waiting = false
-+        // The game wants one press for its opening and one on its title; it hears none at first
-+        val first = (readyAt + 3500L - SystemClock.uptimeMillis()).coerceIn(0L, 3500L)
-+        for (at in longArrayOf(0L, 1000L, 2000L)) postDelayed({ if (isAttachedToWindow) start() }, first + at)
-+        leave(first + 2500L)
++        NativeLibrary.setTemporaryFrameLimit(300.0) // nobody sees or hears it meanwhile
++        postDelayed(through, first)
 +    }
 +
-+    private fun start() {
++    // Start for the opening and the title, A for "Continue", until the field is there
++    private val through = object : Runnable {
++        override fun run() {
++            if (!isAttachedToWindow || leavingAt != 0L) return
++            if (SystemClock.uptimeMillis() - firstPress > 45000L) {
++                leave(0L)
++                return
++            }
++            if (!closed) {
++                press(if (presses % 2 == 0) NativeLibrary.ButtonType.BUTTON_START else NativeLibrary.ButtonType.BUTTON_A)
++                presses++
++            }
++            postDelayed(this, 620L)
++        }
++    }
++
++    /** With each picture of the game, under this page. */
++    fun seen(now: AlizePlates.Seen) {
++        val field = now.nav || now.field
++        closed = now.black || field
++        if (firstPress == 0L || save == null || leavingAt != 0L) return
++        val time = SystemClock.uptimeMillis()
++        if (!field || now.black || presses < 2) {
++            fieldSince = 0L
++            return
++        }
++        if (fieldSince == 0L) {
++            fieldSince = time
++            TurboHelper.reloadTurbo(false) // at its own speed again before it is seen
++        } else if (time - fieldSince > 450L) {
++            leave(450L)
++        }
++    }
++
++    private fun press(key: Int) {
 +        val pad = NativeLibrary.TOUCHSCREEN_DEVICE
-+        val key = NativeLibrary.ButtonType.BUTTON_START
 +        NativeLibrary.onGamePadEvent(pad, key, NativeLibrary.ButtonState.PRESSED)
 +        postDelayed({
 +            NativeLibrary.onGamePadEvent(pad, key, NativeLibrary.ButtonState.RELEASED)
@@ -41977,123 +42098,226 @@ index 0000000..5761c8b
 +    private fun leave(after: Long) {
 +        if (leavingAt != 0L) return
 +        leavingAt = SystemClock.uptimeMillis()
-+        fadeAt = leavingAt + (after - 400L).coerceAtLeast(0L) // the music holds a moment, then fades
-+        animate().alpha(0f).setStartDelay(after).setDuration(420L).withEndAction(gone).start()
++        fadeAt = leavingAt
++        if (firstPress != 0L) TurboHelper.reloadTurbo(false)
++        animate().alpha(0f).setStartDelay(after).setDuration(600L).withEndAction(gone).start()
 +    }
 +
 +    private inner class Front(context: Context) : View(context) {
 +        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 +        private val box = RectF()
++        private val stone = Path()
++
 +        private val across get() = width / (height / 240f)
 +
++        /** 0: the saved game; 1 and 2: the buttons under it. */
 +        private fun place(i: Int, out: RectF) {
 +            val right = across - 34f
-+            out.set(right - 132f, 82f + i * 40f, right, 114f + i * 40f)
++            val wide = (right - 230f).coerceIn(150f, 206f)
++            val left = right - wide
++            when (i) {
++                0 -> out.set(left, 22f, right, 158f)
++                1 -> out.set(left, 170f, left + wide * 0.47f, 196f)
++                else -> out.set(right - wide * 0.5f, 170f, right, 196f)
++            }
 +        }
++
++        private fun soft(x: Float) = x.coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) * (1f - it) }
 +
 +        override fun onDraw(canvas: Canvas) {
 +            if (height == 0) return
 +            val s = clock()
 +            val now = SystemClock.uptimeMillis()
 +            music.update(began != 0L && now < fadeAt, false)
-+            val leaving = if (leavingAt == 0L) -1L else now - leavingAt
++            val open = if (openedAt == 0L) 0f else ((now - openedAt) / 900f).coerceIn(0f, 1f)
++            val back = if (enteringAt == 0L) 0f else ((now - enteringAt) / 900f).coerceIn(0f, 1f)
 +            scene.paint(
-+                canvas, width.toFloat(), height.toFloat(), now % 3_600_000L, s, leaving, 1f, card = true,
-+                aside = ((s - ASIDE_AT) / 900f).coerceIn(0f, 1f), awake = now - createdAt
++                canvas, width.toFloat(), height.toFloat(), now % 3_600_000L, s,
++                if (leavingAt == 0L) -1L else now - leavingAt, 1f,
++                promptIn = if (openedAt == 0L) 1f else 0f, aside = open * (1f - back), awake = now - createdAt
 +            )
-+            val t = (s - MENU_AT) / 1000f
 +            val unit = height / 240f
-+            val w = across
 +            canvas.save()
 +            canvas.scale(unit, unit)
 +            paint.style = Paint.Style.FILL
++            // The ribbon and the team come from the left, the saved game from the right; and leave there
++            val t = if (openedAt == 0L) -1f else (now - openedAt - MENU_AFTER) / 1000f
++            val out = if (enteringAt == 0L) 0f else ((now - enteringAt) / 420f).coerceIn(0f, 1f).let { it * it }
++            if (t > 0f && out < 1f) {
++                left(canvas, t, out)
++                right(canvas, t, out)
++            }
++            if (readyAt == 0L && s > LANDED_AT) { // the game is still loading, underneath
++                val dots = ".".repeat(1 + ((now / 500L) % 3).toInt())
++                menu.write(
++                    canvas, context.getString(R.string.alize_title_loading) + dots + (if (loading.isEmpty()) "" else "  $loading"),
++                    12f, 226f, 7.6f, 200f, 0xA0041628.toInt(), 0xC0D8F4FF.toInt()
++                )
++            }
++            canvas.restore()
++            // As smooth as the screen can while things fly; quieter once it only floats
++            val calm = s > 3500L && (openedAt == 0L || now - openedAt > 2500L) && leavingAt == 0L
++            if (calm) postInvalidateDelayed(14L) else postInvalidateOnAnimation()
++        }
 +
-+            // The ribbon comes from the left, the menu from the right
-+            val rise = (1f - (t / 0.5f).coerceIn(0f, 1f)).let { it * it * it }
++        private fun left(canvas: Canvas, t: Float, out: Float) {
 +            canvas.save()
-+            canvas.translate(-240f * rise, 0f)
++            canvas.translate(-250f * (1f - soft(t / 0.5f) + out), 0f)
 +            // The game, on a ribbon of its own
-+            val name = context.getString(game)
 +            box.set(40f, 126f, 208f, 149f)
 +            paint.shader = LinearGradient(
 +                40f, 0f, 208f, 0f, intArrayOf(0xF01450B4.toInt(), 0xE02A8CEB.toInt(), 0x002A8CEB), floatArrayOf(0f, 0.55f, 1f),
 +                Shader.TileMode.CLAMP
 +            )
++            paint.color = Color.WHITE
 +            canvas.drawRoundRect(box, 11.5f, 11.5f, paint)
 +            paint.shader = null
-+            paint.color = AlizeBattleMenu.GOLD
-+            canvas.save() // a small cut stone before it
-+            canvas.rotate(45f, 53f, 137.5f)
-+            canvas.drawRoundRect(48.6f, 133.1f, 57.4f, 141.9f, 1.4f, 1.4f, paint)
-+            paint.color = 0xFF1B63D6.toInt()
-+            canvas.drawRect(50.2f, 134.7f, 55.8f, 140.3f, paint)
-+            paint.color = 0xFF9FDCFF.toInt()
-+            canvas.drawRect(50.2f, 134.7f, 53f, 137.5f, paint)
++            jewel(canvas, 53f, 137.5f, 6.4f, 0xFF1B63D6.toInt(), true)
++            menu.write(canvas, context.getString(game), 65f, 143.4f, 16f, 140f, 0xFF061A4A.toInt())
 +            canvas.restore()
-+            paint.color = Color.WHITE
-+            menu.write(canvas, name, 65f, 143.4f, 16f, 140f, 0xFF061A4A.toInt())
-+            if (team.isNotEmpty()) {
-+                menu.write(
-+                    canvas, context.getString(R.string.alize_title_team, team), 42f, 164f, 9.6f, 190f,
-+                    0xC0041628.toInt(), 0xFFFFE2A6.toInt()
-+                )
-+            }
-+            canvas.restore()
-+            if (readyAt == 0L && t > -1f) { // the game is still loading, underneath
-+                val dots = ".".repeat(1 + ((now / 500L) % 3).toInt())
-+                menu.write(
-+                    canvas, context.getString(R.string.alize_title_loading) + dots + (if (loading.isEmpty()) "" else "  $loading"),
-+                    42f, 228f, 8.4f, 200f, 0xA0041628.toInt(), 0xE0D8F4FF.toInt()
-+                )
-+            }
 +
-+            if (help) {
-+                val left = w - 34f - 176f
-+                box.set(left, 20f, w - 34f, 74f)
-+                paint.color = 0xD80A2540.toInt()
-+                canvas.drawRoundRect(box, 11f, 11f, paint)
-+                context.getString(R.string.alize_title_help).split('\n').forEachIndexed { i, line ->
-+                    menu.write(canvas, line, left + 10f, 34f + i * 12f, 8.8f, 158f, 0)
++            // The team, as it was saved
++            save?.team?.forEachIndexed { i, mate ->
++                val come = soft((t - 0.12f - i * 0.06f) / 0.45f)
++                val x = 40f + (i % 2) * 90f - 250f * (1f - come + out)
++                val y = 156f + (i / 2) * 21.5f
++                box.set(x, y, x + 86f, y + 18.5f)
++                paint.color = 0xB4082C5E.toInt()
++                canvas.drawRoundRect(box, 6f, 6f, paint)
++                paint.style = Paint.Style.STROKE
++                paint.strokeWidth = 0.7f
++                paint.color = 0x70BFEFFF
++                canvas.drawRoundRect(box, 6f, 6f, paint)
++                paint.style = Paint.Style.FILL
++                menu.write(canvas, mate.name, x + 6f, y + 9.6f, 8.6f, 50f, 0)
++                menu.write(canvas, levelText.format(mate.level), x + 80f, y + 9.4f, 7.2f, 28f, 0, 0xFFFFE2A6.toInt(), Paint.Align.RIGHT)
++                paint.color = 0xA0041628.toInt()
++                canvas.drawRoundRect(x + 6f, y + 12.6f, x + 80f, y + 15.4f, 1.4f, 1.4f, paint)
++                if (mate.hp > 0f) {
++                    paint.color = if (mate.hp > 0.5f) 0xFF4BE08A.toInt() else if (mate.hp > 0.2f) 0xFFFFC93C.toInt() else 0xFFFF5A5A.toInt()
++                    canvas.drawRoundRect(x + 6f, y + 12.6f, x + 6f + (74f * mate.hp.coerceAtMost(1f)).coerceAtLeast(2.8f), y + 15.4f, 1.4f, 1.4f, paint)
 +                }
 +            }
-+            for (i in NAMES.indices) {
-+                place(i, box)
-+                val r = RectF(box)
-+                val slide = (1f - ((t - i * 0.09f) / 0.45f).coerceIn(0f, 1f)).let { it * it * it }
++        }
++
++        /** A cut stone, or the place for one. */
++        private fun jewel(canvas: Canvas, x: Float, y: Float, r: Float, colour: Int, there: Boolean) {
++            stone.rewind()
++            stone.moveTo(x, y - r)
++            stone.lineTo(x + r, y)
++            stone.lineTo(x, y + r)
++            stone.lineTo(x - r, y)
++            stone.close()
++            paint.color = if (there) AlizeBattleMenu.GOLD else 0x60041628
++            canvas.drawPath(stone, paint)
++            if (!there) return
++            val q = r * 0.74f
++            for (side in intArrayOf(-1, 1)) {
++                stone.rewind()
++                stone.moveTo(x, y - q)
++                stone.lineTo(x + side * q, y)
++                stone.lineTo(x, y + q)
++                stone.close()
++                paint.color = ColorUtils.blendARGB(colour, if (side < 0) Color.WHITE else Color.BLACK, if (side < 0) 0.38f else 0.1f)
++                canvas.drawPath(stone, paint)
++            }
++        }
++
++        private fun row(canvas: Canvas, r: RectF, y: Float, name: Int, value: String) {
++            menu.write(canvas, context.getString(name), r.left + 14f, y, 9.4f, 80f, 0, 0xFFBFE6FF.toInt())
++            menu.write(canvas, value, r.right - 14f, y, 11f, r.width() - 100f, 0, Color.WHITE, Paint.Align.RIGHT)
++        }
++
++        private fun ring(canvas: Canvas, r: RectF, round: Float, t: Float) {
++            box.set(r)
++            box.inset(-2.4f, -2.4f)
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 2f
++            paint.color = AlizeBattleMenu.GOLD
++            paint.alpha = (190 + 65 * sin(t * 3.4f)).toInt()
++            canvas.drawRoundRect(box, round, round, paint)
++            paint.alpha = 255
++            paint.style = Paint.Style.FILL
++        }
++
++        private fun right(canvas: Canvas, t: Float, out: Float) {
++            for (i in 0 until PLACES) {
++                val r = RectF()
++                place(i, r)
 +                canvas.save()
-+                canvas.translate(slide * 200f, 0f)
-+                if (pressed == i) canvas.scale(0.95f, 0.95f, r.centerX(), r.centerY())
-+                menu.pill(canvas, r, COLOURS[i], i == cursor)
-+                menu.write(
-+                    canvas, context.getString(if (i == 0 && (leavingAt != 0L || waiting)) R.string.alize_title_going else NAMES[i]),
-+                    r.centerX(), r.centerY() + 5f, 14f, r.width() - 20f,
-+                    ColorUtils.blendARGB(COLOURS[i], Color.BLACK, 0.6f), align = Paint.Align.CENTER
-+                )
-+                if (i == cursor) {
-+                    r.inset(-2.4f, -2.4f)
-+                    paint.style = Paint.Style.STROKE
-+                    paint.strokeWidth = 2f
-+                    paint.color = AlizeBattleMenu.GOLD
-+                    paint.alpha = (190 + 65 * sin(t * 3.4f)).toInt()
-+                    canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, paint)
-+                    paint.alpha = 255
-+                    paint.style = Paint.Style.FILL
++                canvas.translate(260f * (1f - soft((t - i * 0.09f) / 0.5f) + out), 0f)
++                if (pressed == i) canvas.scale(0.96f, 0.96f, r.centerX(), r.centerY())
++                if (i == 0) card(canvas, r, t)
++                else {
++                    menu.pill(canvas, r, COLOURS[i], i == cursor)
++                    menu.write(
++                        canvas, context.getString(NAMES[i]), r.centerX(), r.centerY() + 3.6f, 10.4f, r.width() - 14f,
++                        ColorUtils.blendARGB(COLOURS[i], Color.BLACK, 0.6f), align = Paint.Align.CENTER
++                    )
++                    if (i == cursor) ring(canvas, r, r.height() / 2 + 2.4f, t)
 +                }
 +                canvas.restore()
 +            }
-+            canvas.restore()
-+            // As smooth as the screen can while things fly; quieter once it only floats
-+            if (s < MENU_AT + 1200L || leavingAt != 0L) postInvalidateOnAnimation() else postInvalidateDelayed(14L)
++        }
++
++        private fun card(canvas: Canvas, r: RectF, t: Float) {
++            val known = save
++            // Dark glass, lighter where the light comes from
++            paint.color = Color.WHITE
++            paint.shader = LinearGradient(
++                0f, r.top, 0f, r.bottom, intArrayOf(0xE01C5FB4.toInt(), 0xEC0A3270.toInt(), 0xF2061D4A.toInt()), null, Shader.TileMode.CLAMP
++            )
++            paint.setShadowLayer(6f, 0f, 3f, 0xA0020A14.toInt())
++            canvas.drawRoundRect(r, 14f, 14f, paint)
++            paint.clearShadowLayer()
++            paint.shader = null
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 1f
++            paint.color = 0x90D8F6FF.toInt()
++            canvas.drawRoundRect(r, 14f, 14f, paint)
++            paint.style = Paint.Style.FILL
++
++            if (help) {
++                context.getString(R.string.alize_title_help).split('\n').forEachIndexed { i, line ->
++                    menu.write(canvas, line, r.left + 12f, r.top + 30f + i * 24f, 9.6f, r.width() - 24f, 0)
++                }
++                return
++            }
++            // What pressing it does
++            val head = if (known != null) RectF(r.left + 8f, r.top + 8f, r.right - 8f, r.top + 38f)
++            else RectF(r.left + 10f, r.centerY() - 22f, r.right - 10f, r.centerY() + 22f)
++            menu.pill(canvas, head, COLOURS[0], cursor == 0)
++            menu.write(
++                canvas, context.getString(if (known != null) R.string.alize_title_continue else R.string.alize_title_play),
++                head.centerX(), head.centerY() + 5.4f, 16f, head.width() - 24f,
++                ColorUtils.blendARGB(COLOURS[0], Color.BLACK, 0.6f), align = Paint.Align.CENTER
++            )
++            if (known != null) {
++                menu.write(canvas, known.name, r.left + 14f, r.top + 57f, 15f, r.width() - 28f, 0xFF061A4A.toInt())
++                val y = r.top + 71.5f
++                menu.write(canvas, context.getString(R.string.alize_title_badges), r.left + 14f, y + 3.4f, 9.4f, 50f, 0, 0xFFBFE6FF.toInt())
++                for (i in 0 until 8) jewel(canvas, r.right - 19f - (7 - i) * 12f, y, 4.9f, BADGES[i], i < known.badges)
++                row(canvas, r, r.top + 91f, R.string.alize_title_dex, known.caught.toString())
++                row(canvas, r, r.top + 107f, R.string.alize_title_played, known.played)
++                if (known.saved.isNotEmpty()) {
++                    menu.write(
++                        canvas, context.getString(R.string.alize_title_saved, known.saved), r.centerX(), r.top + 125f, 7.8f,
++                        r.width() - 24f, 0, 0xB0D8F4FF.toInt(), Paint.Align.CENTER
++                    )
++                }
++            }
++            if (cursor == 0) ring(canvas, r, 16.4f, t)
 +        }
 +
 +        @SuppressLint("ClickableViewAccessibility")
 +        override fun onTouchEvent(e: MotionEvent): Boolean {
-+            if (e.actionMasked == MotionEvent.ACTION_DOWN && skipped()) {
++            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
 +                pressed = -1
-+                return true
++                if (busy) rescued()
++                if (busy || !opened()) return true
 +            }
 +            val unit = height / 240f
-+            val at = NAMES.indices.firstOrNull {
++            val at = (0 until PLACES).firstOrNull {
 +                place(it, box)
 +                box.contains(e.x / unit, e.y / unit)
 +            } ?: -1
@@ -42104,7 +42328,8 @@ index 0000000..5761c8b
 +                MotionEvent.ACTION_UP -> {
 +                    val i = pressed
 +                    pressed = -1
-+                    if (i >= 0 && leavingAt == 0L && !waiting) pick(i)
++                    if (i == 0 && help) help = false
++                    else if (i >= 0 && !busy) pick(i)
 +                }
 +            }
 +            return true
@@ -42113,10 +42338,16 @@ index 0000000..5761c8b
 +
 +    private companion object {
 +        const val HELD = 50L // where the opening waits for the music, whose first beat falls with the logo
-+        const val ASIDE_AT = 2500L // with the second bar
-+        const val MENU_AT = 3050L
-+        val NAMES = intArrayOf(R.string.alize_title_play, R.string.alize_title_keys, R.string.alize_title_original)
++        const val LANDED_AT = 1400L
++        const val PROMPT_AT = 1900L
++        const val MENU_AFTER = 450L // the logo is on its way
++        const val PLACES = 3
++        val NAMES = intArrayOf(R.string.alize_title_continue, R.string.alize_title_keys, R.string.alize_title_original)
 +        val COLOURS = intArrayOf(0xFF1E8FD8.toInt(), 0xFF22B05C.toInt(), 0xFF6A7690.toInt())
++        val BADGES = intArrayOf(
++            0xFFC98A5A.toInt(), 0xFF4A7FE0.toInt(), 0xFFF0C02E.toInt(), 0xFFF06030.toInt(),
++            0xFFB8C4D0.toInt(), 0xFF7FD0F0.toInt(), 0xFFE070B8.toInt(), 0xFF3AD0B8.toInt()
++        )
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/InputOverlay.kt
@@ -42471,10 +42702,10 @@ index ca39e71..12f31cd 100644
                  }
                  OP_STROKE_RECT -> {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
-index bd5455c..ec76340 100644
+index bd5455c..1a99b8b 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/StarsTitle.kt
-@@ -37,9 +37,27 @@ import kotlin.random.Random
+@@ -37,9 +37,31 @@ import kotlin.random.Random
   *   1000+        light rays turn behind the emblem, its halo breathes, star dust rises,
   *                twinkles flick on the logo, a shine crosses it every 6.5 s, the logo floats
   *   1900+        PRESS START pulses; a small, faint fan-project line at the foot
@@ -42498,13 +42729,17 @@ index bd5455c..ec76340 100644
 +        )
 +    }
 +
++    var prompt = "PRESS START"
++    var starting = "STARTING"
++    var startingBright = 1f
++
 +    private val sea get() = tone == Tone.SEA
 +    private fun tint(a: Float, rgb: Int) = argb(a, Color.red(rgb), Color.green(rgb), Color.blue(rgb))
 +
      private class Star(
          val x: Float, val y: Float, val r: Float, val alpha: Float,
          val speed: Float, val twinkle: Float, val phase: Float, val sparkle: Boolean
-@@ -49,7 +67,7 @@ class StarsTitle(context: Context) {
+@@ -49,7 +71,7 @@ class StarsTitle(context: Context) {
  
      private val stars: List<Star>
      private val logo: Bitmap? = try {
@@ -42513,7 +42748,7 @@ index bd5455c..ec76340 100644
      } catch (e: Exception) {
          null
      }
-@@ -81,7 +99,7 @@ class StarsTitle(context: Context) {
+@@ -81,7 +103,7 @@ class StarsTitle(context: Context) {
          )
      )
      // Twinkle spots on the logo (fractions of the image): É's accent, P, DELUXE's E, the emblem's top, STARS.
@@ -42522,7 +42757,7 @@ index bd5455c..ec76340 100644
  
      init {
          val rng = Random(20261127)
-@@ -129,31 +147,36 @@ class StarsTitle(context: Context) {
+@@ -129,31 +151,36 @@ class StarsTitle(context: Context) {
       * menu mode (the game's Continue menu: the logo moves up, no prompt).
       */
      // card: the logo alone (the opening movie's logo moment): no prompt or footer.
@@ -42567,7 +42802,7 @@ index bd5455c..ec76340 100644
          paintBirth(canvas, ex, ey, u, s)
          paintDust(canvas, w, h, u, t, easeOut((s - IMPACT_MS) / 1200f))
          if (scale > 0f) {
-@@ -161,6 +184,7 @@ class StarsTitle(context: Context) {
+@@ -161,6 +188,7 @@ class StarsTitle(context: Context) {
              paintLogo(canvas, cx, cy, fitW, scale, alpha, t, s)
          }
          paintBurst(canvas, ex, ey, u, s)
@@ -42575,7 +42810,7 @@ index bd5455c..ec76340 100644
          if (menu <= 0f && !card) paintPrompt(canvas, w, h, u, t, clamp01((s - 1900) / 500f) * promptIn, leavingMs)
          // While the game boots under the cover (15-30 s, longer on a first start): a quiet
          // "STARTING" in the prompt's place, so the wait doesn't look frozen (tester report, 29 Nov).
-@@ -174,7 +198,7 @@ class StarsTitle(context: Context) {
+@@ -174,7 +202,7 @@ class StarsTitle(context: Context) {
          paint.textAlign = Paint.Align.CENTER
          paint.color = argb(0.20f * clamp01((s - 1500) / 600f), 255, 255, 255)
          if (!card) canvas.drawText(
@@ -42584,7 +42819,7 @@ index bd5455c..ec76340 100644
              w / 2, h - 5f * u, paint
          )
          // Which build this is, small at the bottom right above the fine print (testers forget
-@@ -189,7 +213,7 @@ class StarsTitle(context: Context) {
+@@ -189,7 +217,7 @@ class StarsTitle(context: Context) {
          paint.textAlign = Paint.Align.LEFT
          paint.letterSpacing = 0f
  
@@ -42593,7 +42828,7 @@ index bd5455c..ec76340 100644
          if (black > 0f) canvas.drawColor(argb(black, 0, 0, 0))
          val since = s - IMPACT_MS
          if (since in 0..319) canvas.drawColor(argb(0.55f * (1f - since / 320f), 255, 255, 255))
-@@ -207,91 +231,14 @@ class StarsTitle(context: Context) {
+@@ -207,91 +235,14 @@ class StarsTitle(context: Context) {
          paint.shader = null
      }
  
@@ -42692,7 +42927,7 @@ index bd5455c..ec76340 100644
      }
  
      private fun paintRays(canvas: Canvas, cx: Float, cy: Float, u: Float, t: Float, strength: Float) {
-@@ -301,7 +248,7 @@ class StarsTitle(context: Context) {
+@@ -301,7 +252,7 @@ class StarsTitle(context: Context) {
          add.style = Paint.Style.FILL
          add.shader = RadialGradient(
              cx, cy, 70f * u,
@@ -42701,7 +42936,7 @@ index bd5455c..ec76340 100644
              floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
          )
          canvas.drawCircle(cx, cy, 70f * u, add)
-@@ -318,7 +265,7 @@ class StarsTitle(context: Context) {
+@@ -318,7 +269,7 @@ class StarsTitle(context: Context) {
              add.color = Color.WHITE
              add.shader = RadialGradient(
                  cx, cy, len,
@@ -42710,7 +42945,7 @@ index bd5455c..ec76340 100644
                  floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP
              )
              canvas.drawPath(path, add)
-@@ -335,7 +282,7 @@ class StarsTitle(context: Context) {
+@@ -335,7 +286,7 @@ class StarsTitle(context: Context) {
          add.style = Paint.Style.FILL
          add.shader = RadialGradient(
              cx, cy, r,
@@ -42719,7 +42954,7 @@ index bd5455c..ec76340 100644
              floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP
          )
          canvas.drawCircle(cx, cy, r, add)
-@@ -343,7 +290,7 @@ class StarsTitle(context: Context) {
+@@ -343,7 +294,7 @@ class StarsTitle(context: Context) {
          add.color = Color.WHITE
          add.shader = LinearGradient(
              cx - fl, cy, cx + fl, cy,
@@ -42728,7 +42963,7 @@ index bd5455c..ec76340 100644
          )
          canvas.drawRect(cx - fl, cy - 0.7f * u, cx + fl, cy + 0.7f * u, add)
          add.shader = null
-@@ -353,22 +300,95 @@ class StarsTitle(context: Context) {
+@@ -353,22 +304,95 @@ class StarsTitle(context: Context) {
      private fun paintBurst(canvas: Canvas, cx: Float, cy: Float, u: Float, s: Long) {
          val since = s - IMPACT_MS
          if (since < 0 || since > 1500) return
@@ -42830,7 +43065,7 @@ index bd5455c..ec76340 100644
          }
      }
  
-@@ -386,6 +406,10 @@ class StarsTitle(context: Context) {
+@@ -386,6 +410,10 @@ class StarsTitle(context: Context) {
              val y = 1.05f - ((phase + t * speed) % 1.1f)
              val x = x0 + 0.012f * sin(t * 0.7f + sway)
              val edge = clamp01(min(y, 1f - y) * 6f)
@@ -42841,7 +43076,7 @@ index bd5455c..ec76340 100644
              paint.color = argb(0.45f * edge * strength, 255, 236, 190)
              canvas.drawCircle(x * w, y * h, size, paint)
          }
-@@ -450,10 +474,10 @@ class StarsTitle(context: Context) {
+@@ -450,18 +478,18 @@ class StarsTitle(context: Context) {
              paint.textAlign = Paint.Align.CENTER
              paint.textSize = 13 * u
              paint.color = 0xFFFFC93C.toInt()
@@ -42855,7 +43090,41 @@ index bd5455c..ec76340 100644
              paint.textAlign = Paint.Align.LEFT
          }
          canvas.restoreToCount(count)
-@@ -512,7 +536,13 @@ class StarsTitle(context: Context) {
+     }
+ 
+     private fun paintStarting(canvas: Canvas, w: Float, h: Float, u: Float, t: Float, appear: Float) {
+-        if (appear <= 0f) return
+-        val alpha = appear * (0.30f + 0.15f * (0.5f + 0.5f * sin(t * 2f * PI / 2.4f)))
++        if (appear <= 0f || starting.isEmpty()) return
++        val alpha = startingBright * appear * (0.30f + 0.15f * (0.5f + 0.5f * sin(t * 2f * PI / 2.4f)))
+         paint.shader = null
+         paint.style = Paint.Style.FILL
+         paint.typeface = footFace
+@@ -470,7 +498,7 @@ class StarsTitle(context: Context) {
+         paint.textAlign = Paint.Align.CENTER
+         paint.color = argb(alpha, 255, 255, 255)
+         val dots = ".".repeat(1 + ((t * 2f).toInt() % 3))
+-        val text = "STARTING"
++        val text = starting
+         val base = h * 0.855f + 6.5f * u + paint.textSize * 0.35f
+         val tw = paint.measureText(text)
+         canvas.drawText(text, w / 2, base, paint)
+@@ -497,11 +525,11 @@ class StarsTitle(context: Context) {
+         paint.style = Paint.Style.STROKE   // a thin dark outline keeps it clean over the stars
+         paint.strokeWidth = 1f * u
+         paint.color = argb(0.6f * alpha, 8, 10, 30)
+-        canvas.drawText("PRESS START", w / 2, base, paint)
++        canvas.drawText(prompt, w / 2, base, paint)
+         paint.style = Paint.Style.FILL
+         paint.color = argb(alpha, 255, 255, 255)
+-        canvas.drawText("PRESS START", w / 2, base, paint)
+-        val tw = paint.measureText("PRESS START")
++        canvas.drawText(prompt, w / 2, base, paint)
++        val tw = paint.measureText(prompt)
+         paint.letterSpacing = 0f
+         paint.textAlign = Paint.Align.LEFT
+         for (side in intArrayOf(-1, 1)) {
+@@ -512,7 +540,13 @@ class StarsTitle(context: Context) {
      companion object {
          private const val PI = 3.14159265f
          private const val IMPACT_MS = 950L
@@ -45019,6 +45288,126 @@ index 0000000..467043e
 +};
 +
 +} // namespace AlizeRecord
+diff --git a/src/android/app/src/main/jni/alize_save6.h b/src/android/app/src/main/jni/alize_save6.h
+new file mode 100644
+index 0000000..61ebec1
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_save6.h
+@@ -0,0 +1,114 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++#pragma once
++
++#include <algorithm>
++#include <bit>
++#include <string>
++#include <vector>
++
++#include "alize_probe.h"
++
++/** What the saved game of Omega Ruby / Alpha Sapphire says of it, for our Continue page. Only read. */
++namespace AlizeSave6 {
++
++using AlizeProbe::u16, AlizeProbe::u32, AlizeProbe::u8;
++
++constexpr std::size_t Size = 0x76000;
++// Places in the file, as PKHeX documents them
++constexpr std::size_t PlayTime = 0x1800, Misc = 0x4200, Status = 0x14000, Party = 0x14200, Dex = 0x15000;
++
++struct Save {
++    std::u16string name;
++    int gender = 0, badges = 0, hours = 0, minutes = 0, caught = 0, seen = 0;
++    int year = 0, month = 0, day = 0, hour = 0, minute = 0;
++    std::vector<AlizeProbe::Member> team;
++};
++
++inline bool Read(const std::vector<u8>& data, Save& save) {
++    if (data.size() != Size) {
++        return false;
++    }
++    const u8* d = data.data();
++    for (int i = 0; i < 12; i++) {
++        const u16 c = AlizeProbe::Read<u16>(d + Status + 0x48 + i * 2);
++        if (c == 0) {
++            break;
++        }
++        save.name.push_back(static_cast<char16_t>(c));
++    }
++    save.gender = d[Status + 5];
++    save.hours = AlizeProbe::Read<u16>(d + PlayTime);
++    save.minutes = d[PlayTime + 2];
++    if (save.name.empty() || save.gender > 1 || save.hours > 999 || save.minutes > 59) {
++        return false; // no game was saved yet, or this is not what we think
++    }
++    const u32 when = AlizeProbe::Read<u32>(d + PlayTime + 4);
++    save.year = when & 0xFFF;
++    save.month = (when >> 12) & 0xF;
++    save.day = (when >> 16) & 0x1F;
++    save.hour = (when >> 21) & 0x1F;
++    save.minute = (when >> 26) & 0x3F;
++    if (save.year < 2000 || save.year > 2100 || save.month < 1 || save.month > 12 || save.day < 1) {
++        save.year = 0;
++    }
++    save.badges = std::popcount(d[Misc + 0xC]);
++    for (int i = 0; i < 0x60; i++) {
++        const u8* flags = d + Dex + 8 + i;
++        save.caught += std::popcount(flags[0]);
++        save.seen += std::popcount(static_cast<u8>(flags[0x60] | flags[0xC0] | flags[0x120] | flags[0x180]));
++    }
++    const int count = std::min<int>(d[Party + 6 * 0x104], 6);
++    for (int i = 0; i < count; i++) {
++        AlizeProbe::Member m{};
++        if (!AlizeProbe::Parse(d + Party + i * 0x104, 0x104, true, m)) {
++            break;
++        }
++        save.team.push_back(m);
++    }
++    return true;
++}
++
++/** One line for the game, then one for each of the team; tabs between. */
++inline std::u16string Line(const Save& s) {
++    std::u16string out;
++    const auto text = [&](const std::u16string& t) {
++        for (const char16_t c : t) {
++            if (c == 0xE08E) {
++                out.push_back(u'\u2642');
++            } else if (c == 0xE08F) {
++                out.push_back(u'\u2640');
++            } else if (c >= 0x20 && (c < 0xD800 || c > 0xF8FF)) { // not the game's own symbols
++                out.push_back(c);
++            }
++        }
++    };
++    const auto number = [&](int v) {
++        out.push_back(u'\t');
++        for (const char c : std::to_string(v)) {
++            out.push_back(static_cast<char16_t>(c));
++        }
++    };
++    text(s.name);
++    for (const int v : {s.gender, s.badges, s.hours, s.minutes, s.caught, s.seen, s.year, s.month, s.day, s.hour, s.minute}) {
++        number(v);
++    }
++    for (const auto& m : s.team) {
++        out.push_back(u'\n');
++        std::u16string name;
++        for (const u16 c : m.name) {
++            if (c == 0) {
++                break;
++            }
++            name.push_back(static_cast<char16_t>(c));
++        }
++        text(name);
++        for (const int v : {int{m.species}, int{m.level}, int{m.hp}, int{m.max_hp}}) {
++            number(v);
++        }
++    }
++    return out;
++}
++
++} // namespace AlizeSave6
 diff --git a/src/android/app/src/main/jni/alize_texts.h b/src/android/app/src/main/jni/alize_texts.h
 new file mode 100644
 index 0000000..7257904
@@ -45460,7 +45849,7 @@ index 0000000..3d9a6df
 +
 +} // namespace AlizeWatch
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..833b21f 100644
+index 7b45154..a540c83 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -45471,7 +45860,15 @@ index 7b45154..833b21f 100644
  #include <algorithm>
  #include <cmath>
  #include <atomic>
-@@ -56,6 +57,15 @@
+@@ -49,6 +50,7 @@
+ #include "core/frontend/applets/default_applets.h"
+ #include "core/frontend/camera/factory.h"
+ #include "core/frontend/framebuffer_layout.h"
++#include "core/file_sys/archive_source_sd_savedata.h"
+ #include "core/hle/service/am/am.h"
+ #include "core/hle/service/fs/archive.h"
+ #include "core/hle/service/nfc/nfc.h"
+@@ -56,6 +58,16 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
@@ -45482,12 +45879,13 @@ index 7b45154..833b21f 100644
 +#include "jni/alize_party6.h"
 +#include "jni/alize_probe.h"
 +#include "jni/alize_record.h"
++#include "jni/alize_save6.h"
 +#include "jni/alize_texts.h"
 +#include "jni/alize_watch.h"
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -80,6 +90,7 @@
+@@ -80,6 +92,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -45495,7 +45893,7 @@ index 7b45154..833b21f 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +219,468 @@ static bool CheckMicPermission() {
+@@ -208,6 +221,468 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -45964,7 +46362,7 @@ index 7b45154..833b21f 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +840,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +842,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -45972,7 +46370,7 @@ index 7b45154..833b21f 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1398,322 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1400,346 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -46076,6 +46474,30 @@ index 7b45154..833b21f 100644
 +    }
 +    std::scoped_lock lock{cheat_mutex};
 +    return env->NewStringUTF(cheat_info.c_str());
++}
++
++// What the saved game says of it; empty without one, "?" when it is not understood. Only read.
++jstring Java_org_citra_citra_1emu_NativeLibrary_gameSave(JNIEnv* env,
++                                                         [[maybe_unused]] jobject obj,
++                                                         jlong title_id) {
++    const std::string path = FileSys::ArchiveSource_SDSaveData::GetSaveDataPathFor(
++                                 FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir),
++                                 static_cast<u64>(title_id)) +
++                             "main";
++    if (!FileUtil::Exists(path)) {
++        return env->NewStringUTF("");
++    }
++    FileUtil::IOFile file(path, "rb");
++    if (!file.IsOpen() || file.GetSize() != AlizeSave6::Size) {
++        return env->NewStringUTF("?");
++    }
++    std::vector<u8> data(AlizeSave6::Size);
++    AlizeSave6::Save save;
++    if (file.ReadBytes(data.data(), data.size()) != data.size() || !AlizeSave6::Read(data, save)) {
++        return env->NewStringUTF("?");
++    }
++    const std::u16string line = AlizeSave6::Line(save);
++    return env->NewString(reinterpret_cast<const jchar*>(line.data()), static_cast<jsize>(line.size()));
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_gameAllScripts([[maybe_unused]] JNIEnv* env,
@@ -66831,10 +67253,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..4f4fa4a
+index 0000000..c528c24
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,215 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -66931,6 +67353,14 @@ index 0000000..4f4fa4a
 +    <string name="alize_title_keys">Commandes</string>
 +    <string name="alize_title_original">Titre d\'origine</string>
 +    <string name="alize_title_loading">Chargement</string>
++    <string name="alize_title_prompt">APPUIE POUR COMMENCER</string>
++    <string name="alize_title_resume">REPRISE DE TA PARTIE</string>
++    <string name="alize_title_continue">Continuer</string>
++    <string name="alize_title_badges">Badges</string>
++    <string name="alize_title_played">Temps de jeu</string>
++    <string name="alize_title_dex">Pokédex</string>
++    <string name="alize_title_saved">Sauvegardé le %1$s</string>
++    <string name="alize_title_level">Nv. %1$d</string>
 +    <string name="alize_title_going">C\'est parti…</string>
 +    <string name="alize_title_help">X : menu   ·   B : retour ou courir\nL + R : affiche l\'écran du bas\nCroix ou stick, puis A : choisir en combat\nTu peux aussi tout toucher au doigt</string>
 +    <string name="alize_title_ruby">Pokémon Rubis Oméga</string>
@@ -67127,10 +67557,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..1232948
+index 0000000..289e662
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,215 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -67227,6 +67657,14 @@ index 0000000..1232948
 +    <string name="alize_title_keys">Controls</string>
 +    <string name="alize_title_original">Original title</string>
 +    <string name="alize_title_loading">Loading</string>
++    <string name="alize_title_prompt">PRESS TO START</string>
++    <string name="alize_title_resume">BACK TO YOUR ADVENTURE</string>
++    <string name="alize_title_continue">Continue</string>
++    <string name="alize_title_badges">Badges</string>
++    <string name="alize_title_played">Time played</string>
++    <string name="alize_title_dex">Pokédex</string>
++    <string name="alize_title_saved">Saved on %1$s</string>
++    <string name="alize_title_level">Lv. %1$d</string>
 +    <string name="alize_title_going">Here we go…</string>
 +    <string name="alize_title_help">X: menu   ·   B: back, or run\nL + R: shows the bottom screen\nD-pad or stick, then A: choose in battle\nYou can also touch everything</string>
 +    <string name="alize_title_ruby">Pokémon Omega Ruby</string>
