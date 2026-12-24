@@ -40663,10 +40663,10 @@ index 0000000..f13d4ca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMega.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMega.kt
 new file mode 100644
-index 0000000..9852ade
+index 0000000..9b4a728
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeMega.kt
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,330 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -40686,13 +40686,11 @@ index 0000000..9852ade
 +import androidx.core.graphics.ColorUtils
 +import kotlin.math.PI
 +import kotlin.math.cos
-+import kotlin.math.min
-+import kotlin.math.pow
 +import kotlin.math.sin
 +import org.citra.citra_emu.R
 +
 +/**
-+ * The Mega Evolution button: a stone of every colour in a ring of gold, with three gusts that turn in it, and
++ * The Mega Evolution button: a stone of every colour in a ring of gold, with a star of crystal in it, and
 + * a blade of light beside it. All drawn here, a design of our own.
 + */
 +class AlizeMega(private val context: Context, private val menu: AlizeBattleMenu) {
@@ -40704,6 +40702,7 @@ index 0000000..9852ade
 +    private val clip = Path()
 +    private val box = RectF()
 +    private val turn = Matrix()
++    private val points = FloatArray(32)
 +    private val stones = IntArray(8) { RAINBOW[it % 7] }
 +
 +    private fun mix(a: Int, b: Int, t: Float) = ColorUtils.blendARGB(a, b, t)
@@ -40769,6 +40768,34 @@ index 0000000..9852ade
 +        path.close()
 +        fill(color)
 +        c.drawPath(path, paint)
++    }
++
++    /** Four long points and four short ones, each cut in a light and a dark face. */
++    private fun star(c: Canvas, long: Float, short: Float, inner: Float, turned: Float, light: Int, dark: Int) {
++        for (i in 0 until 16) {
++            val q = if (i % 4 == 0) long else if (i % 2 == 0) short else inner
++            val a = turned + (i / 8f - 0.5f) * PI.toFloat()
++            points[i * 2] = X + cos(a) * q
++            points[i * 2 + 1] = Y + sin(a) * q
++        }
++        path.rewind()
++        path.moveTo(points[0], points[1])
++        for (i in 1 until 16) path.lineTo(points[i * 2], points[i * 2 + 1])
++        path.close()
++        stroke(INK, 1.8f)
++        c.drawPath(path, paint)
++        fill(INK)
++        c.drawPath(path, paint)
++        for (i in 0 until 16) {
++            val k = (i + 1) % 16
++            path.rewind()
++            path.moveTo(points[i * 2], points[i * 2 + 1])
++            path.lineTo(points[k * 2], points[k * 2 + 1])
++            path.lineTo(X, Y)
++            path.close()
++            fill(if (i % 2 == 0) light else dark)
++            c.drawPath(path, paint)
++        }
 +    }
 +
 +    private fun slant(c: Canvas, x: Float, w: Float, color: Int) {
@@ -40890,22 +40917,14 @@ index 0000000..9852ade
 +        shade(sweep)
 +        c.drawCircle(X, Y, r, paint)
 +        glow(c, r, 0.45f, fade(Color.WHITE, if (on) 0.9f else 0.45f), 0x1FFFFFFF, 0x802A0A60.toInt())
-+        for (k in 0 until 3) {
-+            val start = k * 2 * pi / 3 + now * (if (on) 1.6f else 0.5f)
-+            path.rewind()
-+            for (i in 0..36) { // out along one side, back along the other
-+                val u = (if (i <= 18) i else 36 - i) / 18f
-+                val q = r * (0.1f + 0.8f * u)
-+                val w = 0.62f * sin(pi * min(1f, u * 1.05f)).coerceAtLeast(0f).pow(0.8f) * (1f - 0.35f * u)
-+                val a = start + u * 2.1f + (if (i <= 18) -w else w) / 2
-+                if (i == 0) path.moveTo(X + cos(a) * q, Y + sin(a) * q) else path.lineTo(X + cos(a) * q, Y + sin(a) * q)
-+            }
-+            path.close()
-+            stroke(0x8C34108A.toInt(), 1.3f)
-+            c.drawPath(path, paint)
-+            fill(0xF5FFFFFF.toInt())
-+            c.drawPath(path, paint)
-+        }
++        // A star of crystal over one of gold: they sway, and turn against each other once chosen
++        val burst = if (on && since < BURST) 1f - since / BURST.toFloat() else 0f
++        val spin = if (on) now * 0.9f % (2 * pi) else 0.12f * sin(now * 1.3f)
++        val size = r * (1f + 0.45f * burst * burst)
++        star(c, size * 0.70f, size * 0.70f, size * 0.34f, pi / 4 - spin, 0xFFFFF0B0.toInt(), 0xFFE8A020.toInt())
++        star(c, size * 0.93f, size * 0.34f, size * 0.30f, spin + burst * burst * pi, Color.WHITE, 0xFFB9A8FF.toInt())
++        fill(Color.WHITE)
++        c.drawCircle(X, Y, 1.6f, paint)
 +        fill(0x61FFFFFF)
 +        box.set(X - 2f - r * 0.66f, Y - r * 0.86f, X - 2f + r * 0.66f, Y - r * 0.2f)
 +        c.drawOval(box, paint)
@@ -40968,6 +40987,7 @@ index 0000000..9852ade
 +        private const val Y = 103f
 +        private const val RING = 18f
 +        private const val BURST = 700L
++        private const val INK = 0xFF1C0850.toInt()
 +        private const val BRONZE = 0xFF7A4A08.toInt()
 +        private val EDGE = floatArrayOf(5f, 3.4f, 1.9f)
 +        private val EDGE_ALPHA = intArrayOf(46, 77, 255)
