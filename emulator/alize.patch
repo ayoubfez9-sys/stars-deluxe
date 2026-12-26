@@ -38126,10 +38126,10 @@ index 0000000..31e34f1
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..8322cc3
+index 0000000..d294a1d
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,438 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -38284,6 +38284,14 @@ index 0000000..8322cc3
 +    var mark: Bitmap? = null
 +        set(value) {
 +            if (field === value) return
++            field = value
++            invalidate()
++        }
++
++    /** Two against two: which of the player's has to choose now, 0 for none. */
++    var asked = 0L
++        set(value) {
++            if (field == value) return
 +            field = value
 +            invalidate()
 +        }
@@ -38522,8 +38530,15 @@ index 0000000..8322cc3
 +
 +        paint.style = Paint.Style.STROKE
 +        paint.strokeWidth = if (player) 1.6f else 1f
-+        paint.color = if (player) AlizeBattleMenu.GOLD else 0xC0FFFFFF.toInt()
++        // Of two, the one that has to choose stands out
++        val turn = player && asked != 0L && picture == null
++        if (turn && m.key == asked) {
++            paint.strokeWidth = 2.6f
++            paint.setShadowLayer(5f, 0f, 0f, AlizeBattleMenu.GOLD)
++        }
++        paint.color = if (player && (!turn || m.key == asked)) AlizeBattleMenu.GOLD else 0xC0FFFFFF.toInt()
 +        c.drawRoundRect(body, r, r, paint)
++        paint.clearShadowLayer()
 +        paint.style = Paint.Style.FILL
 +        if (m.status in 1..5 && m.hp > 0) {
 +            // The lasting condition, on the lower edge of the picture
@@ -38555,10 +38570,10 @@ index 0000000..8322cc3
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..e557f51
+index 0000000..e1c4a3a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1360 @@
+@@ -0,0 +1,1366 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -38857,6 +38872,12 @@ index 0000000..e557f51
 +    }
 +
 +    private var aim = false
++
++    /** Two against two: who has to choose, 0 when nobody has. */
++    val choosing get() = if (double && (page != NONE || aim)) activeKey else 0L
++
++    /** With a second plate under it, the menu stands above both. */
++    private val lift get() = if (double) 38f else 0f
 +
 +    /** The second of the two is asked: it can go back to the first, not flee. */
 +    private val second get() = double && activeKey == ownPair[1] && (twin(0)?.hp ?: 0) > 0
@@ -41789,10 +41810,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..722ea81
+index 0000000..c7f6d62
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1097 @@
+@@ -0,0 +1,1102 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -42089,7 +42110,12 @@ index 0000000..722ea81
 +        val b = targetPlace(i)
 +        val picture = pictureOf(m)
 +        val moving = cards.paint(c, m, b.left, b.top, CARD, picture?.bitmap, picture?.bounds, i >= 2)
-+        menu.round(c, b.left + 4f, b.top + 7f, 3.4f, b.height() - 14f, 1.7f, if (i < 2) 0xFFFF6F61.toInt() else 0xFF3FD6D0.toInt())
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = 1.8f
++        paint.color = if (i < 2) 0xFFFF6F61.toInt() else 0xFF3FD6D0.toInt()
++        c.drawRoundRect(b, 11f, 11f, paint)
++        paint.style = Paint.Style.FILL
 +        if (!on) {
 +            menu.round(c, b.left, b.top, b.width(), b.height(), 11f, 0xA0040C18.toInt())
 +            return moving
@@ -45212,10 +45238,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..97ea88c
+index 0000000..984ae6a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1516 @@
+@@ -0,0 +1,1517 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -45921,6 +45947,7 @@ index 0000000..97ea88c
 +    }
 +
 +    private fun showCards() {
++        cards.asked = menu.choosing
 +        twins?.let { plates ->
 +            if (menu.double) {
 +                cards.show((0 until 4).map { i -> menu.twin(i)?.takeIf { it.name.isNotEmpty() } }, plates)
