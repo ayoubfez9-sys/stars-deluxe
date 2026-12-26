@@ -38403,10 +38403,10 @@ index 0000000..31e34f1
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..d294a1d
+index 0000000..df5c766
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,438 @@
+@@ -0,0 +1,455 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -38677,6 +38677,23 @@ index 0000000..d294a1d
 +    }
 +
 +    /** Draws [m] in [box]; true while its bar still moves. */
++    private val icons = org.citra.citra_emu.bank.BankIcons(context)
++
++    /** The Pokémon's small picture around [x], [y]; false when the player's game gave none. */
++    private fun sprite(c: Canvas, m: AlizeBattleMenu.Member, x: Float, y: Float): Boolean {
++        if (m === NOBODY || m.species <= 0) return false
++        val it = icons.of(m.species, m.form shr 3, m.form and 2 != 0, false) ?: return false
++        // As large as its place allows, without blowing up the smallest ones
++        val s = minOf(33f / it.width, 29f / it.height, 1.15f / org.citra.citra_emu.bank.BankIcons.SCALE)
++        val w = it.width * s / 2
++        val h = it.height * s / 2
++        paint.color = 0x50020A14
++        c.drawOval(x - w * 0.62f, y + h - 3.2f, x + w * 0.62f, y + h + 1f, paint)
++        bar.set(x - w, y - h, x + w, y + h)
++        c.drawBitmap(it, null, bar, picturePaint)
++        return true
++    }
++
 +    private fun card(
 +        c: Canvas, m: AlizeBattleMenu.Member, player: Boolean, seen: Float, picture: Bitmap? = null,
 +        bounds: Rect? = null
@@ -38696,7 +38713,7 @@ index 0000000..d294a1d
 +        c.drawRoundRect(body, r, r, paint)
 +        paint.shader = null
 +
-+        // The type on a medallion
++        // The Pokémon itself, from the player's game; its type on a medallion while that isn't there
 +        val types = menu.typesOf(m)
 +        val mx = box.left + 17f
 +        val my = box.centerY()
@@ -38707,7 +38724,7 @@ index 0000000..d294a1d
 +            val h = bounds.height() * 0.66f
 +            bar.set(mx + 0.5f - w, my - h, mx + 0.5f + w, my + h)
 +            c.drawBitmap(picture, bounds, bar, picturePaint)
-+        } else {
++        } else if (!sprite(c, m, mx, my)) {
 +            paint.color = Color.WHITE
 +            c.drawCircle(mx, my, 12.5f, paint)
 +            paint.shader = LinearGradient(
