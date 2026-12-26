@@ -147,6 +147,19 @@ public class Look {
         k.setLocale(Locale.FRANCE);
         ClassLoader l = app.getClassLoader();
         Context ctx = app.createConfigurationContext(k);
+        // No app runs behind this: one that only knows its own files
+        final Context[] self = new Context[1];
+        self[0] = new android.content.ContextWrapper(ctx) {
+            @Override public Context getApplicationContext() { return self[0]; }
+        };
+        Class<?> ac = l.loadClass("org.citra.citra_emu.CitraApplication");
+        Object application = ac.getConstructor().newInstance();
+        Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class);
+        attach.setAccessible(true);
+        attach.invoke(application, self[0]);
+        for (Field f : ac.getDeclaredFields()) {
+            if (f.getType() == ac) { f.setAccessible(true); f.set(null, application); }
+        }
         menuClass = l.loadClass("org.citra.citra_emu.overlay.AlizeBattleMenu");
         InvocationHandler nothing = (p, m, x) -> null;
         Class<?> f0 = l.loadClass("kotlin.jvm.functions.Function0"), f2 = l.loadClass("kotlin.jvm.functions.Function2");
