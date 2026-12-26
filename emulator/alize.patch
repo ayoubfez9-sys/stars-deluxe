@@ -33861,7 +33861,7 @@ index abd7cd1..50cf814 100644
          } catch (t: Throwable) {
              Log.warning("[Stars Deluxe] device hints skipped, stock defaults: $t")
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..4796a57 100644
+index 8cb95dd..794b287 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 @@ -174,6 +174,9 @@ object NativeLibrary {
@@ -33874,7 +33874,7 @@ index 8cb95dd..4796a57 100644
      private external fun getInstalledGamePathsImpl(): Array<String?>
  
      // Create the config.ini file.
-@@ -241,6 +244,129 @@ object NativeLibrary {
+@@ -241,6 +244,142 @@ object NativeLibrary {
       */
      external fun swapScreens(swapScreens: Boolean, rotation: Int)
  
@@ -33940,6 +33940,19 @@ index 8cb95dd..4796a57 100644
 +
 +    /** How finding that team goes, for the study. */
 +    external fun partyReport(): String
++
++    /** How many the game's team page shows: tells the right one among those in memory. */
++    external fun partyShown(count: Int)
++
++    /** The PC's box to read, from 0; -1 for none. */
++    external fun boxWanted(box: Int)
++
++    /** The box last viewed, how many places could not be read, then its thirty as in partyNumbers. */
++    external fun boxNumbers(): LongArray
++    external fun boxDetails(): IntArray
++
++    /** The names of the boxes, or of the Pokémon in that one, one per line. */
++    external fun boxNames(boxes: Boolean): String
 +
 +    external fun partyNames(): String
 +
@@ -38301,10 +38314,10 @@ index 0000000..6014a4d
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt
 new file mode 100644
-index 0000000..31e34f1
+index 0000000..b17abf3
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBag.kt
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,143 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -38327,6 +38340,9 @@ index 0000000..31e34f1
 +    var entries: List<Entry> = emptyList()
 +        private set
 +    private var raw = IntArray(0)
++
++    /** What a move is called: the game's list has a machine's move, not its number. */
++    var moveName: (Int) -> String = { "" }
 +    fun nameOf(item: Int) = if (item == 0) "" else names.getOrElse(item) { "" }
 +
 +    private val names: List<String>
@@ -38346,7 +38362,8 @@ index 0000000..31e34f1
 +        } catch (e: Exception) {
 +            Log.error("[AlizeBag] no item names: ${e.message}")
 +        }
-+        names = n
++        // As these games say it, before the later ones
++        names = if (n.size > 61 && Locale.getDefault().language == "fr") n.toMutableList().also { it[61] = "Spécial +" } else n
 +        kinds = k
 +    }
 +
@@ -38355,7 +38372,8 @@ index 0000000..31e34f1
 +        if (now.contentEquals(raw)) return
 +        raw = now
 +        entries = (0 until now.size / 3).map {
-+            Entry(now[it * 3], now[it * 3 + 1], now[it * 3 + 2], names.getOrElse(now[it * 3 + 1]) { "" })
++            val id = now[it * 3 + 1]
++            Entry(now[it * 3], id, now[it * 3 + 2], machine(id)?.let(moveName)?.ifEmpty { null } ?: names.getOrElse(id) { "" })
 +        }
 +    }
 +
@@ -38395,17 +38413,23 @@ index 0000000..31e34f1
 +        val all = entries.filter { it.pocket == POCKETS.getOrElse(tab) { return null } }
 +        if (all.isEmpty()) return if (widths.isEmpty()) Shown(tab, all, 0, 0) else null
 +        if (widths.isEmpty() || widths.size > all.size) return null
-+        val fitting = ArrayList<Shown>()
++        var fitting = ArrayList<Shown>()
++        // A name can be another one than in our list: the way with the fewest such, if most are right
++        var strange = if (widths.size == all.size) widths.size - 1 else widths.size / 3
 +        for (list in listOf(all, all.sortedBy { it.id })) {
 +            for (first in 0..list.size - widths.size) {
-+                val fits = widths.indices.all { i ->
++                val wrong = widths.indices.count { i ->
 +                    val name = list[first + i].name
 +                    val w = width(name)
-+                    name.isNotEmpty() && abs(widths[i] - w) <= 5f + w * 0.08f
++                    name.isEmpty() || abs(widths[i] - w) > 5f + w * 0.08f
 +                }
-+                if (fits) fitting.add(Shown(tab, list.subList(first, first + widths.size), first, list.size))
++                if (wrong < strange) fitting = ArrayList()
++                if (wrong <= strange) {
++                    if (fitting.isEmpty() || wrong < strange) strange = wrong
++                    fitting.add(Shown(tab, list.subList(first, first + widths.size), first, list.size))
++                }
 +            }
-+            if (fitting.isNotEmpty()) break
++            if (fitting.isNotEmpty() && strange == 0) break
 +        }
 +        // Several ways to read it: the list moves a row at a time
 +        val was = before?.takeIf { it.tab == tab }?.first ?: 0
@@ -38414,6 +38438,25 @@ index 0000000..31e34f1
 +
 +    private companion object {
 +        val POCKETS = listOf(0, 3, 2, 4, 1)
++
++        // From PKHeX (GPLv3), LearnSource6AO.cs: the moves of TM01 to TM100, then of HM01 to HM07
++        val MACHINES = intArrayOf(
++            468, 337, 473, 347, 46, 92, 258, 339, 474, 237, 241, 269, 58, 59, 63, 113, 182, 240, 355, 219,
++            218, 76, 479, 85, 87, 89, 216, 91, 94, 247, 280, 104, 115, 482, 53, 188, 201, 126, 317, 332,
++            259, 263, 488, 156, 213, 168, 490, 496, 497, 315, 211, 411, 412, 206, 503, 374, 451, 507, 510, 511,
++            261, 512, 373, 153, 421, 371, 514, 416, 397, 148, 444, 521, 86, 360, 14, 522, 244, 523, 524, 157,
++            404, 525, 611, 398, 138, 447, 207, 214, 369, 164, 430, 433, 528, 290, 555, 267, 399, 612, 605, 590,
++            15, 19, 57, 70, 127, 249, 291
++        )
++
++        fun machine(item: Int): Int? = when (item) {
++            in 328..419 -> MACHINES[item - 328]
++            in 618..620 -> MACHINES[92 + item - 618]
++            in 690..694 -> MACHINES[95 + item - 690]
++            in 420..425 -> MACHINES[100 + item - 420]
++            737 -> MACHINES[106]
++            else -> null
++        }
 +    }
 +
 +    private fun of(kind: Int) = entries.filter { kinds.getOrElse(it.id) { 0 } == kind }
@@ -38881,10 +38924,10 @@ index 0000000..829b64f
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..4a423e3
+index 0000000..a4acbdf
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1369 @@
+@@ -0,0 +1,1375 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -39330,6 +39373,12 @@ index 0000000..4a423e3
 +    fun typeName(type: Int) = (if (french) TYPES_FR else TYPES_EN)[type - 1]
 +
 +    fun levelText(level: Int) = if (french) "N. $level" else "Lv. $level"
++
++    /** A stored Pokémon only has its points. */
++    fun levelOf(species: Int, exp: Int): Int {
++        val table = expTable.getOrNull(growth.getOrElse(species) { 0 }) ?: return 0
++        return (1..minOf(100, table.size - 1)).lastOrNull { exp >= table[it] } ?: 1
++    }
 +
 +    /** How far to the next level, 0 to 1. */
 +    fun expShare(m: Member): Float? {
@@ -40256,10 +40305,10 @@ index 0000000..4a423e3
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..e42094c
+index 0000000..75b6f52
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,427 @@
+@@ -0,0 +1,436 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -40435,6 +40484,15 @@ index 0000000..e42094c
 +        read(
 +            NativeLibrary.partyNumbers(), NativeLibrary.partyNames(), NativeLibrary.partyDetails()
 +        ).let { if (it.isNotEmpty()) screens.party = it } // once there is a team there always is
++        val wanted = screens.boxWanted
++        NativeLibrary.boxWanted(wanted)
++        if (wanted >= 0) {
++            val box = NativeLibrary.boxNumbers()
++            if (box.size > 2) screens.boxSeen(
++                wanted, box[0].toInt(), box[1].toInt(), NativeLibrary.boxNames(true).split('\n').take(31),
++                read(box, NativeLibrary.boxNames(false), NativeLibrary.boxDetails())
++            )
++        }
 +        val numbers = NativeLibrary.battleHudNumbers()
 +        if (numbers.isEmpty()) {
 +            // Just begun; or switched off behind our back, by a game screen that was closing
@@ -40462,7 +40520,7 @@ index 0000000..e42094c
 +            AlizeBattleMenu.Member(
 +                numbers[at],
 +                names.getOrElse(i) { "" },
-+                numbers[at + 1].toInt(),
++                numbers[at + 1].toInt().let { if (it == 0 && numbers[at + 4] > 0) screens.levelOf(numbers[at + 4].toInt(), numbers[at + 6].toInt()) else it },
 +                numbers[at + 2].toInt(),
 +                numbers[at + 3].toInt(),
 +                List(4) { m ->
@@ -42537,10 +42595,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..d87a6c6
+index 0000000..251cd9f
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1320 @@
+@@ -0,0 +1,1478 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -42753,10 +42811,10 @@ index 0000000..d87a6c6
 +
 +    // The X menu's Bag: what it shows, and the row of the game's own cursor, which ours follows
 +    private var shown = AlizeBag.Shown(0, emptyList(), 0, 0)
-+    private var canUse = false
++    private var acts: List<String> = emptyList() // what can be done with it, "" for nothing in that place
 +
 +    /** The game's cursor moves here, by its own buttons: they are not for us. */
-+    val passes get() = page == FIELD_BAG || page == DEX_LIST || page == DEX || page == SUMMARY || page == OPTIONS || (page == SAVE && items.isEmpty())
++    val passes get() = page == FIELD_BAG || page == DEX_LIST || page == DEX || page == SUMMARY || page == OPTIONS || page == BOXES || page == BOX_MENU || (page == SAVE && items.isEmpty())
 +
 +    fun holdField(now: AlizeBag.Shown, row: Int, words: List<String>) {
 +        shown = now
@@ -42859,8 +42917,8 @@ index 0000000..d87a6c6
 +    }
 +
 +    /** [chosen]: the item the game names on that page. */
-+    fun offer(use: Boolean, chosen: AlizeBag.Entry?) {
-+        canUse = use
++    fun offer(words: List<String>, chosen: AlizeBag.Entry?) {
++        acts = words
 +        if (chosen != null) item = chosen
 +    }
 +
@@ -42984,14 +43042,26 @@ index 0000000..d87a6c6
 +                list += Item(RectF(MIDDLE - 10f, 157f, MIDDLE + 60f, 174f), 155f, 224f, R.string.alize_option_ok, GREEN, -1)
 +            }
 +            FIELD_ITEM -> {
-+                val from = if (canUse) 0 else 1
-+                for (i in from until 3) {
-+                    val y = 105f + (i - from) * 24.6f
++                val there = (0 until 3).filter { acts.getOrElse(it) { "" }.isNotEmpty() }
++                there.forEachIndexed { k, i ->
++                    val y = 105f + k * 24.6f
 +                    list += Item(
 +                        RectF(126f, y, 296f, y + 21.5f), 275f, 134f + i * 30f, ITEM_NAMES[i],
-+                        if (i == 0) GREEN else if (i == 1) BLUE else 0xFFE0485A.toInt(), -1
++                        if (k == 0) GREEN else if (k == 1) BLUE else 0xFFE0485A.toInt(), -1, label = acts[i]
 +                    )
 +                }
++            }
++            BOXES -> {
++                for (i in 0 until 36) list += Item(boxPlace(i), AlizePlates.placeX(i).toFloat(), AlizePlates.placeY(i).toFloat(), key = 200 + i)
++                list += Item(RectF(182f, 41f, 198f, 57f), 8f, 32f, colour = BLUE, icon = -1, label = "‹")
++                list += Item(RectF(282f, 41f, 298f, 57f), 203f, 32f, colour = BLUE, icon = -1, label = "›")
++                list += Item(RectF(182f, 181f, 236f, 198f), 50f, 226f, R.string.alize_box_list, BLUE, -1)
++            }
++            BOX_MENU -> boxWords.forEachIndexed { i, word ->
++                if (word.isNotEmpty()) list += Item(
++                    RectF(186f, 48f + i * 20.6f, 294f, 66f + i * 20.6f), 265f, 36f + i * 30f,
++                    colour = if (i == boxWords.indexOfLast { it.isNotEmpty() }) 0xFFE0485A.toInt() else BLUE, icon = -1, label = word
++                )
 +            }
 +            DEX -> list += Item(RectF(180f, 176f, 296f, 198f), 200f, 95f, R.string.alize_dex_open, 0xFFE0485A.toInt(), -1)
 +            PC -> for (i in 0..1) {
@@ -43077,7 +43147,9 @@ index 0000000..d87a6c6
 +                }
 +            }
 +        }
-+        if (newPage != TWO && newPage != FIVE && newPage != SAVE && newPage != PC) {
++        if (newPage == BOX_MENU) boxCursor = boxRow
++        if (newPage == BOXES || newPage == BOX_MENU) cursor = boxCursor
++        if (newPage != TWO && newPage != FIVE && newPage != SAVE && newPage != PC && newPage != BOX_MENU) {
 +            list += Item(when (newPage) {
 +                    TRAINER -> RectF(LEFT, 219f, LEFT + 66f, 237f)
 +                    OPTIONS -> RectF(LEFT, 157f, LEFT + 66f, 174f)
@@ -43087,7 +43159,7 @@ index 0000000..d87a6c6
 +                    else -> RectF(LEFT, 181f, LEFT + 66f, 198f)
 +                },
 +                when (newPage) {
-+                    FIELD, FIELD_BAG, TRAINER, DEX_LIST, DEX, SUMMARY -> 294f
++                    FIELD, FIELD_BAG, TRAINER, DEX_LIST, DEX, SUMMARY, BOXES -> 294f
 +                    FIELD_MENU, FIELD_ITEM -> 275f
 +                    OPTIONS -> 240f
 +                    else -> BACK_X
@@ -43128,7 +43200,8 @@ index 0000000..d87a6c6
 +            return
 +        }
 +        val now = SystemClock.uptimeMillis()
-+        if (now - openedAt < 120L || now - tappedAt < 700L) return // the game is on its way
++        if (now - openedAt < 120L || now - tappedAt < (if (page == BOXES) 260L else 700L)) return // the game is on its way
++        if (page == FIVE) sorting = i == 2
 +        tappedAt = now
 +        cursor = i
 +        if (page == OPTIONS && item.key in 1..5) return // the arrows, see the touch
@@ -43233,6 +43306,7 @@ index 0000000..d87a6c6
 +            page == FIELD_ITEM -> describe(canvas, 38f, 99f)
 +            page == FIELD_BAG -> beside(canvas)
 +            page == FIELD -> moving = chosen(canvas) || moving
++            page == BOXES || page == BOX_MENU -> moving = boxes(canvas) || moving
 +            page == SAVE -> save(canvas)
 +            page == TRAINER -> mine?.let { trainer(canvas, it) }
 +            page == DEX_LIST -> moving = sheets.drawDex(canvas) || moving
@@ -43289,6 +43363,7 @@ index 0000000..d87a6c6
 +                page == TARGET -> moving = target(canvas, item.key - 1, true) || moving
 +                page == OPTIONS && item.key != 0 -> Unit // drawn above, with their values
 +                page == DEX_LIST && item.key != 0 -> Unit // the list itself
++                page == BOXES && item.key != 0 -> Unit // the box itself
 +                else -> button(canvas, item, i == cursor)
 +            }
 +            canvas.restore()
@@ -43306,7 +43381,9 @@ index 0000000..d87a6c6
 +            box.offset(slide * slide * 18f, 0f)
 +            box.inset(-2f, -2f)
 +            val square = item.member != null && page != FIELD || (page == OPTIONS || page == TARGET) && item.key != 0
-+            AlizeLook.cursor(canvas, box, if (square) 13f else box.height() / 2)
++            if (page == BOXES && item.key != 0) box.inset(1.2f, 1.2f)
++            AlizeLook.cursor(canvas, box, if (square) 13f else if (page == BOXES && item.key != 0) 6f else box.height() / 2)
++            if (page == BOXES) carried(canvas, box)
 +            if (page == FIELD && !item.back || page == FIELD_BAG && item.key > 0) AlizeLook.star(canvas, box.left + 1f, box.top + 2f, 4.6f, 0xFFFFB03A.toInt(), -0.3f)
 +        }
 +        if (page == TEAM) items.forEachIndexed { i, item -> // over the gold: who is out there
@@ -43490,13 +43567,17 @@ index 0000000..d87a6c6
 +    private fun chosen(c: Canvas): Boolean {
 +        hint(c, LEFT + 74f, 181f, "A", 0xFF2FA866.toInt(), R.string.alize_menu_choose)
 +        val m = items.getOrNull(cursor)?.member ?: team.firstOrNull { it.key == about } ?: team.firstOrNull() ?: return false
++        return sheet(c, m, 200f)
++    }
++
++    /** All about [m], from the left to [end]; one of a box has no HP. */
++    private fun sheet(c: Canvas, m: AlizeBattleMenu.Member, end: Float): Boolean {
 +        if (about != m.key) {
 +            about = m.key
 +            aboutAt = SystemClock.uptimeMillis()
 +        }
 +        val t = ((SystemClock.uptimeMillis() - aboutAt) / 180f).coerceIn(0f, 1f)
 +        val come = 1f - (1f - t) * (1f - t)
-+        val end = 200f
 +        AlizeLook.panel(c, LEFT, 36f, end, 177f, 13f, sea = true)
 +        c.save()
 +        c.translate((1f - come) * -6f, 0f)
@@ -43519,12 +43600,16 @@ index 0000000..d87a6c6
 +                align = Paint.Align.CENTER
 +            )
 +        }
-+        val share = m.hp.toFloat() / m.maxHp.coerceAtLeast(1)
-+        life(c, LEFT + 9f, 85f, 66f, 5.4f, share)
-+        menu.write(c, "${m.hp}/${m.maxHp}", end - 9f, 90.8f, 8.8f, 42f, DARK, align = Paint.Align.RIGHT)
++        val long = end - LEFT - 56f
++        if (m.maxHp > 0) {
++            life(c, LEFT + 9f, 85f, long, 5.4f, m.hp.toFloat() / m.maxHp)
++            menu.write(c, "${m.hp}/${m.maxHp}", end - 9f, 90.8f, 8.8f, 36f, DARK, align = Paint.Align.RIGHT)
++        } else {
++            menu.write(c, AlizeDex.natures.getOrElse(m.details?.getOrNull(7) ?: -1) { "" }, LEFT + 10f, 90f, 8.6f, end - LEFT - 20f, DARK, 0xFFDCE8F4.toInt())
++        }
 +        menu.expShare(m)?.let {
-+            menu.round(c, LEFT + 9f, 91.8f, 66f, 2.4f, 1.2f, 0xB0061428.toInt())
-+            menu.round(c, LEFT + 9.4f, 92.2f, 65.2f * it.coerceIn(0.02f, 1f), 1.6f, 0.8f, 0xFF4FC3FF.toInt())
++            menu.round(c, LEFT + 9f, 91.8f, long, 2.4f, 1.2f, 0xB0061428.toInt())
++            menu.round(c, LEFT + 9.4f, 92.2f, (long - 0.8f) * it.coerceIn(0.02f, 1f), 1.6f, 0.8f, 0xFF4FC3FF.toInt())
 +        }
 +        // Its nature's ability and what it holds
 +        val d = m.details
@@ -43557,6 +43642,136 @@ index 0000000..d87a6c6
 +        }
 +        c.restore()
 +        return t < 1f
++    }
++
++    // The PC's boxes. The game's cursor is the one that moves; what stands where is told by its picture,
++    // who it is by its memory
++    /** The way in which everything can be moved was chosen: the only one drawn here. */
++    var sorting = false
++        private set
++    private var boxCursor = 0
++    private var boxRow = 0
++    private var boxName = ""
++    private var boxWords: List<String> = emptyList()
++    private var boxHeld: List<AlizeBattleMenu.Member> = emptyList()
++    private var boxTeam: List<AlizeBattleMenu.Member> = emptyList()
++    private var holding = false
++    private var held0: AlizeBattleMenu.Member? = null // whom the hand has
++    private var heldPicture: Bitmap? = null
++    private val stands = arrayOfNulls<Boolean>(36) // null: the hand hides it, or not known yet
++    private val cutouts = arrayOfNulls<Bitmap>(36)
++    private val cutFrom = arrayOfNulls<IntArray>(36)
++
++    private fun boxPlace(i: Int): RectF {
++        val left = if (i < 30) 182f + i % 6 * 19.6f else if (i % 2 == 0) 307f else 326.6f
++        val top = if (i < 30) 61f + i / 6 * 22.6f else 46f + (i - 30) / 2 * 40f + (i - 30) % 2 * 9f
++        return RectF(left, top, left + 18.2f, top + if (i < 30) 21f else 30f)
++    }
++
++    fun box(name: String, now: AlizePlates.Box, held: List<AlizeBattleMenu.Member>, party: List<AlizeBattleMenu.Member>) {
++        if (name != boxName) for (i in 0 until 30) {
++            stands[i] = null
++            cutFrom[i] = null
++            cutouts[i] = null
++        }
++        boxName = name
++        boxHeld = held
++        boxTeam = party
++        now.cells.forEachIndexed { i, cut ->
++            if (cut == null) return@forEachIndexed
++            stands[i] = cut.isNotEmpty()
++            if (cut.isEmpty() || cutFrom[i]?.contentEquals(cut) == true) return@forEachIndexed
++            cutFrom[i] = cut
++            cutouts[i] = Bitmap.createBitmap(cut, AlizePlates.CELL, AlizePlates.CELL, Bitmap.Config.ARGB_8888)
++        }
++        if (now.x >= 0) {
++            val x = now.x - 8
++            val y = now.y + 20
++            boxCursor = (0 until 36).minByOrNull { abs(AlizePlates.placeX(it) - x) + abs(AlizePlates.placeY(it) - y) }
++                ?.takeIf { abs(AlizePlates.placeX(it) - x) < 17 && abs(AlizePlates.placeY(it) - y) < 17 }
++                ?: if (y > 196 && x < 100) 38 else if (y > 196 && x > 268) 39 else -1 // its name, its buttons
++        }
++        if (now.holds && !holding) {
++            val at = boxCursor
++            held0 = whoIs(at)
++            heldPicture = cutouts.getOrNull(at)
++        }
++        holding = now.holds
++        if (!holding) held0 = null
++    }
++
++    fun boxMenu(words: List<String>, now: AlizePlates.Box) {
++        boxWords = words
++        val shown = words.indices.filter { words[it].isNotEmpty() }
++        if (now.x >= 0) boxRow = shown.indexOf(Math.round((now.y - 17) / 30f)).let { if (it < 0) boxRow.coerceIn(0, shown.size - 1) else it }
++    }
++
++    /** Whoever is in that place, when the game's memory tells. */
++    private fun whoIs(i: Int): AlizeBattleMenu.Member? {
++        if (i !in 0 until 36) return null
++        val m = if (i < 30) boxHeld.getOrNull(i) else boxTeam.getOrNull(i - 30)?.takeIf {
++            // The team is told in its order: only if there are as many
++            holding || (30 until 36).count { stands[it] == true } in listOf(boxTeam.size, boxTeam.size - (if (boxCursor >= 30) 1 else 0))
++        }
++        return m?.takeIf { it.species > 0 && !(holding && it.key == held0?.key) }
++    }
++
++    private var lastBox = -1
++
++    private fun boxes(c: Canvas): Boolean {
++        if (page == BOXES && boxCursor in 0 until 36) lastBox = boxCursor
++        val m = if (holding) held0 else whoIs(lastBox)
++        var moving = false
++        if (m != null) moving = sheet(c, m, 174f) else {
++            AlizeLook.panel(c, LEFT, 36f, 174f, 177f, 13f, sea = true)
++            cutouts.getOrNull(lastBox)?.takeIf { stands[lastBox] == true }?.let { cut(c, it, (LEFT + 174f) / 2f, 92f, 2.2f) }
++        }
++        AlizeLook.panel(c, 177f, 36f, 303f, 177f, 11f)
++        box.set(200f, 41f, 280f, 57f)
++        menu.pill(c, box, 0xFF1E9A8C.toInt(), boxCursor == -1 && page == BOXES)
++        menu.write(c, boxName, 240f, 53f, 11f, 68f, 0xFF04302C.toInt(), align = Paint.Align.CENTER)
++        AlizeLook.panel(c, 304f, 36f, 348f, 177f, 11f, sea = true)
++        paint.shader = null
++        for (i in 0 until 36) {
++            val b = boxPlace(i)
++            paint.style = Paint.Style.FILL
++            paint.color = if (i < 30) 0x6A04163A else 0x5A0E4A9A
++            AlizeLook.draw(c, b, 6f, paint)
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 0.7f
++            paint.color = 0x50CFF0FF
++            AlizeLook.draw(c, b, 6f, paint)
++            paint.style = Paint.Style.FILL
++            val who = whoIs(i)
++            // The hand hides it, or it isn't known yet: as the memory has it
++            if (stands[i] == false && !(i == boxCursor && who != null)) continue
++            val large = if (i < 30) 0.6f else 0.62f
++            if (who != null && cards.sprite(c, who, b.centerX(), b.centerY(), large)) {
++                if ((who.details?.getOrNull(5) ?: 0) > 0) menu.oval(c, b.right - 3f, b.bottom - 3f, 1.7f, 1.7f, AlizeBattleMenu.GOLD)
++            } else if (stands[i] == true && !(holding && i == boxCursor)) {
++                cutouts[i]?.let { cut(c, it, b.centerX(), b.centerY(), large) }
++            }
++        }
++        if (page == BOX_MENU) AlizeLook.panel(c, 180f, 42f, 300f, 174f, 11f, true)
++        else hint(c, 240f, 181f, "A", 0xFF2FA866.toInt(), R.string.alize_menu_choose)
++        return moving
++    }
++
++    private fun cut(c: Canvas, what: Bitmap, x: Float, y: Float, large: Float) {
++        val r = AlizePlates.CELL * large / 2f
++        slot.set(x - r, y - r, x + r, y + r)
++        c.drawBitmap(what, null, slot, picturePaint)
++    }
++
++    private val slot = RectF()
++
++    /** Whom the hand has, above the place it is over. */
++    private fun carried(c: Canvas, at: RectF) {
++        if (!holding) return
++        val x = at.centerX() + 2f
++        val y = at.top + 4f
++        menu.oval(c, x, at.centerY() + 6f, 7f, 2.4f, 0x70020A1C)
++        if (held0?.let { cards.sprite(c, it, x, y, 0.72f) } != true) heldPicture?.let { cut(c, it, x, y, 0.72f) }
 +    }
 +
 +    private var about = 0L
@@ -43647,7 +43862,7 @@ index 0000000..d87a6c6
 +        FIELD_BAG -> R.string.alize_cmd_bag
 +        OPTIONS -> R.string.alize_menu_options
 +        TRAINER -> R.string.alize_menu_trainer
-+        PC, FIVE -> R.string.alize_pc_title
++        PC, FIVE, BOXES, BOX_MENU -> R.string.alize_pc_title
 +        else -> 0
 +    }
 +
@@ -43811,11 +44026,12 @@ index 0000000..d87a6c6
 +        const val SUMMARY = 18 // a Pokémon of the team
 +        const val PC = 19 // whose computer to use
 +        const val TARGET = 20 // two against two: whom to aim at
++        const val BOX_MENU = 21 // what to do with one of the PC's
 +
 +        /** Pages that hide the game's top screen, under the pad's buttons. */
 +        fun covers(page: Int) = page == FIELD || page == FIELD_MENU || page == FIELD_BAG || page == FIELD_ITEM ||
 +            page == DEX_LIST || page == SUMMARY || page == DEX || page == PC || page == FIVE ||
-+            page == TRAINER || page == OPTIONS
++            page == TRAINER || page == OPTIONS || page == BOXES || page == BOX_MENU
 +
 +        /** Of the top screen, on the player's card: who they are. Left, top, right, bottom. */
 +        val PORTRAIT = floatArrayOf(268f, 36f, 390f, 214f)
@@ -43863,10 +44079,10 @@ index 0000000..d87a6c6
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..4daa7f9
+index 0000000..f2e814a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1382 @@
+@@ -0,0 +1,1494 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -43944,8 +44160,16 @@ index 0000000..4daa7f9
 +        val caught: Boolean = false, // the mark of a species caught before, beside the foe's plate
 +        val fresh: Boolean = true, // a picture not told about before
 +        val dex: AlizeDex.Seen? = null, // the rows of the Pokédex
-+        val twins: List<Plate?>? = null // two against two: the player's left and right, then the others'
++        val twins: List<Plate?>? = null, // two against two: the player's left and right, then the others'
++        val box: Box? = null // the PC's boxes
 +    )
++
++    /**
++     * The page of the PC's boxes: the middle of the game's red hand, or -1; whether it holds a Pokémon;
++     * and in each of the thirty places, then the team's six, what stands there: its picture, an empty
++     * one for nobody, null where the hand hides it.
++     */
++    class Box(val x: Int, val y: Int, val holds: Boolean, val cells: List<IntArray?>)
 +
 +    /**
 +     * One of the team page's places: how long the name is, in the game's pixels; the HP, 0 to 1; and
@@ -44168,7 +44392,7 @@ index 0000000..4daa7f9
 +                present.seen.last, present.seen.dark, present.seen.names, present.seen.busy,
 +                present.seen.ownRow, present.seen.mark, present.seen.mega, present.seen.tab,
 +                present.seen.row, present.seen.lines,
-+                present.seen.caught, fresh, present.seen.dex
++                present.seen.caught, fresh, present.seen.dex, first { it.twins }, present.seen.box
 +            )
 +        )
 +    }
@@ -44279,6 +44503,7 @@ index 0000000..4daa7f9
 +            dexPage() -> AlizePages.DEX
 +            summaryPage() -> AlizePages.SUMMARY
 +            boxPage() -> AlizePages.BOXES
++            boxMenu() -> AlizePages.BOX_MENU
 +            else -> AlizePages.NONE
 +        }
 +        val marked = fight && caughtMark()
@@ -44292,7 +44517,16 @@ index 0000000..4daa7f9
 +                if (greyBelow(300, it)) inkBelow(236, 290, it - 5, 10) else 0
 +            }
 +            AlizePages.OPTIONS -> (0 until 5).map { inkBelow(174, 288, 54 + it * 30, 10) }
-+            AlizePages.FIELD_ITEM -> ITEM_Y.map { if (whiteBelow(302, it)) inkBelow(236, 293, it - 5, 10) else 0 }
++            AlizePages.FIELD_ITEM -> ITEM_Y.map { y ->
++                // Its white button may begin further to the left, for a longer word
++                var from = 292
++                while (from > 100 && whiteBelow(from - 1, y - 8)) from--
++                if (from > 246) 0 else inkBelow(from + 2, 293, y - 5, 10)
++            }
++            AlizePages.BOX_MENU -> (0 until 6).map { i ->
++                val y = 36 + i * 30
++                if (whiteBelow(230, y - 7) && whiteBelow(275, y - 7)) inkBelow(222, 291, y - 5, 10) else 0
++            }
 +            AlizePages.ITEMS -> (0 until 6).map {
 +                inkBelow(it % 2 * 160 + 14, it % 2 * 160 + 146, it / 2 * 111 / 2 + it % 2 * 5 + 24, 9)
 +            }.dropLastWhile { it == 0 }
@@ -44344,7 +44578,8 @@ index 0000000..4daa7f9
 +            },
 +            marked,
 +            dex = if (page == AlizePages.DEX_LIST) AlizeDex.read { x, y -> at(400 + x, y) } else null,
-+            twins = twins
++            twins = twins,
++            box = if (page == AlizePages.BOXES || page == AlizePages.BOX_MENU) boxes(page == AlizePages.BOXES) else null
 +        )
 +        noteSeen(seen)
 +        return seen
@@ -44906,6 +45141,94 @@ index 0000000..4daa7f9
 +    /** The PC's boxes, whatever their picture: the sea beside them. */
 +    private fun boxPage() = greenBar() && nearBelow(300, 5, 43, 184, 214, 30) && nearBelow(316, 200, 28, 171, 201, 30)
 +
++    /** Its menu for the chosen one: white buttons at the right, the message under them. */
++    private fun boxMenu() = nearBelow(250, 222, 77, 129, 125, 26) && nearBelow(316, 200, 38, 171, 204, 34) &&
++        (0 until 6).count { whiteBelow(230, 29 + it * 30) && whiteBelow(275, 29 + it * 30) } >= 2
++
++    private fun boxes(all: Boolean): Box {
++        // The hand: where the most of its red is together. The mode's red button and the red cross aren't it
++        var best = 0
++        var hx = -1
++        var hy = -1
++        val red = BooleanArray(320 * 206)
++        for (y in 0 until 206) for (x in 0 until 320) {
++            if (y < 18 && x in 18..74) continue
++            val p = at(400 + x, y)
++            red[y * 320 + x] = Color.red(p) > 150 && Color.green(p) < 62 && Color.blue(p) < 74
++        }
++        for (cy in 4 until 204 step 3) for (cx in 6 until 314 step 3) {
++            var n = 0
++            for (y in maxOf(0, cy - 11)..minOf(205, cy + 11) step 2) for (x in maxOf(0, cx - 7)..minOf(319, cx + 7) step 2) if (red[y * 320 + x]) n++
++            if (n > best) {
++                best = n
++                hx = cx
++                hy = cy
++            }
++        }
++        if (best < 6) {
++            hx = -1
++            hy = -1
++        } else { // its middle
++            var n = 0
++            var sx = 0
++            var sy = 0
++            for (y in maxOf(0, hy - 14)..minOf(205, hy + 14)) for (x in maxOf(0, hx - 10)..minOf(319, hx + 10)) if (red[y * 320 + x]) {
++                n++
++                sx += x
++                sy += y
++            }
++            if (n > 0) {
++                hx = sx / n
++                hy = sy / n
++            }
++        }
++        val holds = high(at(613, 226)) < 160
++        return Box(hx, hy, holds, if (!all) emptyList() else (0 until 36).map { i ->
++            val x = placeX(i)
++            val y = placeY(i)
++            // The hand itself, and whom it holds under it
++            if (hx >= 0 && abs(hx - 4 - x) < 24 && y - hy in (if (holds) -26 else -12)..(if (holds) 34 else 24)) null else standing(x, y)
++        })
++    }
++
++    /** Whoever is drawn there in the game, inside a dark outline; empty when nobody is. */
++    private fun standing(cx: Int, cy: Int): IntArray {
++        val w = CELL
++        val left = 400 + cx - w / 2
++        val top = cy - w / 2
++        fun outline(p: Int) = high(p) < 88
++        val piece = ByteArray(w * w)
++        val next = ArrayDeque<Int>()
++        fun ground(i: Int) {
++            if (piece[i] != 0.toByte() || outline(at(left + i % w, top + i / w))) return
++            piece[i] = 1
++            next.addLast(i)
++        }
++        for (k in 0 until w) {
++            ground(k)
++            ground(w * (w - 1) + k)
++            ground(k * w)
++            ground(k * w + w - 1)
++        }
++        while (next.isNotEmpty()) {
++            val i = next.removeLast()
++            if (i % w > 0) ground(i - 1)
++            if (i % w < w - 1) ground(i + 1)
++            if (i >= w) ground(i - w)
++            if (i < w * (w - 1)) ground(i + w)
++        }
++        var dark = 0
++        var in0 = 0
++        val out = IntArray(w * w) {
++            if (piece[it] != 0.toByte()) 0 else {
++                val p = at(left + it % w, top + it / w) or 0xFF000000.toInt()
++                if (outline(p)) dark++ else in0++
++                p
++            }
++        }
++        return if (dark >= 14 && in0 >= 24) out else IntArray(0)
++    }
++
 +    private fun whiteBelow(x: Int, y: Int) = minOf(
 +        Color.red(at(400 + x, y)), Color.green(at(400 + x, y)), Color.blue(at(400 + x, y))
 +    ) > 165
@@ -45239,6 +45562,11 @@ index 0000000..4daa7f9
 +
 +        private val MENU_Y = listOf(104, 134, 164, 194, 224)
 +        private val FIVE_Y = listOf(40, 80, 120, 160, 199)
++
++        /** The middle of a place on the page of the PC's boxes: thirty, then the team's six. */
++        fun placeX(i: Int) = if (i < 30) 32 + i % 6 * 148 / 5 else if (i % 2 == 0) 240 else 290
++        fun placeY(i: Int) = if (i < 30) 66 + i / 6 * 30 else 69 + (i - 30) / 2 * 40 + (i - 30) % 2 * 21
++        const val CELL = 28
 +        const val PICTURE_W = 26
 +        const val PICTURE_H = 28
 +
@@ -46185,10 +46513,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..ce77691
+index 0000000..8392c52
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1581 @@
+@@ -0,0 +1,1648 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -46318,6 +46646,45 @@ index 0000000..ce77691
 +    private var choiceAt = 0L // a choice was on the bottom screen
 +
 +    fun carried(items: IntArray) = bag.update(items)
++
++    fun levelOf(species: Int, exp: Int) = menu.levelOf(species, exp)
++
++    // The PC's boxes: the one that is open, as its name on the screen says it, or the game's own number
++    private var boxAt = 0L
++    private var boxNumber = -1
++    private var boxLast = -1 // the game's number of it, when it last changed
++    private var boxLastAt = 0L
++    private var boxCalled: List<String> = emptyList()
++    private var boxFor = -1 // whose thirty [boxHeld] are
++    private var boxHeld: List<AlizeBattleMenu.Member> = emptyList()
++    val boxWanted get() = if (SystemClock.uptimeMillis() - boxAt < 3000L) boxNumber.coerceAtLeast(0) else -1
++
++    fun boxSeen(box: Int, last: Int, strange: Int, names: List<String>, held: List<AlizeBattleMenu.Member>) {
++        val time = SystemClock.uptimeMillis()
++        if (last != boxLast) {
++            if (boxLast != -1 || boxNumber < 0) boxLastAt = time
++            boxLast = last
++        }
++        val fr = java.util.Locale.getDefault().language == "fr"
++        boxCalled = (0 until 31).map { names.getOrElse(it) { "" }.ifBlank { (if (fr) "Boîte " else "Box ") + (it + 1) } }
++        if (box == boxWanted) {
++            if (boxFor != box) AlizePlates.note("box $box, last $last, strange $strange, held ${held.count { it.species > 0 }}, ${boxCalled.take(3)}")
++            boxFor = box
++            boxHeld = held
++        }
++    }
++
++    private fun boxNow() {
++        val time = SystemClock.uptimeMillis()
++        val named = written.filter { it.raw.trim() in boxCalled }.minByOrNull { it.age }
++        val byName = named?.let { boxCalled.indexOf(it.raw.trim()) } ?: -1
++        // Whichever moved last
++        val now = if (byName >= 0 && (boxLast !in 0..30 || named!!.age <= time - boxLastAt + 200L)) byName else if (boxLast in 0..30) boxLast else byName
++        if (now >= 0 && now != boxNumber) {
++            AlizePlates.note("box now $now: named $byName, last $boxLast")
++            boxNumber = now
++        }
++    }
 +
 +    // The X menu: ours over the game's (which is read behind it), then the page chosen there with
 +    // both screens side by side, until the menu or the field is back
@@ -46505,6 +46872,7 @@ index 0000000..ce77691
 +            }
 +            AlizePages.FIELD -> {
 +                if (menu.inBattle) return false
++                NativeLibrary.partyShown(now.slots.size)
 +                // The team is kept in that order; a name or a bar read a little wrong changes nothing
 +                team = pages.inPlace(now.slots, party, party, menu::gameWidth)
 +                    ?: party.takeIf { it.size == now.slots.size }
@@ -46550,16 +46918,14 @@ index 0000000..ce77691
 +                })
 +            }
 +            AlizePages.FIELD_ITEM -> {
-+                val use = (now.names.getOrNull(0) ?: 0) > 0
-+                val fits = AlizePages.ITEM_NAMES.indices.all { i ->
-+                    if (i == 0 && !use) return@all true
-+                    val w = menu.gameWidth(parent.context.getString(AlizePages.ITEM_NAMES[i]))
-+                    abs((now.names.getOrNull(i) ?: 0) - w) <= 6f + w * 0.07f
++                val words = if (menu.inBattle) null else wordsOf(now.names, R.array.alize_item_words)
++                if (words == null || words.all { it.isEmpty() }) {
++                    if (now.fresh) AlizePlates.note("the item's menu: ${now.names}")
++                    return false
 +                }
-+                if (menu.inBattle || !fits) return false
 +                val title = said.firstOrNull { " : " in it.raw && it.raw.length < 40 }?.raw.orEmpty()
 +                val name = title.substringAfterLast(" : ").trim()
-+                pages.offer(use, bag.entries.firstOrNull { it.name == name })
++                pages.offer(words, bag.entries.firstOrNull { it.name == name || bag.nameOf(it.id) == name })
 +                pages.tell(pages.fitting(written, now.lines, menu::gameWidth))
 +            }
 +            AlizePages.TRAINER -> {
@@ -46567,7 +46933,26 @@ index 0000000..ce77691
 +                if (pages.current != AlizePages.TRAINER) AlizeSave.refresh(gameId)
 +                pages.player(AlizeSave.now() ?: return false)
 +            }
-+            AlizePages.BOXES -> return false // shown as it is, see [focus]
++            AlizePages.BOXES, AlizePages.BOX_MENU -> {
++                val time = SystemClock.uptimeMillis()
++                boxAt = time
++                boxNow()
++                // Only the way that shows everything as we do; the others as they are, see [focus]
++                val box = now.box
++                if (menu.inBattle || !pages.sorting || box == null) return false
++                if (now.page == AlizePages.BOX_MENU) {
++                    val words = wordsOf(now.names, R.array.alize_box_words)
++                    if (words == null) {
++                        if (now.fresh) AlizePlates.note("the box's menu: ${now.names}")
++                        return false
++                    }
++                    pages.boxMenu(words, box)
++                } else {
++                    pages.box(
++                        boxCalled.getOrElse(boxNumber) { "" }, box, if (boxFor == boxNumber) boxHeld else emptyList(), party
++                    )
++                }
++            }
 +            AlizePages.DEX -> {
 +                if (menu.inBattle || !roomy) return false
 +                val up = now.names.firstOrNull() == 1
@@ -46629,6 +47014,15 @@ index 0000000..ce77691
 +        }
 +        pages.show(now.page, team.orEmpty(), now.last)
 +        return true
++    }
++
++    /** The words that are so long, of those a menu can have; "" where there is none, null when one is unknown. */
++    private fun wordsOf(widths: List<Int>, from: Int): List<String>? {
++        val all = parent.resources.getStringArray(from).toList()
++        return widths.map { w ->
++            if (w <= 0) "" else all.minByOrNull { abs(menu.gameWidth(it) - w) }
++                ?.takeIf { abs(menu.gameWidth(it) - w) <= 6f + w * 0.07f } ?: return null
++        }
 +    }
 +
 +    /**
@@ -47029,6 +47423,7 @@ index 0000000..ce77691
 +        parent.addView(dock, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(card, ViewGroup.LayoutParams(1, 1))
 +        pages.itemName = bag::nameOf
++        bag.moveName = menu::moveName
 +        select.visibility = View.GONE
 +        parent.addView(select, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(button, ViewGroup.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)))
@@ -52344,6 +52739,96 @@ index 0000000..9e1d32d
 +};
 +
 +} // namespace AlizeBattle6
+diff --git a/src/android/app/src/main/jni/alize_box6.h b/src/android/app/src/main/jni/alize_box6.h
+new file mode 100644
+index 0000000..0188838
+--- /dev/null
++++ b/src/android/app/src/main/jni/alize_box6.h
+@@ -0,0 +1,84 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv3 or any later version
++//
++// The order and the sizes of the save's parts, and what the boxes' names are kept in: from PKHeX
++// (GPLv3), SaveBlockAccessor6AO.cs and BoxLayout6.cs.
++
++#pragma once
++
++#include <array>
++#include <string>
++#include <vector>
++
++#include "alize_party6.h"
++
++/** The PC's boxes in Omega Ruby / Alpha Sapphire, as the running game has them in its save's copy. */
++namespace AlizeBox6 {
++
++using namespace AlizeBattle6;
++
++// Each part goes on where the one before ends, with eight bytes between them (the money and the team
++// are where that puts them)
++constexpr u32 LayoutFromBag = 0x3280, BoxesFromBag = 0x2EADC;
++constexpr u32 Boxes = 31, Room = 30, Stored = 0xE8, NameSize = 0x22;
++
++class Reader {
++public:
++    void Look(const PageMap& map, u32 bag, int wanted) {
++        names.clear();
++        slots.clear();
++        current = -1;
++        if (!bag || wanted < 0 || wanted >= static_cast<int>(Boxes)) {
++            return;
++        }
++        std::array<u8, AlizeParty6::Size> data{};
++        for (u32 b = 0; b < Boxes; b++) {
++            std::u16string name;
++            if (AlizeParty6::MemberReader::Copy(map, bag + LayoutFromBag + b * NameSize, NameSize, data)) {
++                for (u32 i = 0; i < NameSize; i += 2) {
++                    const u16 c = AlizeProbe::Read<u16>(&data[i]);
++                    if (c == 0) {
++                        break;
++                    }
++                    name += static_cast<char16_t>(c);
++                }
++            }
++            names.push_back(std::move(name));
++        }
++        if (AlizeParty6::MemberReader::Copy(map, bag + LayoutFromBag + 0x43F, 1, data)) {
++            current = data[0];
++        }
++        strange = 0;
++        for (u32 i = 0; i < Room; i++) {
++            AlizeProbe::Member m{};
++            data.fill(0);
++            const u32 at = bag + BoxesFromBag + (static_cast<u32>(wanted) * Room + i) * Stored;
++            if (AlizeParty6::MemberReader::Copy(map, at, Stored, data) &&
++                !AlizeParty6::MemberReader::Good(data, Stored, m)) {
++                strange += AlizeProbe::Read<u32>(data.data()) != 0;
++                m = {};
++            }
++            slots.push_back(m);
++        }
++    }
++
++    const std::vector<AlizeProbe::Member>& Slots() const {
++        return slots;
++    }
++    const std::vector<std::u16string>& Names() const {
++        return names;
++    }
++    int Current() const {
++        return current;
++    }
++    int Strange() const {
++        return strange;
++    }
++
++private:
++    std::vector<AlizeProbe::Member> slots; // species 0 where there is none
++    std::vector<std::u16string> names;
++    int current = -1, strange = 0;
++};
++
++} // namespace AlizeBox6
 diff --git a/src/android/app/src/main/jni/alize_cheats.h b/src/android/app/src/main/jni/alize_cheats.h
 new file mode 100644
 index 0000000..62c5b6a
@@ -53150,18 +53635,21 @@ index 0000000..70797e2
 +} // namespace AlizeMine6
 diff --git a/src/android/app/src/main/jni/alize_party6.h b/src/android/app/src/main/jni/alize_party6.h
 new file mode 100644
-index 0000000..93e0971
+index 0000000..ac8991e
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_party6.h
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,350 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
 +#pragma once
 +
++#include <algorithm>
 +#include <array>
 +#include <cstdio>
 +#include <string>
++#include <tuple>
++#include <utility>
 +#include <vector>
 +
 +#include "alize_battle6.h"
@@ -53171,164 +53659,333 @@ index 0000000..93e0971
 +namespace AlizeParty6 {
 +
 +using namespace AlizeBattle6;
++using u64 = std::uint64_t;
 +
-+constexpr u32 FirstGuess = 0x08CFB26C, Stride = 484, Size = 0x104;
-+constexpr u32 SearchEnd = 0x0A000000;
++constexpr u32 FirstGuess = 0x08CFB26C, FirstStride = 484, Size = 0x104;
++constexpr u32 SavedFromBag = 0x1284C; // in the game's copy of the save, which is as old as that
++constexpr std::pair<u32, u32> Places[] = {{0x08000000, 0x0A000000}, {0x14000000, 0x1C000000}, {0x30000000, 0x38000000}};
 +
-+class Finder {
++/// One Pokémon as the game keeps it, scrambled, or in clear while a menu uses it
++class MemberReader {
 +public:
-+    void Look(const PageMap& map) {
-+        memory = &map;
-+        if (!Take(found ? found : FirstGuess, stride, 1)) {
-+            if (!found && !missed) {
-+                note = Words(FirstGuess);
-+            }
-+            // While the game itself works on the team it can't be read; who was there still is, and is
-+            // only forgotten once the team was found elsewhere
-+            missed++;
-+            if (missed > Patience || team.empty()) {
-+                found = 0;
-+                stride = Stride;
-+                Search();
-+            }
-+        } else {
-+            missed = 0;
-+        }
-+        memory = nullptr;
-+    }
-+
-+    const std::vector<AlizeProbe::Member>& Team() const {
-+        return team;
-+    }
-+
-+    /// For the study: how it goes, and what was at the usual place when it could not be read
-+    std::string Report() const {
-+        char line[96];
-+        std::snprintf(line, sizeof(line), "%zu at %08x/%u, missed %u", team.size(), found, stride, missed);
-+        return line + (note.empty() ? "" : " first:" + note);
-+    }
-+
-+private:
-+    static constexpr u32 Patience = 40;
-+
-+    bool One(u32 address, AlizeProbe::Member& m) const {
-+        std::array<u8, Size> data;
-+        for (u32 i = 0; i < Size; i++) {
-+            const u32 a = address + i;
-+            const std::size_t p = a / PageSize;
-+            if (p >= memory->size() || !(*memory)[p]) {
-+                return false;
-+            }
-+            data[i] = (*memory)[p][a % PageSize];
-+        }
-+        if (Good(data, true, m)) {
++    static bool Good(const std::array<u8, Size>& data, std::size_t size, AlizeProbe::Member& m) {
++        if (AlizeProbe::Parse(data.data(), size, true, m)) {
 +            return true;
 +        }
-+        // In clear while a menu uses it; its four parts may still be in their mixed order
-+        if (Good(data, false, m)) {
++        if (AlizeProbe::Parse(data.data(), size, false, m) && Likely(m)) {
 +            return true;
 +        }
 +        const u32 key = AlizeProbe::Read<u32>(data.data());
++        if (key == 0) {
++            return false;
++        }
 +        const auto where = AlizeProbe::BlockOrder(key);
 +        auto ordered = data;
 +        for (int b = 0; b < 4; b++) {
 +            std::memcpy(&ordered[8 + b * 56], &data[8 + where[b] * 56], 56);
 +        }
-+        return Good(ordered, false, m);
++        return AlizeProbe::Parse(ordered.data(), size, false, m) && Likely(m);
 +    }
 +
-+    static bool Good(const std::array<u8, Size>& data, bool scrambled, AlizeProbe::Member& m) {
-+        if (!AlizeProbe::Parse(data.data(), Size, scrambled, m) || m.level < 1 || m.level > 100 ||
-+            m.max_hp < 1 || m.max_hp > 999 || m.hp > m.max_hp) {
-+            return false;
-+        }
-+        // In clear any order adds up to the same: these tell the right one
-+        return scrambled || (m.nature < 25 && m.ability > 0 && m.ability < 192 && m.exp <= 1640000 &&
-+                             m.name[0] >= 0x20 && m.item < 800);
-+    }
-+
-+    bool Take(u32 base, u32 step, std::size_t least) {
-+        std::vector<AlizeProbe::Member> list;
-+        for (u32 i = 0; i < 6; i++) {
-+            AlizeProbe::Member m;
-+            if (!One(base + i * step, m)) {
-+                // One of them alone can't be read for a moment: as it was
-+                u32 key = 0;
-+                if (i < team.size() && Word(base + i * step, key) && key == team[i].key) {
-+                    list.push_back(team[i]);
-+                    continue;
-+                }
-+                break;
++    static bool Copy(const PageMap& map, u32 address, std::size_t size, std::array<u8, Size>& data) {
++        for (std::size_t i = 0; i < size;) {
++            const std::size_t p = (address + i) / PageSize, at = (address + i) % PageSize;
++            if (p >= map.size() || !map[p]) {
++                return false;
 +            }
-+            list.push_back(m);
++            const std::size_t n = std::min(size - i, PageSize - at);
++            std::memcpy(&data[i], map[p] + at, n);
++            i += n;
 +        }
-+        if (list.size() < least) {
-+            return false;
-+        }
-+        team = std::move(list);
 +        return true;
 +    }
 +
++private:
++    /// In clear any order of the parts adds up to the same: these tell the right one
++    static bool Likely(const AlizeProbe::Member& m) {
++        return m.nature < 25 && m.ability > 0 && m.ability < 192 && m.exp <= 1640000 && m.name[0] >= 0x20 && m.item < 800;
++    }
++};
++
++class Finder {
++public:
++    using Team6 = std::vector<AlizeProbe::Member>;
++
++    /// `bag`: where the Bag is, or 0; `shown`: how many the game's own page last showed, or 0
++    void Look(const PageMap& map, u32 bag, u32 shown) {
++        memory = &map;
++        now++;
++        saved.clear();
++        if (bag) {
++            saved_at = bag + SavedFromBag;
++            for (u32 i = 0; i < 6; i++) {
++                AlizeProbe::Member m;
++                if (!One(saved_at + i * Size, m)) {
++                    break;
++                }
++                saved.push_back(m);
++            }
++        }
++        if (teams.empty()) {
++            Team6 t;
++            for (u32 i = 0; i < 6; i++) {
++                AlizeProbe::Member m;
++                if (!One(FirstGuess + i * FirstStride, m)) {
++                    break;
++                }
++                t.push_back(m);
++            }
++            if (!t.empty()) {
++                Place p;
++                for (u32 i = 0; i < 6; i++) {
++                    p.at.push_back(FirstGuess + i * FirstStride);
++                }
++                teams.push_back(std::move(p));
++            }
++        }
++        for (auto it = teams.begin(); it != teams.end();) {
++            it = Refresh(*it) ? std::next(it) : teams.erase(it);
++        }
++        const Place* best = nullptr;
++        const auto worth = [shown](const Place& p) {
++            return std::make_tuple(shown && p.team.size() == shown, p.changed, p.team.size(), p.table != 0);
++        };
++        for (const auto& p : teams) {
++            if (!p.team.empty() && (!best || worth(p) > worth(*best))) {
++                best = &p;
++            }
++        }
++        if (best) {
++            team = best->team;
++        } else if (!saved.empty()) {
++            team = saved;
++        }
++        if (!best || (shown && best->team.size() != shown)) {
++            Sweep();
++        }
++        memory = nullptr;
++    }
++
++    const Team6& Team() const {
++        return team;
++    }
++
++    /// For the study: how it goes
++    std::string Report() const {
++        char line[120];
++        std::snprintf(line, sizeof(line), "saved %zu at %08x, sweep %u, %zu members", saved.size(), saved_at, sweeps, last.size());
++        std::string out = line;
++        for (const auto& p : teams) {
++            std::snprintf(line, sizeof(line), "; %zu table %08x first %08x changed %u", p.team.size(), p.table, p.at.empty() ? 0 : p.at[0], p.changed);
++            out += line;
++        }
++        if (teams.empty()) {
++            for (std::size_t i = 0; i < last.size() && i < 40; i++) {
++                std::snprintf(line, sizeof(line), " %08x:%08x", last[i].first, last[i].second);
++                out += line;
++            }
++        }
++        return out;
++    }
++
++private:
++    struct Place {
++        std::vector<u32> at; // each one's data
++        u32 table = 0, inside = 0; // or where the pointers to them are, and how far in it is
++        Team6 team;
++        u32 changed = 0, missed = 0;
++        u64 look = 0;
++    };
++
 +    bool Word(u32 address, u32& value) const {
 +        const std::size_t p = address / PageSize;
-+        if (p >= memory->size() || !(*memory)[p] || address % PageSize > PageSize - 4) {
++        if (address % 4 || p >= memory->size() || !(*memory)[p]) {
 +            return false;
 +        }
 +        std::memcpy(&value, (*memory)[p] + address % PageSize, 4);
 +        return true;
 +    }
 +
-+    std::string Words(u32 address) const {
-+        std::string out;
-+        for (u32 i = 0; i < 4; i++) {
-+            u32 v = 0;
-+            char word[16];
-+            std::snprintf(word, sizeof(word), Word(address + i * 4, v) ? " %08x" : " none", v);
-+            out += word;
-+        }
-+        return out;
++    bool One(u32 address, AlizeProbe::Member& m) const {
++        std::array<u8, Size> data;
++        return MemberReader::Copy(*memory, address, Size, data) && MemberReader::Good(data, Size, m) && m.level >= 1 &&
++               m.level <= 100 && m.max_hp >= 1 && m.max_hp <= 999 && m.hp <= m.max_hp;
 +    }
 +
-+    /// A little at each call. One alone could be any stored Pokémon: at least two in a row
-+    void Search() {
-+        for (u32 n = 0; n < 0x40; n++) {
-+            const u32 page = HeapBegin / PageSize + next;
-+            next = (next + 1) % ((SearchEnd - HeapBegin) / PageSize);
++    bool Refresh(Place& p) const {
++        Team6 t;
++        for (u32 i = 0; i < 6; i++) {
++            u32 address = 0;
++            if (p.table) {
++                if (!Word(p.table + i * 4, address) || address < 0x08000000) {
++                    break;
++                }
++                address += p.inside;
++            } else if (i < p.at.size()) {
++                address = p.at[i];
++            } else {
++                break;
++            }
++            AlizeProbe::Member m;
++            u32 key = 0;
++            if (One(address, m)) {
++                t.push_back(m);
++            } else if (i < p.team.size() && Word(address, key) && key == p.team[i].key) {
++                t.push_back(p.team[i]); // the game is at it: as it was
++            } else {
++                break;
++            }
++        }
++        if (t.empty()) {
++            return ++p.missed < 40 && !p.team.empty();
++        }
++        p.missed = 0;
++        u64 look = 14695981039346656037ull;
++        for (const auto& m : t) {
++            for (const u64 v : {u64{m.key}, u64{m.hp}, u64{m.level}, u64{m.exp}, u64{m.item}, u64{m.pp[0]}, u64{m.condition}}) {
++                look = (look ^ v) * 1099511628211ull;
++            }
++        }
++        if (look != p.look) {
++            p.changed = p.look ? now : p.changed;
++            p.look = look;
++        }
++        p.team = std::move(t);
++        return true;
++    }
++
++    /// Another's team, or a stored one, has none of the player's in it
++    bool Ours(const Team6& t) const {
++        if (saved.empty()) {
++            return t.size() >= 2;
++        }
++        std::size_t shared = 0;
++        for (const auto& m : t) {
++            shared += std::any_of(saved.begin(), saved.end(), [&m](const auto& s) { return s.key == m.key; });
++        }
++        return shared >= 1 && shared * 2 >= std::min(t.size(), saved.size());
++    }
++
++    void Add(Place p) {
++        for (const auto& t : teams) {
++            if (t.table == p.table && (p.table || (!t.at.empty() && t.at[0] == p.at[0]))) {
++                return;
++            }
++        }
++        if (teams.size() < 12 && Refresh(p) && Ours(p.team)) {
++            teams.push_back(std::move(p));
++        }
++    }
++
++    /// A little at each call: every Pokémon of a team there is, and the tables that point to those
++    /// found the time before
++    void Sweep() {
++        u32 pages = 0;
++        for (u32 n = 0; n < 0x1000 && pages < 0x38; n++) {
++            const u32 page = Places[place].first / PageSize + next;
 +            const u8* p = page < memory->size() ? (*memory)[page] : nullptr;
-+            for (u32 at = 0; p && at < PageSize; at += 4) {
-+                u32 key;
-+                std::memcpy(&key, p + at, 4);
-+                u16 zero = 0, sum = 0;
-+                if (key == 0 || at + 8 > PageSize) {
-+                    continue;
-+                }
-+                std::memcpy(&zero, p + at + 4, 2);
-+                std::memcpy(&sum, p + at + 6, 2);
-+                if (zero != 0 || sum == 0) {
-+                    continue;
-+                }
-+                const u32 address = page * PageSize + at;
-+                AlizeProbe::Member one;
-+                if (!One(address, one)) {
-+                    continue;
-+                }
-+                // With what the game adds to each, or one right after the other as in a save
-+                for (const u32 step : {Stride, Size}) {
-+                    if (Take(address, step, 2)) {
-+                        found = address;
-+                        stride = step;
-+                        missed = 0;
-+                        return;
-+                    }
++            if (p) {
++                pages++;
++                Page(p, page * PageSize);
++            }
++            if (++next >= (Places[place].second - Places[place].first) / PageSize) {
++                next = 0;
++                if (++place >= std::size(Places)) {
++                    place = 0;
++                    Done();
++                    return;
 +                }
 +            }
 +        }
 +    }
 +
++    void Page(const u8* p, u32 base) {
++        for (u32 at = 0; at + 8 <= PageSize; at += 4) {
++            u32 v;
++            std::memcpy(&v, p + at, 4);
++            if (v == 0) {
++                continue;
++            }
++            if (!last.empty() && v % 4 == 0 && v >= 0x08000000 && v < 0x38000000) {
++                Table(base + at, v);
++            }
++            u16 zero = 0, sum = 0;
++            std::memcpy(&zero, p + at + 4, 2);
++            std::memcpy(&sum, p + at + 6, 2);
++            if (zero != 0 || sum == 0 || members.size() >= 400) {
++                continue;
++            }
++            AlizeProbe::Member m;
++            if (One(base + at, m)) {
++                members.emplace_back(base + at, m.key);
++            }
++        }
++    }
++
++    const std::pair<u32, u32>* After(u32 v) const {
++        const auto it = std::lower_bound(last.begin(), last.end(), std::make_pair(v, 0u));
++        return it != last.end() && it->first - v <= 0x80 ? &*it : nullptr;
++    }
++
++    void Table(u32 where, u32 v) {
++        const auto* first = After(v);
++        if (!first) {
++            return;
++        }
++        const u32 inside = first->first - v;
++        std::vector<u32> keys{first->second};
++        for (u32 i = 1; i < 6; i++) {
++            u32 w = 0;
++            if (!Word(where + i * 4, w)) {
++                break;
++            }
++            const auto* m = After(w);
++            if (!m || m->first - w != inside || std::find(keys.begin(), keys.end(), m->second) != keys.end()) {
++                break;
++            }
++            keys.push_back(m->second);
++        }
++        if (keys.size() >= 2) {
++            Place p;
++            p.table = where;
++            p.inside = inside;
++            Add(std::move(p));
++        }
++    }
++
++    /// All looked through: those that are as far from each other
++    void Done() {
++        sweeps++;
++        std::sort(members.begin(), members.end());
++        last = std::move(members);
++        members.clear();
++        const auto there = [this](u32 a) {
++            return std::binary_search(last.begin(), last.end(), std::make_pair(a, 0u), [](const auto& x, const auto& y) { return x.first < y.first; });
++        };
++        for (std::size_t i = 0; i < last.size(); i++) {
++            const u32 a = last[i].first;
++            if (a >= saved_at && a < saved_at + 6 * Size) {
++                continue;
++            }
++            for (std::size_t j = i + 1; j < last.size() && last[j].first - a <= 0x2000; j++) {
++                const u32 step = last[j].first - a;
++                if (step < Size || there(a - step)) {
++                    continue;
++                }
++                Place p;
++                for (u32 k = 0; k < 6; k++) {
++                    p.at.push_back(a + k * step);
++                }
++                Add(std::move(p));
++            }
++        }
++    }
++
 +    const PageMap* memory = nullptr;
-+    std::vector<AlizeProbe::Member> team;
-+    std::string note;
-+    u32 found = 0, stride = Stride, next = 0, missed = 0;
++    Team6 team, saved;
++    std::vector<Place> teams;
++    std::vector<std::pair<u32, u32>> members, last;
++    u32 saved_at = 0, place = 0, next = 0, sweeps = 0, now = 0;
 +};
 +
 +} // namespace AlizeParty6
@@ -54509,7 +55166,7 @@ index 659f7eb..f9507b0 100644
  
  void AndroidMultiplayer::NetPlaySendMessage(const std::string& msg) {
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..fdcadfd 100644
+index 7b45154..1696993 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -54528,7 +55185,7 @@ index 7b45154..fdcadfd 100644
  #include "core/hle/service/am/am.h"
  #include "core/hle/service/fs/archive.h"
  #include "core/hle/service/nfc/nfc.h"
-@@ -56,6 +58,17 @@
+@@ -56,6 +58,18 @@
  #include "core/loader/loader.h"
  #include "core/savestate.h"
  #include "core/system_titles.h"
@@ -54537,6 +55194,7 @@ index 7b45154..fdcadfd 100644
 +#include "core/file_sys/alize_smooth_state.h"
 +#include "jni/alize_cheats.h"
 +#include "jni/alize_mine6.h"
++#include "jni/alize_box6.h"
 +#include "jni/alize_party6.h"
 +#include "jni/alize_probe.h"
 +#include "jni/alize_record.h"
@@ -54546,7 +55204,7 @@ index 7b45154..fdcadfd 100644
  #include "jni/android_common/android_common.h"
  #include "jni/applets/mii_selector.h"
  #include "jni/applets/swkbd.h"
-@@ -80,6 +93,7 @@
+@@ -80,6 +94,7 @@
  #include "jni/input_manager.h"
  #include "jni/ndk_motion.h"
  #include "multiplayer.h"
@@ -54554,7 +55212,7 @@ index 7b45154..fdcadfd 100644
  #include "video_core/custom_textures/custom_tex_manager.h"
  #include "video_core/debug_utils/debug_utils.h"
  #include "video_core/gpu.h"
-@@ -208,6 +222,487 @@ static bool CheckMicPermission() {
+@@ -208,6 +223,510 @@ static bool CheckMicPermission() {
                                                                 IDCache::GetRequestMicPermission());
  }
  
@@ -54583,7 +55241,12 @@ index 7b45154..fdcadfd 100644
 +std::u16string hud_party_names;
 +std::vector<jint> hud_party_details; // 13 for each: five statistics, item, ability, nature, number, PP Ups
 +std::vector<jint> hud_bag_items; // guarded by hud_mutex
-+std::string hud_report;          // guarded by hud_mutex
++std::string hud_report;          // guarded by hud_mutex, as the next four
++std::vector<jlong> hud_box;      // the box last viewed, how many places make no sense, then each
++std::vector<jint> hud_box_details;
++std::u16string hud_box_called, hud_box_names;
++std::atomic<int> hud_box_wanted{-1};
++std::atomic<u32> hud_shown{0}; // how many the game's own team page shows
 +std::atomic<bool> hud_on{false};
 +std::atomic<bool> hud_restart{false};
 +std::atomic<u64> hud_known_version{0}; // from an earlier session: the two pages' kinds
@@ -54681,7 +55344,7 @@ index 7b45154..fdcadfd 100644
 +                                             .count()));
 +    std::u16string messages = hud_texts.List();
 +    hud_bag.Look(map);
-+    hud_party.Look(map);
++    hud_party.Look(map, hud_bag.Address(), hud_shown);
 +    AlizeMine6::Known known;
 +    {
 +        std::scoped_lock lock{hud_mutex};
@@ -54691,23 +55354,37 @@ index 7b45154..fdcadfd 100644
 +    std::vector<jlong> party{0, static_cast<jlong>(hud_party.Team().size())};
 +    std::u16string party_names;
 +    std::vector<jint> details;
-+    for (const auto& m : hud_party.Team()) {
-+        details.insert(details.end(), m.stats.begin(), m.stats.end());
-+        details.insert(details.end(), {m.item, m.ability, m.nature, m.trainer});
-+        details.insert(details.end(), m.pp_ups.begin(), m.pp_ups.end());
-+        party.insert(party.end(), {static_cast<jlong>(m.key), m.level, m.hp, m.max_hp, m.species,
-+                                   m.form, static_cast<jlong>(m.exp)});
++    const auto pack = [](const AlizeProbe::Member& m, std::vector<jlong>& to, std::u16string& called, std::vector<jint>& more) {
++        more.insert(more.end(), m.stats.begin(), m.stats.end());
++        more.insert(more.end(), {m.item, m.ability, m.nature, m.trainer});
++        more.insert(more.end(), m.pp_ups.begin(), m.pp_ups.end());
++        to.insert(to.end(), {static_cast<jlong>(m.key), m.level, m.hp, m.max_hp, m.species, m.form, static_cast<jlong>(m.exp)});
 +        for (int i = 0; i < 4; i++) {
-+            party.insert(party.end(), {m.moves[i], m.pp[i], m.pp[i]});
++            to.insert(to.end(), {m.moves[i], m.pp[i], m.pp[i]});
 +        }
-+        party.push_back(m.condition);
++        to.push_back(m.condition);
 +        for (const u16 c : m.name) {
 +            if (c == 0) {
 +                break;
 +            }
-+            party_names += static_cast<char16_t>(c);
++            called += static_cast<char16_t>(c);
 +        }
-+        party_names += u'\n';
++        called += u'\n';
++    };
++    for (const auto& m : hud_party.Team()) {
++        pack(m, party, party_names, details);
++    }
++    // One of the PC's boxes, while its page is open
++    static AlizeBox6::Reader boxes;
++    boxes.Look(map, hud_bag.Address(), hud_box_wanted);
++    std::vector<jlong> box{boxes.Current(), boxes.Strange()};
++    std::u16string box_names, box_called;
++    std::vector<jint> box_details;
++    for (const auto& m : boxes.Slots()) {
++        pack(m, box, box_called, box_details);
++    }
++    for (const auto& n : boxes.Names()) {
++        box_names += n + u'\n';
 +    }
 +    std::vector<jint> bag_items;
 +    for (const auto& e : hud_bag.Entries()) {
@@ -54718,6 +55395,10 @@ index 7b45154..fdcadfd 100644
 +    hud_bag_items = std::move(bag_items);
 +    hud_facts = hud_mine.Get();
 +    hud_report = hud_party.Report();
++    hud_box = std::move(box);
++    hud_box_called = std::move(box_called);
++    hud_box_names = std::move(box_names);
++    hud_box_details = std::move(box_details);
 +    hud_party_numbers = std::move(party);
 +    hud_party_details = std::move(details);
 +    hud_party_names = std::move(party_names);
@@ -55042,7 +55723,7 @@ index 7b45154..fdcadfd 100644
  static Core::System::ResultStatus RunCitra(const std::string& filepath) {
      // Citra core only supports a single running instance
      std::scoped_lock lock(running_mutex);
-@@ -367,6 +862,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
+@@ -367,6 +886,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
          if (!pause_emulation) {
              const auto result = system.RunLoop();
              if (result == Core::System::ResultStatus::Success) {
@@ -55050,7 +55731,7 @@ index 7b45154..fdcadfd 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1420,377 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1444,410 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -55229,6 +55910,39 @@ index 7b45154..fdcadfd 100644
 +    env->SetLongArrayRegion(result, 0, static_cast<jsize>(hud_party_numbers.size()),
 +                            hud_party_numbers.data());
 +    return result;
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_partyShown([[maybe_unused]] JNIEnv* env,
++                                                         [[maybe_unused]] jobject obj, jint count) {
++    hud_shown = static_cast<u32>(std::clamp<int>(count, 0, 6));
++}
++
++void Java_org_citra_citra_1emu_NativeLibrary_boxWanted([[maybe_unused]] JNIEnv* env,
++                                                        [[maybe_unused]] jobject obj, jint box) {
++    hud_box_wanted = box;
++}
++
++jlongArray Java_org_citra_citra_1emu_NativeLibrary_boxNumbers(JNIEnv* env,
++                                                               [[maybe_unused]] jobject obj) {
++    std::scoped_lock lock{hud_mutex};
++    jlongArray result = env->NewLongArray(static_cast<jsize>(hud_box.size()));
++    env->SetLongArrayRegion(result, 0, static_cast<jsize>(hud_box.size()), hud_box.data());
++    return result;
++}
++
++jintArray Java_org_citra_citra_1emu_NativeLibrary_boxDetails(JNIEnv* env,
++                                                              [[maybe_unused]] jobject obj) {
++    std::scoped_lock lock{hud_mutex};
++    jintArray result = env->NewIntArray(static_cast<jsize>(hud_box_details.size()));
++    env->SetIntArrayRegion(result, 0, static_cast<jsize>(hud_box_details.size()), hud_box_details.data());
++    return result;
++}
++
++jstring Java_org_citra_citra_1emu_NativeLibrary_boxNames(JNIEnv* env, [[maybe_unused]] jobject obj,
++                                                          jboolean boxes) {
++    std::scoped_lock lock{hud_mutex};
++    const auto& names = boxes ? hud_box_names : hud_box_called;
++    return env->NewString(reinterpret_cast<const jchar*>(names.data()), static_cast<jsize>(names.size()));
 +}
 +
 +jstring Java_org_citra_citra_1emu_NativeLibrary_partyReport(JNIEnv* env,
@@ -76145,10 +76859,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..bfba7af
+index 0000000..d12dfdd
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,362 @@
+@@ -0,0 +1,366 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -76510,6 +77224,10 @@ index 0000000..bfba7af
 +    <string name="alize_room_wait">En attente de l’autre joueur : il touche Rejoindre. Adresse : %1$s</string>
 +    <string name="alize_room_ready">Vous êtes connectés ! Dans le jeu, choisissez la communication sans fil locale.</string>
 +    <string name="alize_select_full">Plein écran</string>
++    <string-array name="alize_item_words"><item>Utiliser</item><item>Donner</item><item>Jeter</item><item>Retour</item><item>Enregistrer</item><item>Désenregistrer</item><item>Désactiver</item><item>Activer</item><item>Capacités Concours</item><item>Planter</item><item>Équiper</item><item>Retirer</item></string-array>
++    <string-array name="alize_box_words"><item>Déplacer</item><item>Résumé</item><item>Objet</item><item>Marquer</item><item>Relâcher</item><item>Quitter</item><item>Retour</item><item>Donner</item><item>Prendre</item><item>Placer</item><item>Échanger</item><item>Déposer</item><item>Retirer</item><item>Oui</item><item>Non</item><item>Regrouper</item></string-array>
++    <string name="alize_box_list">Liste</string>
++    <string name="alize_box_team">Équipe</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -76596,10 +77314,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..5ef5b02
+index 0000000..603dce6
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,362 @@
+@@ -0,0 +1,366 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -76961,6 +77679,10 @@ index 0000000..5ef5b02
 +    <string name="alize_room_wait">Waiting for the other player, who taps Join. Address: %1$s</string>
 +    <string name="alize_room_ready">You are connected! In the game, choose local wireless.</string>
 +    <string name="alize_select_full">Full screen</string>
++    <string-array name="alize_item_words"><item>Use</item><item>Give</item><item>Toss</item><item>Trash</item><item>Cancel</item><item>Register</item><item>Deselect</item><item>Turn Off</item><item>Turn On</item><item>Contest Moves</item><item>Back</item><item>Quit</item></string-array>
++    <string-array name="alize_box_words"><item>Move</item><item>Summary</item><item>Item</item><item>Mark</item><item>Release</item><item>Cancel</item><item>Quit</item><item>Back</item><item>Give</item><item>Take</item><item>Place</item><item>Shift</item><item>Switch</item><item>Deposit</item><item>Withdraw</item><item>Yes</item><item>No</item></string-array>
++    <string name="alize_box_list">List</string>
++    <string name="alize_box_team">Party</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
