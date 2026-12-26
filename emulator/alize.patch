@@ -40305,10 +40305,10 @@ index 0000000..a4acbdf
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..75b6f52
+index 0000000..2f8891b
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
-@@ -0,0 +1,436 @@
+@@ -0,0 +1,438 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -40481,8 +40481,10 @@ index 0000000..75b6f52
 +            NativeLibrary.gameMessages().split('\u0000').mapNotNull { AlizeMessage.Source.of(it) }
 +        )
 +        screens.carried(NativeLibrary.bagItems())
++        val party = NativeLibrary.partyNumbers()
++        screens.partyLive = party.firstOrNull() == 1L
 +        read(
-+            NativeLibrary.partyNumbers(), NativeLibrary.partyNames(), NativeLibrary.partyDetails()
++            party, NativeLibrary.partyNames(), NativeLibrary.partyDetails()
 +        ).let { if (it.isNotEmpty()) screens.party = it } // once there is a team there always is
 +        val wanted = screens.boxWanted
 +        NativeLibrary.boxWanted(wanted)
@@ -42595,7 +42597,7 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..251cd9f
+index 0000000..7fd20e4
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 @@ -0,0 +1,1478 @@
@@ -43655,6 +43657,7 @@ index 0000000..251cd9f
 +    private var boxWords: List<String> = emptyList()
 +    private var boxHeld: List<AlizeBattleMenu.Member> = emptyList()
 +    private var boxTeam: List<AlizeBattleMenu.Member> = emptyList()
++    private var teamLive = false
 +    private var holding = false
 +    private var held0: AlizeBattleMenu.Member? = null // whom the hand has
 +    private var heldPicture: Bitmap? = null
@@ -43668,7 +43671,8 @@ index 0000000..251cd9f
 +        return RectF(left, top, left + 18.2f, top + if (i < 30) 21f else 30f)
 +    }
 +
-+    fun box(name: String, now: AlizePlates.Box, held: List<AlizeBattleMenu.Member>, party: List<AlizeBattleMenu.Member>) {
++    fun box(name: String, now: AlizePlates.Box, held: List<AlizeBattleMenu.Member>, party: List<AlizeBattleMenu.Member>, live: Boolean) {
++        teamLive = live
 +        if (name != boxName) for (i in 0 until 30) {
 +            stands[i] = null
 +            cutFrom[i] = null
@@ -43710,8 +43714,8 @@ index 0000000..251cd9f
 +    private fun whoIs(i: Int): AlizeBattleMenu.Member? {
 +        if (i !in 0 until 36) return null
 +        val m = if (i < 30) boxHeld.getOrNull(i) else boxTeam.getOrNull(i - 30)?.takeIf {
-+            // The team is told in its order: only if there are as many
-+            holding || (30 until 36).count { stands[it] == true } in listOf(boxTeam.size, boxTeam.size - (if (boxCursor >= 30) 1 else 0))
++            // As the last save has it, only if there are as many
++            teamLive || holding || (30 until 36).count { stands[it] == true } in listOf(boxTeam.size, boxTeam.size - (if (boxCursor >= 30) 1 else 0))
 +        }
 +        return m?.takeIf { it.species > 0 && !(holding && it.key == held0?.key) }
 +    }
@@ -43743,8 +43747,6 @@ index 0000000..251cd9f
 +            AlizeLook.draw(c, b, 6f, paint)
 +            paint.style = Paint.Style.FILL
 +            val who = whoIs(i)
-+            // The hand hides it, or it isn't known yet: as the memory has it
-+            if (stands[i] == false && !(i == boxCursor && who != null)) continue
 +            val large = if (i < 30) 0.6f else 0.62f
 +            if (who != null && cards.sprite(c, who, b.centerX(), b.centerY(), large)) {
 +                if ((who.details?.getOrNull(5) ?: 0) > 0) menu.oval(c, b.right - 3f, b.bottom - 3f, 1.7f, 1.7f, AlizeBattleMenu.GOLD)
@@ -44079,7 +44081,7 @@ index 0000000..251cd9f
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..f2e814a
+index 0000000..f55ea77
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 @@ -0,0 +1,1494 @@
@@ -45182,7 +45184,7 @@ index 0000000..f2e814a
 +                hy = sy / n
 +            }
 +        }
-+        val holds = high(at(613, 226)) < 160
++        val holds = high(at(610, 234)) < 160 // its buttons are dimmed meanwhile
 +        return Box(hx, hy, holds, if (!all) emptyList() else (0 until 36).map { i ->
 +            val x = placeX(i)
 +            val y = placeY(i)
@@ -46513,10 +46515,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..8392c52
+index 0000000..c49aa3c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1648 @@
+@@ -0,0 +1,1649 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -46650,6 +46652,7 @@ index 0000000..8392c52
 +    fun levelOf(species: Int, exp: Int) = menu.levelOf(species, exp)
 +
 +    // The PC's boxes: the one that is open, as its name on the screen says it, or the game's own number
++    var partyLive = false // the team is the one in use, not that of the last save
 +    private var boxAt = 0L
 +    private var boxNumber = -1
 +    private var boxLast = -1 // the game's number of it, when it last changed
@@ -46949,7 +46952,7 @@ index 0000000..8392c52
 +                    pages.boxMenu(words, box)
 +                } else {
 +                    pages.box(
-+                        boxCalled.getOrElse(boxNumber) { "" }, box, if (boxFor == boxNumber) boxHeld else emptyList(), party
++                        boxCalled.getOrElse(boxNumber) { "" }, box, if (boxFor == boxNumber) boxHeld else emptyList(), party, partyLive
 +                    )
 +                }
 +            }
@@ -53635,10 +53638,10 @@ index 0000000..70797e2
 +} // namespace AlizeMine6
 diff --git a/src/android/app/src/main/jni/alize_party6.h b/src/android/app/src/main/jni/alize_party6.h
 new file mode 100644
-index 0000000..ac8991e
+index 0000000..8c2b09e
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_party6.h
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,357 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -53755,6 +53758,7 @@ index 0000000..ac8991e
 +                best = &p;
 +            }
 +        }
++        live = best != nullptr;
 +        if (best) {
 +            team = best->team;
 +        } else if (!saved.empty()) {
@@ -53768,6 +53772,11 @@ index 0000000..ac8991e
 +
 +    const Team6& Team() const {
 +        return team;
++    }
++
++    /// It is the one in use, not the game's copy of the last save
++    bool Live() const {
++        return live;
 +    }
 +
 +    /// For the study: how it goes
@@ -53985,6 +53994,7 @@ index 0000000..ac8991e
 +    Team6 team, saved;
 +    std::vector<Place> teams;
 +    std::vector<std::pair<u32, u32>> members, last;
++    bool live = false;
 +    u32 saved_at = 0, place = 0, next = 0, sweeps = 0, now = 0;
 +};
 +
@@ -55166,7 +55176,7 @@ index 659f7eb..f9507b0 100644
  
  void AndroidMultiplayer::NetPlaySendMessage(const std::string& msg) {
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..1696993 100644
+index 7b45154..3c0b63c 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -55351,7 +55361,7 @@ index 7b45154..1696993 100644
 +        known = hud_known;
 +    }
 +    hud_mine.Look(map, hud_bag.Address(), known);
-+    std::vector<jlong> party{0, static_cast<jlong>(hud_party.Team().size())};
++    std::vector<jlong> party{hud_party.Live() ? 1 : 0, static_cast<jlong>(hud_party.Team().size())};
 +    std::u16string party_names;
 +    std::vector<jint> details;
 +    const auto pack = [](const AlizeProbe::Member& m, std::vector<jlong>& to, std::u16string& called, std::vector<jint>& more) {
