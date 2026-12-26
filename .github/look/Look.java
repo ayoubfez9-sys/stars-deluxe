@@ -138,6 +138,135 @@ public class Look {
         Thread.sleep(200);
     }
 
+    static Object rich(ClassLoader l, long key, String name, int level, int hp, int max, int species, int[][] moves, int exp, int[] d) throws Exception {
+        Class<?> mv = l.loadClass("org.citra.citra_emu.overlay.AlizeBattleMenu$Move");
+        Class<?> mb = l.loadClass("org.citra.citra_emu.overlay.AlizeBattleMenu$Member");
+        List<Object> list = new ArrayList<>();
+        for (int[] m : moves) list.add(mv.getConstructor(int.class, int.class, int.class).newInstance(m[0], m[1], m[2]));
+        return mb.getConstructor(long.class, String.class, int.class, int.class, int.class, List.class, int.class, int.class, int.class, int.class, int[].class)
+            .newInstance(key, name, level, hp, max, list, species, 0, exp, 0, d);
+    }
+
+    static void page(String name, View... views) throws Exception {
+        Bitmap b = Bitmap.createBitmap(1200, 720, Bitmap.Config.ARGB_8888);
+        for (int pass = 0; pass < 6; pass++) {
+            Canvas c = new Canvas(b);
+            c.drawColor(0xFF17706A);
+            for (View v : views) v.draw(c);
+            Thread.sleep(60);
+        }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream("/data/local/tmp/look/" + name + ".png")) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+        System.out.println("SHOT " + name);
+    }
+
+    static void pages(ClassLoader l, Context ctx, Object tap, Object open, Class<?> f2, Class<?> f0) throws Exception {
+        String o = "org.citra.citra_emu.overlay.";
+        Class<?> cardsC = l.loadClass(o + "AlizeBattleCards"), pagesC = l.loadClass(o + "AlizePages");
+        Object m = menuClass.getConstructor(Context.class, f2, f0).newInstance(ctx, tap, open);
+        Object cards = cardsC.getConstructor(Context.class, menuClass).newInstance(ctx, m);
+        View pages = (View) pagesC.getConstructor(Context.class, menuClass, cardsC, f2).newInstance(ctx, m, cards, tap);
+        pages.layout(0, 0, 1200, 720);
+        Class<?> dexC = l.loadClass(o + "AlizeDex");
+        Object dex = dexC.getField("INSTANCE").get(null);
+        dexC.getMethod("load", Context.class).invoke(dex, ctx);
+        Class<?> bagC = l.loadClass(o + "AlizeBag"), entryC = l.loadClass(o + "AlizeBag$Entry"), shownC = l.loadClass(o + "AlizeBag$Shown");
+        final Object bag = bagC.getConstructor(Context.class).newInstance(ctx);
+        final Method nameOf = bagC.getMethod("nameOf", int.class);
+        Class<?> f1 = l.loadClass("kotlin.jvm.functions.Function1");
+        pagesC.getMethod("setItemName", f1).invoke(pages, Proxy.newProxyInstance(l, new Class<?>[] {f1}, (p, k, x) -> k.getName().equals("invoke") ? nameOf.invoke(bag, x[0]) : null));
+        View sea = (View) l.loadClass(o + "AlizeFrame").getConstructors()[0].newInstance(ctx, null);
+        l.loadClass(o + "AlizeFrame").getMethod("setPlaces", List.class).invoke(sea, new ArrayList<>());
+        sea.layout(0, 0, 1200, 720);
+        List<Object> mine = new ArrayList<>();
+        mine.add(rich(l, 1, "Tarsal", 26, 52, 60, 280, new int[][] {{45, 40, 40}, {93, 24, 25}, {104, 15, 15}, {347, 20, 20}}, 21000, new int[] {31, 30, 55, 44, 48, 213, 28, 15, 0, 0, 0, 0, 0}));
+        mine.add(rich(l, 2, "Jungko", 38, 104, 118, 254, new int[][] {{348, 12, 15}, {337, 15, 15}, {89, 3, 10}, {411, 5, 5}}, 60000, new int[] {88, 62, 101, 74, 120, 0, 65, 10, 0, 0, 0, 0, 0}));
+        mine.add(rich(l, 3, "Zigzaton", 5, 0, 19, 263, new int[][] {{33, 35, 35}}, 140, new int[] {9, 9, 9, 9, 11, 0, 53, 0, 0, 0, 0, 0, 0}));
+        mine.add(rich(l, 4, "Gobou", 22, 14, 66, 258, new int[][] {{55, 20, 25}, {33, 35, 35}, {193, 40, 40}}, 9000, new int[] {40, 33, 36, 34, 28, 0, 67, 2, 0, 0, 0, 0, 0}));
+        mine.add(rich(l, 5, "Goelise", 24, 55, 55, 278, new int[][] {{17, 35, 35}, {55, 25, 25}}, 14000, new int[] {24, 22, 40, 22, 60, 0, 51, 3, 0, 0, 0, 0, 0}));
+        mine.add(rich(l, 6, "Skitty", 20, 48, 52, 300, new int[][] {{45, 40, 40}, {33, 35, 35}}, 6400, new int[] {30, 28, 22, 24, 35, 0, 56, 4, 0, 0, 0, 0, 0}));
+        Method show = pagesC.getMethod("show", int.class, List.class, boolean.class);
+        List<Object> none = new ArrayList<>();
+        Field cursor = pagesC.getDeclaredField("cursor");
+        cursor.setAccessible(true);
+        show.invoke(pages, 8, mine, false);
+        Thread.sleep(600);
+        page("p-team", sea, pages);
+        cursor.setInt(pages, 1);
+        page("p-team-gliding", sea, pages);
+        Thread.sleep(300);
+        page("p-team-second", sea, pages);
+        Field chosen = pagesC.getDeclaredField("chosen");
+        chosen.setAccessible(true);
+        chosen.setLong(pages, 2);
+        show.invoke(pages, 9, mine, false);
+        Thread.sleep(600);
+        page("p-team-menu", sea, pages);
+        show.invoke(pages, 1, mine, false);
+        Thread.sleep(600);
+        page("p-battle-team", pages);
+        List<Object> list = new ArrayList<>();
+        int[][] things = {{17, 13}, {26, 4}, {18, 7}, {22, 2}, {28, 5}, {38, 1}};
+        for (int[] t : things) list.add(entryC.getConstructors()[0].newInstance(3, t[0], t[1], nameOf.invoke(bag, t[0])));
+        Object shown = shownC.getConstructors()[0].newInstance(1, list, 0, 14);
+        show.invoke(pages, 10, none, false);
+        pagesC.getMethod("holdField", shownC, int.class, List.class).invoke(pages, shown, 1, Arrays.asList("Un spray qui soigne un Pok\u00e9mon", "et lui rend des PV."));
+        show.invoke(pages, 10, none, false);
+        Thread.sleep(600);
+        page("p-bag", sea, pages);
+        show.invoke(pages, 11, none, false);
+        Thread.sleep(600);
+        page("p-bag-item", sea, pages);
+        Class<?> seenC = l.loadClass(o + "AlizeDex$Seen"), rowC = l.loadClass(o + "AlizeDex$Row");
+        List<Object> rows = new ArrayList<>();
+        int[] states = {3, 3, 2, 3, 1, 2, 3};
+        for (int i = -3; i <= 3; i++) rows.add(rowC.getConstructors()[0].newInstance(i, states[i + 3], 0));
+        Method dexed = pagesC.getMethod("dex", int.class, seenC);
+        dexed.invoke(pages, 32, seenC.getConstructors()[0].newInstance(none, 0f, rows));
+        show.invoke(pages, 17, none, false);
+        Thread.sleep(600);
+        page("p-dex-list", sea, pages);
+        show.invoke(pages, 15, none, false);
+        Thread.sleep(600);
+        page("p-dex", sea, pages);
+        pagesC.getMethod("summary", mine.get(0).getClass(), String.class).invoke(pages, mine.get(1), "Baie Oran");
+        show.invoke(pages, 18, none, false);
+        Thread.sleep(600);
+        page("p-summary", sea, pages);
+        pagesC.getMethod("options", int.class, List.class).invoke(pages, 1, Arrays.asList("Rapide", "Oui", "Choix", "Normal", "Oui"));
+        show.invoke(pages, 14, none, false);
+        Thread.sleep(600);
+        page("p-options", sea, pages);
+        Class<?> dockC = l.loadClass(o + "AlizeDock"), cardC = l.loadClass(o + "AlizeCard"), openedC = l.loadClass(o + "AlizeCard$Entry");
+        View dock = (View) dockC.getConstructor(Context.class, menuClass, f2, f0).newInstance(ctx, m, tap, open);
+        dock.layout(0, 0, 1200, 720);
+        dockC.getMethod("open").invoke(dock);
+        dockC.getMethod("fill", int[].class).invoke(dock, new int[] {130, 50, 350, 210, 270, 320});
+        Thread.sleep(700);
+        page("q-menu", dock);
+        Method pick = dockC.getDeclaredMethod("pick", int.class);
+        pick.setAccessible(true);
+        pick.invoke(dock, 1);
+        View card = (View) cardC.getConstructors()[0].newInstance(ctx, m, null);
+        card.layout(0, 0, 1200, 720);
+        cardC.getMethod("open", openedC, RectF.class).invoke(card, dockC.getMethod("last").invoke(dock), dockC.getMethod("lastPlace").invoke(dock));
+        Field since = cardC.getDeclaredField("since");
+        since.setAccessible(true);
+        int[] times = {25, 70, 130, 210};
+        for (int i = 0; i < times.length; i++) {
+            Bitmap b = Bitmap.createBitmap(1200, 720, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.drawColor(0xFF17706A);
+            dock.draw(c);
+            since.setLong(card, SystemClock.uptimeMillis() - times[i]);
+            card.draw(c);
+            try (java.io.FileOutputStream f = new java.io.FileOutputStream("/data/local/tmp/look/q-card-" + i + ".png")) { b.compress(Bitmap.CompressFormat.PNG, 100, f); }
+        }
+        Thread.sleep(500);
+        page("q-card-4", dock, card);
+    }
+
     static void shot(String name) throws Exception {
         Bitmap b = Bitmap.createBitmap(1184, 768, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -194,6 +323,9 @@ public class Look {
             {{157, 10, 10}, {404, 15, 15}, {33, 35, 35}}
         };
         twins(l, ctx, Proxy.newProxyInstance(l, new Class<?>[] {f2}, nothing), Proxy.newProxyInstance(l, new Class<?>[] {f0}, nothing), f2, f0);
+        try {
+            pages(l, ctx, Proxy.newProxyInstance(l, new Class<?>[] {f2}, nothing), Proxy.newProxyInstance(l, new Class<?>[] {f0}, nothing), f2, f0);
+        } catch (Throwable t) { Throwable u = t; while (u.getCause() != null) u = u.getCause(); u.printStackTrace(System.out); }
         for (int s = 0; s < 1; s++) {
             menu = menuClass.getConstructor(Context.class, f2, f0).newInstance(ctx,
                 Proxy.newProxyInstance(l, new Class<?>[] {f2}, nothing), Proxy.newProxyInstance(l, new Class<?>[] {f0}, nothing));
