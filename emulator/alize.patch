@@ -42597,10 +42597,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..7fd20e4
+index 0000000..d01c294
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1478 @@
+@@ -0,0 +1,1480 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -43594,11 +43594,13 @@ index 0000000..7fd20e4
 +            val she = m.form and 2 != 0
 +            menu.write(c, if (she) "♀" else "♂", x + w + 6f, 63.8f, 10.4f, 12f, DARK, if (she) 0xFFFF9DB8.toInt() else 0xFF8FD0FF.toInt())
 +        }
++        val narrow = end < 190f
++        val chip = if (narrow) minOf(34f, (end - 4f - x) / types.size.coerceIn(1, 2)) else 34f
 +        types.take(2).forEachIndexed { i, type ->
-+            box.set(x + i * 34f, 68f, x + i * 34f + 32f, 78.6f)
++            box.set(x + i * chip, 68f, x + (i + 1) * chip - 1.6f, 78.6f)
 +            menu.pill(c, box, AlizeBattleMenu.typeColour(type), false)
 +            menu.write(
-+                c, menu.typeName(type), box.centerX(), 76f, 7.2f, 25f, ColorUtils.blendARGB(AlizeBattleMenu.typeColour(type), Color.BLACK, 0.62f),
++                c, menu.typeName(type), box.centerX(), 75.8f, 7.2f, chip - 9f, ColorUtils.blendARGB(AlizeBattleMenu.typeColour(type), Color.BLACK, 0.62f),
 +                align = Paint.Align.CENTER
 +            )
 +        }
@@ -43639,8 +43641,8 @@ index 0000000..7fd20e4
 +            menu.pill(c, box, colour, false)
 +            val dark = ColorUtils.blendARGB(colour, Color.BLACK, 0.62f)
 +            menu.typeIcon(c, type - 1, LEFT + 17f, y + 5.6f, 3.4f, Color.WHITE)
-+            menu.write(c, menu.moveName(move.id), LEFT + 24f, y + 8.6f, 8.2f, end - LEFT - 62f, dark)
-+            menu.write(c, "PP ${move.pp}", end - 14f, y + 8.4f, 7f, 26f, dark, align = Paint.Align.RIGHT)
++            menu.write(c, menu.moveName(move.id), LEFT + 24f, y + 8.6f, 8.2f, end - LEFT - (if (narrow) 46f else 62f), dark)
++            menu.write(c, if (narrow) "${move.pp}" else "PP ${move.pp}", end - 14f, y + 8.4f, 7f, 26f, dark, align = Paint.Align.RIGHT)
 +        }
 +        c.restore()
 +        return t < 1f
