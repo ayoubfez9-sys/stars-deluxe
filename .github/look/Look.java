@@ -94,6 +94,7 @@ public class Look {
             for (int i = 0; i < 50; i++) { update.invoke(menu, page, mine, other); seen.invoke(menu, plates); }
             List<Object> four = new ArrayList<>();
             for (int i = 0; i < 4; i++) four.add(twin.invoke(menu, i));
+            cardsC.getMethod("setAsked", long.class).invoke(cards, (long) (Long) menuClass.getMethod("getChoosing").invoke(menu));
             show.invoke(cards, four, plates);
             full("d" + step + "-warm");
             Thread.sleep(900);
