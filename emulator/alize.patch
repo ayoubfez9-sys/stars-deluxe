@@ -33861,7 +33861,7 @@ index abd7cd1..50cf814 100644
          } catch (t: Throwable) {
              Log.warning("[Stars Deluxe] device hints skipped, stock defaults: $t")
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
-index 8cb95dd..9090053 100644
+index 8cb95dd..74f70c4 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/NativeLibrary.kt
 @@ -174,6 +174,9 @@ object NativeLibrary {
@@ -33932,7 +33932,7 @@ index 8cb95dd..9090053 100644
 +    external fun eyesPace(every: Int)
 +
 +    /** How wide the main screen is for its height; more than 5/3 widens the game's view too. */
-+    external fun pictureShape(ratio: Float)
++    external fun pictureShape(ratio: Float, keepFlat: Boolean)
 +
 +    /** The team outside battles, as battleHudNumbers and battleHudNames give one. */
 +    external fun partyNumbers(): LongArray
@@ -43214,7 +43214,7 @@ index 0000000..c7f6d62
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..4343808
+index 0000000..f9bc8bb
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 @@ -0,0 +1,1380 @@
@@ -43547,7 +43547,7 @@ index 0000000..4343808
 +        val both = sideBySide
 +        val across = if (both) 720 else 400
 +        // 16:9 makes the main screen longer
-+        val long = if (!both && AlizeSelect.wide(surface.context)) {
++        val long = if (!both && AlizeSelect.shape(surface.context) == 1) {
 +            minOf(16f / 9f, maxOf(5f / 3f, frame.width() / frame.height().toFloat())) * 3f / 5f
 +        } else {
 +            1f
@@ -45534,10 +45534,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..984ae6a
+index 0000000..f5a6f91
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1517 @@
+@@ -0,0 +1,1519 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -46604,10 +46604,12 @@ index 0000000..984ae6a
 +        gameWidth = screenW
 +
 +        // 16:9 (Select's menu): the game's view is wider, and what is flat a little longer
-+        val wide = hdBattle && AlizeSelect.wide(parent.context)
-+        val ratio = if (wide) minOf(16f / 9f, maxOf(5f / 3f, w.toFloat() / h)) else 5f / 3f
-+        val longer = ratio * 3f / 5f
-+        NativeLibrary.pictureShape(ratio)
++        // On the whole screen only the view is wider: the rest keeps its shape, in the middle
++        val shape = if (hdBattle) AlizeSelect.shape(parent.context) else 0
++        val full = shape == 2
++        val ratio = if (shape == 0) 5f / 3f else minOf(if (full) 2.4f else 16f / 9f, maxOf(5f / 3f, w.toFloat() / h))
++        val longer = if (full) 1f else ratio * 3f / 5f
++        NativeLibrary.pictureShape(ratio, full)
 +        // The Pokédex and the PC's boxes alone in the middle; beside a box, who is chosen in it
 +        val margin = (w - h * 4f / 3f) / 2f
 +        val alone = pagesOpen && usable && (focus == AlizePages.DEX || (focus == AlizePages.BOXES && margin > h * 0.3f))
@@ -47057,10 +47059,10 @@ index 0000000..984ae6a
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
 new file mode 100644
-index 0000000..1e3416a
+index 0000000..425bf25
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSelect.kt
-@@ -0,0 +1,438 @@
+@@ -0,0 +1,444 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -47223,7 +47225,7 @@ index 0000000..1e3416a
 +                set(SHINY, RATES[(at + by + RATES.size) % RATES.size])
 +            }
 +            WIDE -> {
-+                prefs.edit().putBoolean(PREF_WIDE, !wide(context)).apply()
++                prefs.edit().putInt(PREF_SHAPE, (shape(context) + by + 3) % 3).apply()
 +                shape()
 +            }
 +            DOUBLE -> {
@@ -47301,7 +47303,11 @@ index 0000000..1e3416a
 +        // What was asked but isn't there: another version of the game
 +        val refused = row.option >= 0 && NativeLibrary.gameOptionState(row.option) < 0
 +        return when (row.option) {
-+            WIDE -> if (wide(context)) "16:9" else "5:3"
++            WIDE -> when (shape(context)) {
++                0 -> "5:3"
++                1 -> "16:9"
++                else -> context.getString(R.string.alize_select_full)
++            }
 +            DOUBLE -> if (!doubleOn) off else if (NativeLibrary.sixtyFpsResult() < 0) context.getString(R.string.alize_select_refused) else on
 +            MONEY, ITEMS -> if (rows.getOrNull(done) !== row) "" else when (NativeLibrary.gameOptionState(row.option)) {
 +                0 -> "…"
@@ -47459,7 +47465,8 @@ index 0000000..1e3416a
 +
 +        // The first versions had another 60 fps under that number
 +        private fun key(option: Int) = PREF + option + if (option == SMOOTH) "_smooth" else ""
-+        private const val PREF_WIDE = "alize_wide"
++        private const val PREF_WIDE = "alize_wide" // the first versions had two
++        private const val PREF_SHAPE = "alize_shape"
 +        private const val PREF_LIGHT = "alize_light_smooth_off"
 +        private const val SHOWN = 8
 +        private const val STEP = 17.4f
@@ -47473,8 +47480,9 @@ index 0000000..1e3416a
 +        /** The game at twice its speed, for this session only. */
 +        @JvmStatic var doubleOn = false
 +
-+        fun wide(context: Context) =
-+            PreferenceManager.getDefaultSharedPreferences(context.applicationContext).getBoolean(PREF_WIDE, false)
++        /** The picture: 0 the game's own 5:3, 1 16:9, 2 the whole screen. */
++        fun shape(context: Context) = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
++            .let { it.getInt(PREF_SHAPE, if (it.getBoolean(PREF_WIDE, false)) 1 else 0) }
 +
 +        /** Another start of the game: its code is new. */
 +        fun forget() {
@@ -53687,7 +53695,7 @@ index 659f7eb..f9507b0 100644
  
  void AndroidMultiplayer::NetPlaySendMessage(const std::string& msg) {
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..aff823f 100644
+index 7b45154..d4d9fe6 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -54226,7 +54234,7 @@ index 7b45154..aff823f 100644
                  continue;
              }
              if (result == Core::System::ResultStatus::ShutdownRequested) {
-@@ -924,6 +1418,369 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
+@@ -924,6 +1418,371 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]]
      }
  }
  
@@ -54392,7 +54400,9 @@ index 7b45154..aff823f 100644
 +}
 +
 +void Java_org_citra_citra_1emu_NativeLibrary_pictureShape([[maybe_unused]] JNIEnv* env,
-+                                                           [[maybe_unused]] jobject obj, jfloat ratio) {
++                                                           [[maybe_unused]] jobject obj, jfloat ratio,
++                                                           jboolean keep_flat) {
++    Layout::g_two_screens.keep_flat = keep_flat == JNI_TRUE;
 +    Layout::g_two_screens.ratio = ratio;
 +}
 +
@@ -75313,10 +75323,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..119957c
+index 0000000..bfba7af
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,362 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -75490,7 +75500,7 @@ index 0000000..119957c
 +    <string name="alize_select_shiny">Chances de shiny</string>
 +    <string name="alize_select_shiny_note">Pour les Pokémon rencontrés ensuite. 1/4096 est le réglage\ndu jeu ; au-dessus, le Charme Chroma n\'ajoute plus rien.</string>
 +    <string name="alize_select_wide">Format de l\'image</string>
-+    <string name="alize_select_wide_note">16:9 : le décor est vraiment plus large, sans être étiré.\nLes menus du jeu s\'allongent un peu.</string>
++    <string name="alize_select_wide_note">16:9 et Plein écran : on voit vraiment plus de décor, sans\nl\'étirer. Plein écran enlève les bandes noires.</string>
 +    <string name="alize_select_smooth">60 images/s</string>
 +    <string name="alize_select_smooth_note">Deux fois plus d\'images, à la vitesse normale du jeu.\nConsomme plus de batterie.</string>
 +    <string name="alize_select_double">Vitesse ×2</string>
@@ -75677,6 +75687,7 @@ index 0000000..119957c
 +    <string name="alize_room_unreachable">Le salon ne répond pas. Vérifiez que vous êtes sur le même Wi-Fi.</string>
 +    <string name="alize_room_wait">En attente de l’autre joueur : il touche Rejoindre. Adresse : %1$s</string>
 +    <string name="alize_room_ready">Vous êtes connectés ! Dans le jeu, choisissez la communication sans fil locale.</string>
++    <string name="alize_select_full">Plein écran</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -75763,10 +75774,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..ddbba76
+index 0000000..5ef5b02
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,362 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -76127,6 +76138,7 @@ index 0000000..ddbba76
 +    <string name="alize_room_unreachable">The room doesn’t answer. Check that you are on the same Wi-Fi.</string>
 +    <string name="alize_room_wait">Waiting for the other player, who taps Join. Address: %1$s</string>
 +    <string name="alize_room_ready">You are connected! In the game, choose local wireless.</string>
++    <string name="alize_select_full">Full screen</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
@@ -76812,7 +76824,7 @@ index 3a31142..2a07eb9 100644
                                     float scale_factor,
                                     Settings::SmallScreenPosition small_screen_position) {
 diff --git a/src/core/frontend/framebuffer_layout.h b/src/core/frontend/framebuffer_layout.h
-index dd1cefe..a5f0ff1 100644
+index dd1cefe..4d3c784 100644
 --- a/src/core/frontend/framebuffer_layout.h
 +++ b/src/core/frontend/framebuffer_layout.h
 @@ -4,6 +4,9 @@
@@ -76825,7 +76837,7 @@ index dd1cefe..a5f0ff1 100644
  #include "common/math_util.h"
  #include "common/settings.h"
  
-@@ -53,6 +56,30 @@ struct FramebufferLayout {
+@@ -53,6 +56,32 @@ struct FramebufferLayout {
      Settings::StereoRenderOption render_3d_mode = Settings::values.render_3d.GetValue();
  };
  
@@ -76839,6 +76851,8 @@ index dd1cefe..a5f0ff1 100644
 +    std::atomic<float> x{0.6f}, y{0.2f}, w{0.3f}, h{0.5f};
 +    // The main screen's width for its height in Window; what is in perspective is widened to match
 +    std::atomic<float> ratio{5.0f / 3.0f};
++    // What is flat keeps its shape, in the middle of the wider picture
++    std::atomic<bool> keep_flat{false};
 +
 +    float Widening() const {
 +        return mode == Window ? std::max(1.0f, ratio * 3.0f / 5.0f) : 1.0f;
@@ -76956,7 +76970,7 @@ index 0000000..cfab17f
 +
 +} // namespace AlizeEyes
 diff --git a/src/video_core/rasterizer_accelerated.cpp b/src/video_core/rasterizer_accelerated.cpp
-index d094b67..74d093c 100644
+index d094b67..8986002 100644
 --- a/src/video_core/rasterizer_accelerated.cpp
 +++ b/src/video_core/rasterizer_accelerated.cpp
 @@ -2,6 +2,7 @@
@@ -76967,7 +76981,7 @@ index d094b67..74d093c 100644
  #include "common/alignment.h"
  #include "common/math_util.h"
  #include "core/memory.h"
-@@ -150,6 +151,15 @@ void RasterizerAccelerated::SyncDrawUniforms() {
+@@ -150,6 +151,16 @@ void RasterizerAccelerated::SyncDrawUniforms() {
      const bool prev_flipped = std::exchange(vs_data.flip_viewport, is_flipped);
      vs_data_dirty = is_flipped != prev_flipped;
  
@@ -76977,14 +76991,15 @@ index d094b67..74d093c 100644
 +    const int along = static_cast<int>(
 +        f24::FromRaw(regs.rasterizer.viewport_size_y).ToFloat32() * 2.0f + 0.5f);
 +    const bool main_screen = (across == 240 && along == 400) || (across == 480 && along == 800);
-+    const float widen = main_screen ? 1.0f / Layout::g_two_screens.Widening() : 1.0f;
++    const float narrow = main_screen ? 1.0f / Layout::g_two_screens.Widening() : 1.0f;
++    const float widen = Layout::g_two_screens.keep_flat && narrow < 0.9999f ? -narrow : narrow;
 +    vs_data_dirty |= std::exchange(vs_data.widen, widen) != widen;
 +
      // Sync clip plane uniforms
      if (dirty.CheckClipping()) {
          const auto raw_clip_coef = regs.rasterizer.GetClipCoef();
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
-index 902bf1c..6bba68f 100644
+index 902bf1c..341a9a1 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 +++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 @@ -9,6 +9,7 @@
@@ -77038,7 +77053,7 @@ index 902bf1c..6bba68f 100644
      PrepareRendertarget();
      RenderScreenshot();
      isSecondaryWindow = false;
-@@ -1197,6 +1213,126 @@ void RendererVulkan::SwapBuffers() {
+@@ -1197,6 +1213,135 @@ void RendererVulkan::SwapBuffers() {
      EndFrame();
  }
  
@@ -77100,7 +77115,16 @@ index 902bf1c..6bba68f 100644
 +    Layout::FramebufferLayout layout{AlizeEyes::Width, AlizeEyes::Height, true, true,
 +                                     {0, 0, 400, 240}, {400, 0, 720, 240}};
 +    layout.render_3d_mode = Settings::StereoRenderOption::Off;
++    // In a picture where what is flat keeps its shape, that is the middle part
++    const auto whole = screen_infos[0].texcoords;
++    if (const float wider = Layout::g_two_screens.Widening();
++        Layout::g_two_screens.keep_flat && wider > 1.0001f) {
++        const float middle = (whole.left + whole.right) / 2, half = (whole.right - whole.left) / 2;
++        screen_infos[0].texcoords.left = middle - half / wider;
++        screen_infos[0].texcoords.right = middle + half / wider;
++    }
 +    DrawScreens(&eye.frame, layout, false);
++    screen_infos[0].texcoords = whole;
 +
 +    scheduler.Record([image = eye.frame.image,
 +                      buffer = vk::Buffer{eye.buffer}](vk::CommandBuffer cmdbuf) {
@@ -77288,7 +77312,7 @@ index d2f4ac2..2df6aca 100644
              shader.AddLine("}}\n");
          }
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
-index 68b3902..3083602 100644
+index 68b3902..7fdf081 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp
 +++ b/src/video_core/shader/generator/glsl_shader_gen.cpp
 @@ -34,6 +34,7 @@ layout (binding = 1, std140) uniform vs_data {
@@ -77299,46 +77323,50 @@ index 68b3902..3083602 100644
      vec4 clip_coef;
  };
  
-@@ -132,6 +133,10 @@ void main() {
+@@ -132,6 +133,12 @@ void main() {
      if (flip_viewport) {
          vtx_pos.y = -vtx_pos.y;
      }
-+    // The 3DS's screens lie on their side. What is flat (menus, texts) has the same w everywhere
-+    if (widen < 0.9999 && abs(vtx_pos.w - 1.0) > 0.00001) {
-+        vtx_pos.y *= widen;
++    // The 3DS's screens lie on their side. What is flat (menus, texts) has the same w
++    // everywhere: with a value below 0 it keeps its shape in the middle, but for what reaches the edges
++    if (abs(widen) < 0.9999 &&
++        (abs(vtx_pos.w - 1.0) > 0.00001 || (widen < 0.0 && abs(vtx_pos.y) < 0.995))) {
++        vtx_pos.y *= abs(widen);
 +    }
      gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);
  )";
      if (use_clip_planes) {
-@@ -255,6 +260,9 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
+@@ -255,6 +262,10 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
          out += "    if (flip_viewport) {\n";
          out += "        vtx_pos.y = -vtx_pos.y;\n";
          out += "    }\n";
-+        out += "    if (widen < 0.9999 && abs(vtx_pos.w - 1.0) > 0.00001) {\n";
-+        out += "        vtx_pos.y *= widen;\n";
++        out += "    if (abs(widen) < 0.9999 && (abs(vtx_pos.w - 1.0) > 0.00001 || (widen < 0.0 && "
++               "abs(vtx_pos.y) < 0.995))) {\n";
++        out += "        vtx_pos.y *= abs(widen);\n";
 +        out += "    }\n";
          out += "    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);\n";
          if (extra.use_clip_planes) {
              out += "    gl_ClipDistance[0] = -vtx_pos.z;\n"; // fixed PICA clipping plane z <= 0
-@@ -357,6 +365,9 @@ struct Vertex {
+@@ -357,6 +368,10 @@ struct Vertex {
      out += "    if (flip_viewport) {\n";
      out += "        vtx_pos.y = -vtx_pos.y;\n";
      out += "    }\n";
-+    out += "    if (widen < 0.9999 && abs(vtx_pos.w - 1.0) > 0.00001) {\n";
-+    out += "        vtx_pos.y *= widen;\n";
++    out += "    if (abs(widen) < 0.9999 && (abs(vtx_pos.w - 1.0) > 0.00001 || (widen < 0.0 && "
++           "abs(vtx_pos.y) < 0.995))) {\n";
++    out += "        vtx_pos.y *= abs(widen);\n";
 +    out += "    }\n";
      out += "    gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);\n";
      if (extra.use_clip_planes) {
          out += "    gl_ClipDistance[0] = -vtx_pos.z;\n"; // fixed PICA clipping plane z <= 0
 diff --git a/src/video_core/shader/generator/shader_uniforms.h b/src/video_core/shader/generator/shader_uniforms.h
-index 3487e2a..4c1a78a 100644
+index 3487e2a..16c1678 100644
 --- a/src/video_core/shader/generator/shader_uniforms.h
 +++ b/src/video_core/shader/generator/shader_uniforms.h
 @@ -71,6 +71,7 @@ static_assert(sizeof(FSUniformData) < 16384,
  struct VSUniformData {
      u32 enable_clip1;
      u32 flip_viewport;
-+    float widen; // Alizé: along the screen's length, for what is in perspective; 1 leaves it
++    float widen; // Alizé: along the screen's length, for what is in perspective; 1 leaves it; below 0: what is flat too
      alignas(16) Common::Vec4f clip_coef;
  };
  static_assert(sizeof(VSUniformData) == 32,
