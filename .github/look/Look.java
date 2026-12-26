@@ -58,10 +58,29 @@ public class Look {
 
     static ClassLoader l0;
 
+    /** Pictures of our own in place of a game's: round heads with ears, small and large. */
+    static void drawings(java.io.File home) throws Exception {
+        home.mkdirs();
+        int species = 722, many = 6;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(16 + species * 8 + many * 4096).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put(new byte[] {'A', 'L', 'I', 'C'}).putInt(species).putInt(0).putInt(many);
+        for (int i = 0; i < species; i++) b.putShort((short) (i % many)).putShort((short) (i % many)).putShort((short) 0).putShort((short) 0);
+        for (int n = 0; n < many; n++) for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) {
+            double r = 7 + n * 1.1, dx = x - 30, dy = y - 31 + r;
+            boolean in = dx * dx / 1.5 + dy * dy < r * r, edge = in && dx * dx / 1.5 + dy * dy > (r - 1.4) * (r - 1.4);
+            boolean ear = Math.abs(Math.abs(dx) - r * .7) < 2 && dy < 0 && dy > -r - 3, eye = Math.abs(Math.abs(dx) - 3) < 1 && Math.abs(dy + 1) < 1.5;
+            int c = Color.HSVToColor(new float[] {n * 61 % 360, .65f, 1f});
+            int v = !(in || ear) ? 0 : edge || eye ? 4 << 11 | 2 << 6 | 6 << 1 | 1 : (Color.red(c) >> 3) << 11 | (Color.green(c) >> 3) << 6 | (Color.blue(c) >> 3) << 1 | 1;
+            b.putShort((short) v);
+        }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home, "icons.bin"))) { o.write(b.array()); }
+    }
+
     static void twins(ClassLoader l, Context ctx, Object tap, Object open, Class<?> f2, Class<?> f0) throws Exception {
         l0 = l;
         String o = "org.citra.citra_emu.overlay.";
         Class<?> cardsC = l.loadClass(o + "AlizeBattleCards"), pagesC = l.loadClass(o + "AlizePages"), plateC = l.loadClass(o + "AlizePlates$Plate");
+        drawings(new java.io.File(ctx.getFilesDir(), "alize-icons"));
         menu = menuClass.getConstructor(Context.class, f2, f0).newInstance(ctx, tap, open);
         Object cards = cardsC.getConstructor(Context.class, menuClass).newInstance(ctx, menu);
         Object pages = pagesC.getConstructor(Context.class, menuClass, cardsC, f2).newInstance(ctx, menu, cards, tap);
