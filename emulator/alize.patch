@@ -38126,10 +38126,10 @@ index 0000000..31e34f1
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..bdf759a
+index 0000000..8322cc3
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,423 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -38162,7 +38162,8 @@ index 0000000..bdf759a
 + */
 +@SuppressLint("ViewConstructor")
 +class AlizeBattleCards(context: Context, private val menu: AlizeBattleMenu) : View(context) {
-+    private class Side {
++    /** [left], [width]: its card's; [first]: of its side, the one at the screen's outer end. */
++    private class Side(val player: Boolean, val left: Float, val width: Float, val alone: Boolean) {
 +        var member: AlizeBattleMenu.Member? = null
 +        var plate: AlizePlates.Plate? = null
 +        var shown = false
@@ -38172,8 +38173,14 @@ index 0000000..bdf759a
 +
 +    private val entered = HashSet<Long>()
 +    private var arriving = false // the one being drawn makes its entrance: its bar fills up
-+    private val own = Side()
-+    private val foe = Side()
++    private val own = Side(true, 16f, 142f, true)
++    private val foe = Side(false, 256f, 137f, true)
++
++    // Two against two: the player's left and right, then the others'
++    private val twins = listOf(
++        Side(true, 28f, 132f, false), Side(true, 180f, 132f, false),
++        Side(false, 134f, 132f, false), Side(false, 270f, 132f, false)
++    )
 +    private val bars = HashMap<Long, Float>()
 +    private val box = RectF()
 +    private val bar = RectF()
@@ -38187,7 +38194,17 @@ index 0000000..bdf759a
 +        if (!menu.inBattle) entered.clear()
 +        val a = set(own, ownMember, ownPlate)
 +        val b = set(foe, foeMember, foePlate)
-+        if (a || b) invalidate()
++        val c = twins.count { set(it, null, null) }
++        if (a || b || c > 0) invalidate()
++    }
++
++    /** The same with two on each side; [members] and [plates] in the order of the four places. */
++    fun show(members: List<AlizeBattleMenu.Member?>, plates: List<AlizePlates.Plate?>) {
++        if (!menu.inBattle) entered.clear()
++        val a = set(own, null, null)
++        val b = set(foe, null, null)
++        val c = twins.indices.count { set(twins[it], members.getOrNull(it) ?: NOBODY, plates.getOrNull(it)) }
++        if (a || b || c > 0) invalidate()
 +    }
 +
 +    private fun set(
@@ -38201,11 +38218,11 @@ index 0000000..bdf759a
 +            return true
 +        }
 +        // Once for each that comes in: a member is another object at each reading, its key is not
-+        if (member !== NOBODY && entered.add((member!!.key shl 1) or (if (side === own) 1L else 0L))) {
++        if (member !== NOBODY && entered.add((member!!.key shl 1) or (if (side.player) 1L else 0L))) {
 +            side.cameAt = SystemClock.uptimeMillis()
 +            if (!AlizeLook.calm) {
-+                bars[member.key xor (if (side === own) 0L else 1L shl 40)] = 0f
-+                if (side === foe && entered.size == 1) AlizeSounds.play(AlizeSounds.ENTER)
++                bars[member.key xor (if (side.player) 0L else 1L shl 40)] = 0f
++                if (!side.player && entered.none { it and 1L == 0L && it != (member.key shl 1) }) AlizeSounds.play(AlizeSounds.ENTER)
 +            }
 +        }
 +        val old = side.plate
@@ -38229,8 +38246,13 @@ index 0000000..bdf759a
 +            canvas.drawRoundRect(bar, 7f, 7f, paint)
 +            row(canvas, ownRow, 9f, 176f)
 +        }
-+        var moving = side(canvas, own, true)
-+        moving = side(canvas, foe, false) || moving
++        if (twins[2].shown || twins[3].shown) {
++            box.set(270f, 2f, 402f, 34f)
++            others(canvas)
++        }
++        var moving = side(canvas, own)
++        moving = side(canvas, foe) || moving
++        for (s in twins) moving = side(canvas, s) || moving
 +        canvas.restore()
 +        if (moving) postInvalidateOnAnimation()
 +    }
@@ -38241,11 +38263,14 @@ index 0000000..bdf759a
 +     */
 +    fun paint(
 +        c: Canvas, m: AlizeBattleMenu.Member, left: Float, top: Float, width: Float, picture: Bitmap?,
-+        bounds: Rect?
++        bounds: Rect?, player: Boolean = true
 +    ): Boolean {
-+        box.set(left, top, left + width, top + 38.6f)
-+        return card(c, m, true, -1f, picture, bounds)
++        only = false
++        box.set(left, top, left + width, top + (if (player) 38.6f else 34f))
++        return card(c, m, player, -1f, picture, bounds)
 +    }
++
++    private var only = true // the only one of its side: there is room for the mark and long words
 +
 +    /** The player's Pokémon in the game's order, true for those that can fight; empty for no row. */
 +    var ownRow: List<Boolean> = emptyList()
@@ -38301,20 +38326,23 @@ index 0000000..bdf759a
 +        row(c, all, 321f, box.bottom + 4.6f)
 +    }
 +
-+    private fun side(c: Canvas, side: Side, player: Boolean): Boolean {
++    private fun side(c: Canvas, side: Side): Boolean {
++        val player = side.player
 +        val m = side.member ?: return false
 +        val plate = side.plate ?: return false
 +        // There at once, so the game's plate isn't seen; away quickly, for its messages
 +        val t = if (side.shown) 1f else 1f - (SystemClock.uptimeMillis() - side.leftAt) / 70f
 +        if (t <= 0f) return false
-+        if (player) box.set(16f, 201f, 158f, 239.6f) else box.set(256f, 2f, 393f, 34f)
++        if (player) box.set(side.left, 201f, side.left + side.width, 239.6f)
++        else box.set(side.left, 2f, side.left + side.width, 34f)
 +        box.offset(plate.dx.toFloat(), plate.dy.toFloat())
 +        val layer = if (t < 1f) {
 +            c.saveLayerAlpha(0f, 0f, 400f, 240f, (t * 255).toInt())
 +        } else {
 +            c.save()
 +        }
-+        if (!player) others(c)
++        if (!player && side.alone) others(c)
++        only = side.alone
 +        // Its entrance: it lands from nearer, so the game's own plate is under it all along
 +        val go = if (AlizeLook.calm || m === NOBODY) 1f
 +        else ((SystemClock.uptimeMillis() - side.cameAt) / ENTRANCE_MS).coerceIn(0f, 1f)
@@ -38369,7 +38397,7 @@ index 0000000..bdf759a
 +        bounds: Rect? = null
 +    ): Boolean {
 +        val r = 11f
-+        val marked = !player && caught && picture == null
++        val marked = !player && caught && picture == null && only
 +        val body = RectF(box)
 +        if (marked) body.right = 409f
 +        paint.style = Paint.Style.FILL
@@ -38488,7 +38516,7 @@ index 0000000..bdf759a
 +            for (type in types) {
 +                paint.color = AlizeBattleMenu.typeColour(type)
 +                c.drawCircle(x + 2.6f, box.bottom - 5.6f, 2.6f, paint)
-+                x += 7f + menu.write(c, menu.typeName(type), x + 7f, box.bottom - 3.1f, 7.2f, 44f, outline, 0xFFDCE8F4.toInt()) + 6f
++                x += 7f + menu.write(c, menu.typeName(type), x + 7f, box.bottom - 3.1f, 7.2f, if (only) 44f else 33f, outline, 0xFFDCE8F4.toInt()) + 6f
 +            }
 +        }
 +
@@ -38527,10 +38555,10 @@ index 0000000..bdf759a
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..b1744fa
+index 0000000..e557f51
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1184 @@
+@@ -0,0 +1,1360 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -38664,6 +38692,10 @@ index 0000000..b1744fa
 +
 +    /** A message of this battle: a wild Pokémon is always called so when it appears. */
 +    fun heard(raw: String) {
++        if (raw.isNotBlank() && raw !in lines) {
++            if (lines.size >= 8) lines.removeFirst()
++            lines.addLast(raw)
++        }
 +        // (not "sauvages", as a ball's description has it)
 +        if (raw.contains(" sauvage ") || raw.contains("wild ", true)) wild = true
 +    }
@@ -38677,6 +38709,157 @@ index 0000000..b1744fa
 +
 +    /** The team as last seen, for the opening page. */
 +    fun teamLine() = members.take(6).joinToString(", ") { "${it.name} ${levelText(it.level)}" }
++
++    /** "What will Treecko do?" says who is asked, whatever else is known. */
++    private fun askedNow() {
++        if (!asked()) return
++        val called = members.filter { it.hp > 0 && it.name.isNotEmpty() && it.name in said }
++        val long = called.maxOfOrNull { it.name.length } ?: return
++        val fits = called.filter { it.name.length == long } // more than one: they have the same name
++        val one = fits.firstOrNull { it.key == activeKey } ?: fits.firstOrNull { it.key in ownPair } ?: fits.first()
++        if (one.key == activeKey) {
++            if (fits.size == 1) sure = true
++            return
++        }
++        activeKey = one.key
++        sure = fits.size == 1
++        cursor = if (page == MOVES) lastMove[activeKey] ?: 0 else 0
++        if (!present(cursor)) cursor = 0
++        glideFrom = cursor
++        invalidate()
++    }
++
++    // Two against two: who is at the left and at the right of each side, as in the game's picture
++    private val ownPair = LongArray(2)
++    private val foePair = LongArray(2)
++    private val away = IntArray(4) // looks in a row at a plate that isn't its Pokémon's
++    private val left = BooleanArray(4) // the plate was gone since its Pokémon fell
++    private val lines = ArrayDeque<String>() // what was said lately
++
++    /** Two of each side are out. */
++    var double = false
++        private set
++
++    /** Of the four places, the player's left and right and then the others': who is there. */
++    fun twin(i: Int): Member? =
++        if (i < 2) members.firstOrNull { it.key == ownPair[i] } else foes.firstOrNull { it.key == foePair[i - 2] }
++
++    /** The two of [list] a message names together, in its order. */
++    private fun together(list: List<Member>, not: List<Member>): List<Member>? {
++        for (line in lines.reversed()) {
++            val there = list.filter { it.name.isNotEmpty() && it.name in line }.sortedBy { line.indexOf(it.name) }
++            if (there.size == 2 && there[0].name != there[1].name &&
++                not.none { o -> o.name in line && there.none { it.name == o.name } }
++            ) {
++                return there
++            }
++        }
++        return null
++    }
++
++    private fun pairUp() {
++        val able = members.filter { it.hp > 0 }
++        val own = together(able, foes) ?: able
++        ownPair[0] = own.getOrNull(0)?.key ?: 0L
++        ownPair[1] = own.getOrNull(1)?.key ?: 0L
++        // The first one the other side sends is at the right
++        val other = foes.filter { it.hp > 0 }
++        val theirs = together(other, members) ?: other
++        foePair[1] = theirs.getOrNull(0)?.key ?: 0L
++        foePair[0] = theirs.getOrNull(1)?.key ?: 0L
++        away.fill(0)
++        left.fill(false)
++    }
++
++    /** The four plates, as [platesSeen] with one on each side. */
++    fun twinsSeen(plates: List<AlizePlates.Plate?>) {
++        if (members.isEmpty()) return
++        if (!double) {
++            double = true
++            pairUp()
++        }
++        for (i in 0 until 4) {
++            val p = plates.getOrNull(i)
++            val pair = if (i < 2) ownPair else foePair
++            val at = i % 2
++            val here = twin(i)
++            if (p == null) {
++                away[i] = 0
++                if (here == null || here.hp == 0) left[i] = true
++                continue
++            }
++            if (p.hp < 0f || p.dy != 0) continue
++            val all = if (i < 2) members else foes
++            fun fits(m: Member) = m.hp > 0 && if (i < 2) {
++                expShare(m)?.let { AlizePlates.same(it, p.exp, 0.025f) } == true
++            } else {
++                AlizePlates.same(m.hp.toFloat() / m.maxHp.coerceAtLeast(1), p.hp, 0.05f)
++            }
++            if (here != null && (fits(here) || (here.hp == 0 && !left[i]))) {
++                away[i] = 0
++                continue
++            }
++            val beside = pair[1 - at]
++            // A blow counts in memory before the plate shows it: the others' are compared once it is over
++            if (i >= 2 && here != null && !left[i] && !asked()) {
++                away[i] = 0
++                continue
++            }
++            // Whoever comes in is one that wasn't out; the two may also have been taken for each other
++            val can = all.filter { it.key != pair[at] && fits(it) }
++            val one = can.singleOrNull { it.key != beside } ?: can.singleOrNull()
++                ?: all.filter { it.key != beside && it.key != pair[at] && it.hp > 0 }.let { rest ->
++                    rest.singleOrNull() ?: rest.singleOrNull { it.name.isNotEmpty() && it.name in said }
++                }?.takeIf { left[i] && AlizePlates.same(it.hp.toFloat() / it.maxHp.coerceAtLeast(1), p.hp, 0.05f) }
++            if (one == null) {
++                away[i] = 0
++                continue
++            }
++            val told = one.name.isNotEmpty() && one.name in said
++            if (++away[i] < (if (here == null || (left[i] && told)) 3 else if (left[i]) 30 else 40)) continue
++            if (one.key == beside) pair[1 - at] = pair[at]
++            pair[at] = one.key
++            away[i] = 0
++            left[i] = false
++            invalidate()
++        }
++    }
++
++    /** The target page's names tell the others' sides apart for sure; [widths] as it shows them. */
++    fun match(widths: List<Int>) {
++        fun fits(m: Member?, w: Int) = m == null || w == 0 || abs(gameWidth(m.name) - w) <= 6f + w * 0.08f
++        for (pair in arrayOf(foePair, ownPair)) {
++            val from = if (pair === foePair) 2 else 0
++            val a = widths.getOrElse(if (from == 2) 0 else 2) { 0 }
++            val b = widths.getOrElse(if (from == 2) 1 else 3) { 0 }
++            if (fits(twin(from), a) && fits(twin(from + 1), b)) continue
++            if (fits(twin(from), b) && fits(twin(from + 1), a)) pair[0] = pair[1].also { pair[1] = pair[0] }
++        }
++    }
++
++    /** The move that is being aimed, and what it would do to [target]. */
++    fun aimed(): Move? = current()?.moves?.getOrNull(lastMove[activeKey] ?: -1)?.takeIf { it.id != 0 }
++    fun nameOf(move: Move) = names.getOrNull(move.id).orEmpty()
++
++    /** The game asks whom to aim at: our menu makes room. [back]: its list of moves is wanted again. */
++    fun aiming(on: Boolean, back: Boolean) {
++        if (on == aim) return
++        aim = on
++        if (on || back) {
++            sentPage = NONE
++        } else {
++            sentPage = MOVES
++            sentAt = SystemClock.uptimeMillis()
++            sentLimit = 1500L
++            sentSignature = signature
++        }
++        refresh()
++    }
++
++    private var aim = false
++
++    /** The second of the two is asked: it can go back to the first, not flee. */
++    private val second get() = double && activeKey == ownPair[1] && (twin(0)?.hp ?: 0) > 0
 +
 +    private fun asked() = asks(said)
 +
@@ -38827,7 +39010,19 @@ index 0000000..b1744fa
 +
 +    /** By type alone: 0 no effect, below 1 not very, 1, above 1 super effective; null unknown. */
 +    private fun effect(move: Move): Float? {
-+        val target = foe ?: return null
++        if (!double) return effect(move, foe ?: return null)
++        // Before it is aimed: only what is true of both
++        val each = (2..3).mapNotNull { twin(it) }.filter { it.hp > 0 }.map { effect(move, it) ?: return null }
++        return when {
++            each.isEmpty() -> null
++            each.all { it > 1f } -> each.min()
++            each.all { it < 1f } -> each.max()
++            each.all { it == 1f } -> 1f
++            else -> null
++        }
++    }
++
++    fun effect(move: Move, target: Member): Float? {
 +        if (target.form >= 8 || classes.getOrElse(move.id) { 1 } == 1 || chart.length < 324) return null
 +        val type = types.getOrElse(move.id) { 0 }
 +        if (type !in 1..18) return null
@@ -38860,23 +39055,31 @@ index 0000000..b1744fa
 +        // The one out in battle: whoever last used PP or lost HP. With several, the game's plate
 +        // tells them apart by its EXP bar, and a tap on the name goes to the next.
 +        val before = members.firstOrNull { it.key == activeKey }
-+        busiest(members, list)?.let {
-+            activeKey = it
-+            sure = true
-+        }
-+        busiest(foes, others)?.let {
-+            foeKey = it
-+            foeSure = true
++        if (!double) {
++            busiest(members, list)?.let {
++                activeKey = it
++                sure = true
++            }
++            busiest(foes, others)?.let {
++                foeKey = it
++                foeSure = true
++            }
 +        }
 +        val now = list.firstOrNull { it.key == activeKey }
 +        val fainted = before != null && before.hp > 0 && now != null && now.key == before.key &&
 +            now.hp == 0 && list.any { it.hp > 0 }
-+        if (list.isEmpty()) wild = false
++        if (list.isEmpty()) {
++            wild = false
++            if (members.isNotEmpty()) lines.clear()
++            double = false
++            aim = false
++        }
 +        members = list
 +        foes = others
 +        if (now == null) nextMember() else if (now.hp == 0) doubt = true
 +        val target = others.firstOrNull { it.key == foeKey }
 +        if (target == null) nextFoe() else if (target.hp == 0) foeDoubt = true
++        askedNow()
 +        val s = list.fold(17) { a, m ->
 +            m.moves.fold((a * 31 + m.key.toInt()) * 31 + m.hp) { b, move -> b * 31 + move.pp }
 +        }
@@ -38983,7 +39186,7 @@ index 0000000..b1744fa
 +            val limit = if (signature != sentSignature) TURN_MS else sentLimit
 +            if (gamePage != sentPage || now - sentAt > limit) sentPage = NONE
 +        }
-+        val next = if (turn || waiting || sentPage != NONE || members.isEmpty()) NONE else gamePage
++        val next = if (turn || waiting || aim || sentPage != NONE || members.isEmpty()) NONE else gamePage
 +        if (members.isEmpty()) entered = false
 +        if (next == page) return
 +        page = next
@@ -38991,6 +39194,7 @@ index 0000000..b1744fa
 +        changedAt = now
 +        if (next != NONE) {
 +            if (current()?.hp == 0) nextMember()
++            askedNow()
 +            drawn = next
 +            cursor = if (next == COMMANDS) 0 else lastMove[activeKey] ?: 0
 +            if (!present(cursor)) cursor = 0
@@ -39047,7 +39251,7 @@ index 0000000..b1744fa
 +        select(i)
 +        if (page == COMMANDS) {
 +            tap(COMMAND_X[i], COMMAND_Y[i])
-+            sent(if (i == RUN) 4000L else 1500L)
++            sent(if (i == RUN && !second) 4000L else 1500L)
 +            if (i == TEAM && members.size > 1) doubt = true
 +            if (i == BAG || i == TEAM) openGamePage()
 +        } else {
@@ -39439,7 +39643,7 @@ index 0000000..b1744fa
 +        commandIcon(c, i, x, r.centerY(), s, ColorUtils.blendARGB(base, Color.BLACK, 0.08f))
 +        val at = x + s + 5f
 +        write(
-+            c, context.getString(COMMAND_NAMES[i]), at, r.centerY() + 4.6f, 13.2f,
++            c, context.getString(if (i == RUN && second) R.string.alize_hd_back else COMMAND_NAMES[i]), at, r.centerY() + 4.6f, 13.2f,
 +            r.right - 8f - at, ColorUtils.blendARGB(base, Color.BLACK, 0.6f)
 +        )
 +    }
@@ -41585,10 +41789,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..cecee70
+index 0000000..722ea81
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1041 @@
+@@ -0,0 +1,1097 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41862,6 +42066,45 @@ index 0000000..cecee70
 +        party = members
 +    }
 +
++    /** The four places of the target page as the game has them, null for an empty one, and which can be aimed at. */
++    fun aim(places: List<AlizeBattleMenu.Member?>, can: List<Boolean>) {
++        targets = places
++        allowed = can
++    }
++
++    private var targets: List<AlizeBattleMenu.Member?> = emptyList()
++    private var allowed: List<Boolean> = emptyList()
++    private fun targetPlace(i: Int) = RectF(
++        if (i % 2 == 0) LEFT else MIDDLE, if (i < 2) 54f else 116f, (if (i % 2 == 0) LEFT else MIDDLE) + CARD,
++        if (i < 2) 88f else 154.6f
++    )
++
++    /** The one before was left with its way back. */
++    var wentBack = false
++        private set
++
++    /** One of the four, in its side's colour; what the move would do to it, or dimmed. */
++    private fun target(c: Canvas, i: Int, on: Boolean): Boolean {
++        val m = targets.getOrNull(i) ?: return false
++        val b = targetPlace(i)
++        val picture = pictureOf(m)
++        val moving = cards.paint(c, m, b.left, b.top, CARD, picture?.bitmap, picture?.bounds, i >= 2)
++        menu.round(c, b.left + 4f, b.top + 7f, 3.4f, b.height() - 14f, 1.7f, if (i < 2) 0xFFFF6F61.toInt() else 0xFF3FD6D0.toInt())
++        if (!on) {
++            menu.round(c, b.left, b.top, b.width(), b.height(), 11f, 0xA0040C18.toInt())
++            return moving
++        }
++        val by = if (i < 2) menu.aimed()?.let { menu.effect(it, m) } else null
++        if (by != null && by != 1f) {
++            menu.round(c, b.right - 72f, b.bottom - 5f, 66f, 11f, 5.5f, if (by > 1f) GOLDEN else 0xFFC9D6EA.toInt())
++            menu.write(
++                c, context.getString(if (by > 1f) R.string.alize_aim_super else if (by == 0f) R.string.alize_aim_none else R.string.alize_aim_weak),
++                b.right - 39f, b.bottom + 3.3f, 7.6f, 60f, 0, 0xFF0E1B2E.toInt(), Paint.Align.CENTER
++            )
++        }
++        return moving
++    }
++
 +    /** [chosen]: the item the game names on that page. */
 +    fun offer(use: Boolean, chosen: AlizeBag.Entry?) {
 +        canUse = use
@@ -41920,6 +42163,7 @@ index 0000000..cecee70
 +            openedAt = SystemClock.uptimeMillis()
 +            tappedAt = 0L
 +            pressed = -1
++            if (newPage == TARGET) wentBack = false
 +            page = newPage
 +            if (newPage != FIELD_BAG && newPage != OPTIONS) cursor = 0
 +            if (newPage == DEX_LIST || newPage == SUMMARY || newPage == DEX) cursor = -1
@@ -42043,6 +42287,11 @@ index 0000000..cecee70
 +                    if (i == 0) R.string.alize_yes else R.string.alize_no, if (i == 0) GREEN else 0xFFE0485A.toInt(), -1
 +                )
 +            }
++            TARGET -> for (i in 0 until 4) {
++                if (allowed.getOrElse(i) { false } && targets.getOrNull(i) != null) {
++                    list += Item(targetPlace(i), if (i % 2 == 0) 79f else 239f, if (i < 2) 85f else 158f, key = i + 1)
++                }
++            }
 +            FIVE -> FIVE_NAMES.forEachIndexed { i, name ->
 +                list += Item(
 +                    RectF(104f, 38f + i * 26.5f, 318f, 61f + i * 26.5f), 160f, 40f + i * 39.8f, name,
@@ -42127,6 +42376,7 @@ index 0000000..cecee70
 +        cursor = i
 +        if (page == OPTIONS && item.key in 1..5) return // the arrows, see the touch
 +        item.member?.let { chosen = it.key }
++        if (page == TARGET) wentBack = item.back
 +        if (page == BAG && item.key in 1..4) pocket = item.key
 +        if (page == ITEMS && item.key != 0) {
 +            this.item = bagPage?.entries?.firstOrNull { it.id == item.key }
@@ -42246,6 +42496,14 @@ index 0000000..cecee70
 +                )
 +            }
 +        }
++        if (page == TARGET) {
++            val move = menu.aimed()?.let { "  ›  " + menu.nameOf(it) }.orEmpty()
++            menu.write(
++                canvas, context.getString(R.string.alize_aim_title) + move, LEFT + 4f, 47f, 12f, 262f,
++                0xFF081828.toInt(), AlizeBattleMenu.GOLD
++            )
++            for (i in 0 until 4) if (items.none { it.key == i + 1 }) moving = target(canvas, i, false) || moving
++        }
 +        items.forEachIndexed { i, item ->
 +            val b = item.box
 +            canvas.save()
@@ -42262,7 +42520,7 @@ index 0000000..cecee70
 +                    if (item.member.hp == 0) {
 +                        menu.round(canvas, b.left, b.top, b.width(), b.height(), 11f, 0xA0040C18.toInt())
 +                    }
-+                    if (i == 0 && page == TEAM) {
++                    if ((i == 0 || i == 1 && menu.double && item.member.hp > 0) && page == TEAM) {
 +                        menu.round(canvas, b.left + 34f, b.top - 5f, 46f, 8.6f, 4.3f, GOLDEN)
 +                        menu.write(
 +                            canvas, context.getString(R.string.alize_page_out), b.left + 57f, b.top + 1.7f,
@@ -42271,6 +42529,7 @@ index 0000000..cecee70
 +                    }
 +                }
 +                item.back -> back(canvas, b)
++                page == TARGET -> moving = target(canvas, item.key - 1, true) || moving
 +                page == OPTIONS && item.key != 0 -> Unit // drawn above, with their values
 +                page == DEX_LIST && item.key != 0 -> Unit // the list itself
 +                else -> button(canvas, item, i == cursor)
@@ -42278,7 +42537,7 @@ index 0000000..cecee70
 +            if (i == cursor) {
 +                box.set(b)
 +                box.inset(-2f, -2f)
-+                AlizeLook.cursor(canvas, box, if (item.member != null || page == OPTIONS && item.key != 0) 13f else box.height() / 2)
++                AlizeLook.cursor(canvas, box, if (item.member != null || (page == OPTIONS || page == TARGET) && item.key != 0) 13f else box.height() / 2)
 +            }
 +            canvas.restore()
 +        }
@@ -42582,6 +42841,7 @@ index 0000000..cecee70
 +        const val DEX_LIST = 17 // its list, ours
 +        const val SUMMARY = 18 // a Pokémon of the team
 +        const val PC = 19 // whose computer to use
++        const val TARGET = 20 // two against two: whom to aim at
 +
 +        /** Pages that hide the game's top screen, under the pad's buttons. */
 +        fun covers(page: Int) = page == FIELD || page == FIELD_MENU || page == FIELD_BAG || page == FIELD_ITEM ||
@@ -42632,10 +42892,10 @@ index 0000000..cecee70
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..f726740
+index 0000000..4343808
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1305 @@
+@@ -0,0 +1,1380 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -42712,7 +42972,8 @@ index 0000000..f726740
 +        val lines: List<Int> = emptyList(), // how long an item's description is, line by line
 +        val caught: Boolean = false, // the mark of a species caught before, beside the foe's plate
 +        val fresh: Boolean = true, // a picture not told about before
-+        val dex: AlizeDex.Seen? = null // the rows of the Pokédex
++        val dex: AlizeDex.Seen? = null, // the rows of the Pokédex
++        val twins: List<Plate?>? = null // two against two: the player's left and right, then the others'
 +    )
 +
 +    /**
@@ -43020,6 +43281,7 @@ index 0000000..f726740
 +        // The game's plates and its band are only ever seen without all of those
 +        val fight = !menu && !nav && frame == null && bubble == null && (bottom || battle)
 +        val idle = turn && fight
++        val twins = if (fight) twins() else null
 +        val dark = bottom && blackBelow()
 +        val free = bottom && !menu && !nav && !turn && !dark
 +        val slots = if (free && bubble == null) teamPage() else emptyList()
@@ -43031,6 +43293,7 @@ index 0000000..f726740
 +            bagPage() -> AlizePages.BAG
 +            itemPage() -> AlizePages.ITEMS
 +            detailPage() -> AlizePages.DETAIL
++            battle && targetPage() -> AlizePages.TARGET
 +            twoChoices() -> AlizePages.TWO
 +            fiveChoices() -> AlizePages.FIVE
 +            computer() -> AlizePages.PC
@@ -43062,14 +43325,23 @@ index 0000000..f726740
 +            AlizePages.ITEMS -> (0 until 6).map {
 +                inkBelow(it % 2 * 160 + 14, it % 2 * 160 + 146, it / 2 * 111 / 2 + it % 2 * 5 + 24, 9)
 +            }.dropLastWhile { it == 0 }
++            // How long each name is, 0 for an empty place; negative for one that can't be aimed at
++            AlizePages.TARGET -> TARGETS.map { (x, y, side) ->
++                val name = whiteInk(x - 46, x + 46, y)
++                val lit = (y + 22 until y + 40 step 2).count {
++                    val p = at(400 + side, it)
++                    Color.green(p) - Color.blue(p) > 18 && Color.green(p) - Color.red(p) > 10
++                }
++                if (lit >= 3) name else -name
++            }
 +            AlizePages.TWO -> listOf(inkBelow(50, 270, 103, 11), inkBelow(50, 270, 173, 11))
 +            AlizePages.FIELD_MENU -> MENU_Y.map { inkBelow(236, 293, it - 5, 10) }
 +            AlizePages.FIVE -> FIVE_Y.map { inkBelow(34, 236, it - 5, 11) }
 +            else -> emptyList()
 +        }
 +        val seen = Seen(
-+            if (fight) plate(OWN_Y, OWN_LEFT, OWN_RIGHT, OWN_HP, OWN_HP_END, true) else null,
-+            if (fight) plate(FOE_Y, FOE_LEFT, FOE_RIGHT, FOE_HP, FOE_HP_END, false) else null,
++            if (twins != null) twins[0] ?: twins[1] else if (fight) one(true, 0) else null,
++            if (twins != null) twins[2] ?: twins[3] else if (fight) one(false, 0) else null,
 +            if (fight && (battle || idle || dark)) message() else null,
 +            frame,
 +            bubble,
@@ -43100,7 +43372,8 @@ index 0000000..f726740
 +                else -> emptyList()
 +            },
 +            marked,
-+            dex = if (page == AlizePages.DEX_LIST) AlizeDex.read { x, y -> at(400 + x, y) } else null
++            dex = if (page == AlizePages.DEX_LIST) AlizeDex.read { x, y -> at(400 + x, y) } else null,
++            twins = twins
 +        )
 +        noteSeen(seen)
 +        return seen
@@ -43807,7 +44080,64 @@ index 0000000..f726740
 +        return ((Math.toDegrees(atan2(s, c)) + 360) % 360).toInt()
 +    }
 +
-+    private fun plate(y: Int, left: Int, right: Int, from: Int, to: Int, exp: Boolean): Plate? {
++    private fun one(player: Boolean, shift: Int) =
++        if (player) plate(OWN_Y, OWN_LEFT + shift, OWN_RIGHT + shift, OWN_HP + shift, OWN_HP_END + shift, true, shift)
++        else plate(FOE_Y, FOE_LEFT + shift, FOE_RIGHT + shift, FOE_HP + shift, FOE_HP_END + shift, false)
++
++    private var double = false
++
++    /**
++     * Two against two: four plates, each beside where the only one of its side would be. Both of a side
++     * at once tell such a battle; from then on each may be alone.
++     */
++    private fun twins(): List<Plate?>? {
++        if (!battle) double = false
++        val own = if (double) null else one(true, 0)
++        val foe = if (double) null else one(false, 0)
++        if (!double && (own == null || own.dx !in 3..9) && (foe == null || foe.dx !in 7..14)) return null
++        val all = TWINS.mapIndexed { i, shift -> one(i < 2, shift) }
++        if (!double) {
++            if ((all[0] == null || all[1] == null) && (all[2] == null || all[3] == null)) return null
++            double = true
++            note("two against two")
++        }
++        return all
++    }
++
++    /** Whom to aim at, with two on each side: the others' in orange over the player's in green. */
++    private fun targetPage(): Boolean {
++        fun orange(x: Int, y: Int): Boolean {
++            val p = at(400 + x, y)
++            return Color.red(p) > 195 && Color.green(p) in 121..189 && Color.blue(p) < 110 && Color.red(p) - Color.blue(p) > 120
++        }
++        fun green(x: Int, y: Int): Boolean {
++            val p = at(400 + x, y)
++            return Color.green(p) > 190 && Color.red(p) < 140 && Color.green(p) - Color.red(p) > 90 &&
++                Color.green(p) - Color.blue(p) > 70
++        }
++        return orange(58, 80) && orange(225, 80) && green(58, 150) && green(225, 150)
++    }
++
++    /** How long a white name on a dark strip is. */
++    private fun whiteInk(left: Int, right: Int, top: Int): Int {
++        var from = -1
++        var to = -1
++        for (x in left..right) {
++            if ((0 until 10).any {
++                    val p = at(400 + x, top + it)
++                    minOf(Color.red(p), Color.green(p), Color.blue(p)) > 185
++                }
++            ) {
++                if (from < 0) from = x
++                to = x
++            }
++        }
++        return if (from < 0) 0 else to - from + 1
++    }
++
++    private fun plate(
++        y: Int, left: Int, right: Int, from: Int, to: Int, exp: Boolean, shift: Int = 0
++    ): Plate? {
 +        for (dy in NEAR_Y) {
 +            for (step in 0..28) {
 +                val dx = if (step % 2 == 0) step / 2 else -(step + 1) / 2
@@ -43822,7 +44152,7 @@ index 0000000..f726740
 +                    dx,
 +                    dy,
 +                    share(from + dx, to + dx, row, ::filled),
-+                    if (exp && low < 240) share(EXP + dx, EXP_END + dx, low, ::blue) else 0f
++                    if (exp && low < 240) share(EXP + shift + dx, EXP_END + shift + dx, low, ::blue) else 0f
 +                )
 +            }
 +        }
@@ -43912,6 +44242,11 @@ index 0000000..f726740
 +        private const val OWN_HP = 77
 +        private const val OWN_HP_END = 124
 +        private const val FOE_Y = 21
++        private val TWINS = intArrayOf(6, 158, -135, 11)
++        // Its middle, its name's first row, and where the light around it is looked for
++        private val TARGETS = listOf(
++            Triple(79, 50, 32), Triple(239, 50, 286), Triple(79, 124, 32), Triple(239, 124, 286)
++        )
 +        private const val FOE_LEFT = 310
 +        private const val FOE_RIGHT = 385
 +        private const val FOE_HP = 331
@@ -44877,10 +45212,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..4432dd6
+index 0000000..97ea88c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1495 @@
+@@ -0,0 +1,1516 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -44925,6 +45260,7 @@ index 0000000..4432dd6
 +    private val pages = AlizePages(parent.context, menu, cards, ::tapGame)
 +    private var ownPlate: AlizePlates.Plate? = null
 +    private var foePlate: AlizePlates.Plate? = null
++    private var twins: List<AlizePlates.Plate?>? = null // two against two
 +    private val plates = AlizePlates(surface, ::seen)
 +    private val texts = AlizeTextView(parent.context)
 +    private val dock = AlizeDock(parent.context, menu, ::openEntry, ::closeMenu)
@@ -45279,6 +45615,15 @@ index 0000000..4432dd6
 +                }
 +                pages.summary(who, bag.nameOf(who.details?.getOrNull(5) ?: 0))
 +            }
++            AlizePages.TARGET -> {
++                if (!menu.inBattle || !menu.double || now.names.size != 4) return false
++                menu.match(now.names.map { abs(it) })
++                // The game's page: the others' above, the player's below
++                val places = listOf(2, 3, 0, 1).mapIndexed { i, at -> if (now.names[i] == 0) null else menu.twin(at) }
++                if (places.indices.any { now.names[it] != 0 && places[it] == null }) return false
++                val can = now.names.map { it > 0 }
++                pages.aim(places, if (can.any { it }) can else places.map { it != null })
++            }
 +            AlizePages.TWO -> if (now.names.any { it !in 6..70 }) return false
 +            AlizePages.FIVE -> {
 +                val fits = AlizePages.FIVE_NAMES.indices.all { i ->
@@ -45337,8 +45682,12 @@ index 0000000..4432dd6
 +        val time = SystemClock.uptimeMillis()
 +        if (now.page != AlizePages.SUMMARY && now.page != AlizePages.TRAINER && !now.dark) pages.plain = false
 +        val ours = known(now)
++        // Its page is up, or it was and the game has gone on
++        val aiming = ours && now.page == AlizePages.TARGET
++        if (aiming) menu.aiming(true, false)
 +        try {
 +            battlePage(now, time, ours)
++            if (!aiming) menu.aiming(false, pages.wentBack)
 +        } finally {
 +            coverUp()
 +        }
@@ -45422,7 +45771,8 @@ index 0000000..4432dd6
 +        menu.waiting = idleSeen > 1
 +        ownPlate = now.own
 +        foePlate = now.foe
-+        menu.platesSeen(now.own, now.foe)
++        twins = now.twins
++        now.twins?.let { menu.twinsSeen(it) } ?: menu.platesSeen(now.own, now.foe)
 +        texts.names = if (menu.inBattle) menu.names() else emptyList()
 +        cards.caught = now.caught
 +        pages.floor = (now.frame ?: now.bubble)?.let { (it.top - 9f).coerceAtLeast(100f) } ?: 240f
@@ -45571,6 +45921,12 @@ index 0000000..4432dd6
 +    }
 +
 +    private fun showCards() {
++        twins?.let { plates ->
++            if (menu.double) {
++                cards.show((0 until 4).map { i -> menu.twin(i)?.takeIf { it.name.isNotEmpty() } }, plates)
++                return
++            }
++        }
 +        // Without pictures of the game, the cards go with the menu
 +        val always = if (plates.blind && menu.active) WITH_MENU else null
 +        cards.show(
@@ -45769,7 +46125,7 @@ index 0000000..4432dd6
 +        }
 +        menu.said = said.firstOrNull { it.at == battleAt }?.raw.orEmpty()
 +        val fainted = menu.update(page, members, foes)
-+        pages.track(members, menu.known?.key)
++        pages.track(members, if (menu.double) null else menu.known?.key)
 +        plates.battle = members.isNotEmpty()
 +        if (members.isNotEmpty() && page == AlizeBattleMenu.COMMANDS && gamePageBefore != page) {
 +            prefs.edit().putString(PREF_TEAM, menu.teamLine()).apply()
@@ -50282,10 +50638,10 @@ index 0000000..a0e36ad
 +}
 diff --git a/src/android/app/src/main/jni/alize_battle6.h b/src/android/app/src/main/jni/alize_battle6.h
 new file mode 100644
-index 0000000..b331e1e
+index 0000000..9e1d32d
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_battle6.h
-@@ -0,0 +1,394 @@
+@@ -0,0 +1,396 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -50322,8 +50678,10 @@ index 0000000..b331e1e
 +constexpr u32 StoredPointer = 0x30; // to an object that holds the stored data at +0x40
 +constexpr u32 Species = 0x3C, MaxHp = 0x3E, Hp = 0x40, Level = 0x48;
 +// One word for each condition, its kind in the lowest three bits: the first five are the lasting ones
-+// (the same record as in Ultra Sun, see plugin/Sources/Battle.cpp of Stars Deluxe)
-+constexpr u32 Conditions = 0x58;
++// (the same record as in Ultra Sun, see plugin/Sources/Battle.cpp of Stars Deluxe, where each has
++// eight bytes: the list begins right after the level there too, with one that means nothing). The
++// sixth is confusion, which was taken for a burn when this began two words too far.
++constexpr u32 Conditions = 0x50;
 +constexpr u32 Moves = 0x14C, MoveStride = 14; // id (u16), PP, full PP; as shown in the battle
 +
 +// The battle menu's current page is an object rebuilt in place: its first word tells which page
@@ -74142,10 +74500,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..1454e79
+index 0000000..e0693f5
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,346 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -74487,6 +74845,10 @@ index 0000000..1454e79
 +    <string name="alize_game_mn">Lune</string>
 +    <string name="alize_game_x">Pokémon X</string>
 +    <string name="alize_game_y">Pokémon Y</string>
++    <string name="alize_aim_title">Choisis la cible</string>
++    <string name="alize_aim_super">Super efficace</string>
++    <string name="alize_aim_weak">Peu efficace</string>
++    <string name="alize_aim_none">Aucun effet</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -74573,10 +74935,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..e61a86b
+index 0000000..8a8e21f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,346 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -74918,6 +75280,10 @@ index 0000000..e61a86b
 +    <string name="alize_game_mn">Moon</string>
 +    <string name="alize_game_x">Pokémon X</string>
 +    <string name="alize_game_y">Pokémon Y</string>
++    <string name="alize_aim_title">Choose the target</string>
++    <string name="alize_aim_super">Super effective</string>
++    <string name="alize_aim_weak">Not very effective</string>
++    <string name="alize_aim_none">No effect</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
