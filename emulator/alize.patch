@@ -38403,7 +38403,7 @@ index 0000000..31e34f1
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 new file mode 100644
-index 0000000..df5c766
+index 0000000..0a30dae
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleCards.kt
 @@ -0,0 +1,455 @@
@@ -38680,11 +38680,11 @@ index 0000000..df5c766
 +    private val icons = org.citra.citra_emu.bank.BankIcons(context)
 +
 +    /** The Pokémon's small picture around [x], [y]; false when the player's game gave none. */
-+    private fun sprite(c: Canvas, m: AlizeBattleMenu.Member, x: Float, y: Float): Boolean {
++    fun sprite(c: Canvas, m: AlizeBattleMenu.Member, x: Float, y: Float, large: Float = 1f): Boolean {
 +        if (m === NOBODY || m.species <= 0) return false
 +        val it = icons.of(m.species, m.form shr 3, m.form and 2 != 0, false) ?: return false
 +        // As large as its place allows, without blowing up the smallest ones
-+        val s = minOf(33f / it.width, 29f / it.height, 1.15f / org.citra.citra_emu.bank.BankIcons.SCALE)
++        val s = large * minOf(33f / it.width, 29f / it.height, 1.15f / org.citra.citra_emu.bank.BankIcons.SCALE)
 +        val w = it.width * s / 2
 +        val h = it.height * s / 2
 +        paint.color = 0x50020A14
@@ -38864,10 +38864,10 @@ index 0000000..df5c766
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..8486795
+index 0000000..4a423e3
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1368 @@
+@@ -0,0 +1,1369 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -39691,7 +39691,8 @@ index 0000000..8486795
 +        paint.setShadowLayer(4f, 0f, 2f, 0xA0020A14.toInt())
 +        part.set(r)
 +        part.offset(0f, 2f)
-+        c.drawRoundRect(part, rad, rad, paint)
++        AlizeLook.shape(clip, part, rad)
++        c.drawPath(clip, paint)
 +        paint.clearShadowLayer()
 +
 +        fill(Color.WHITE)
@@ -39703,12 +39704,11 @@ index 0000000..8486795
 +            ),
 +            null, Shader.TileMode.CLAMP
 +        )
-+        c.drawRoundRect(r, rad, rad, paint)
++        AlizeLook.shape(clip, r, rad)
++        c.drawPath(clip, paint)
 +        paint.shader = null
 +
 +        c.save()
-+        clip.rewind()
-+        clip.addRoundRect(r, rad, rad, Path.Direction.CW)
 +        c.clipPath(clip)
 +        paint.strokeCap = Paint.Cap.ROUND
 +        for (b in BREEZE) {
@@ -39736,10 +39736,11 @@ index 0000000..8486795
 +        paint.shader = null
 +        c.restore()
 +
-+        stroke(if (on) 0xF0FFFFFF.toInt() else 0xB0FFFFFF.toInt(), 1f)
-+        part.set(r)
-+        part.inset(0.5f, 0.5f)
-+        c.drawRoundRect(part, rad - 0.5f, rad - 0.5f, paint)
++        paint.strokeJoin = Paint.Join.ROUND
++        stroke(ColorUtils.blendARGB(base, 0xFF04102A.toInt(), 0.78f), 2.6f)
++        c.drawPath(clip, paint)
++        stroke(if (on) 0xF8FFFFFF.toInt() else 0xC0FFFFFF.toInt(), if (on) 1.3f else 1f)
++        c.drawPath(clip, paint)
 +    }
 +
 +    fun poly(c: Canvas, p: FloatArray, x: Float, y: Float, s: Float, color: Int) {
@@ -40669,6 +40670,245 @@ index 0000000..d3a6584
 +        const val SPACING = 64L
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeCard.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeCard.kt
+new file mode 100644
+index 0000000..13c7e2c
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeCard.kt
+@@ -0,0 +1,233 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.overlay
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RectF
++import android.graphics.Shader
++import android.os.SystemClock
++import android.view.View
++import androidx.core.graphics.ColorUtils
++import kotlin.math.sin
++import org.citra.citra_emu.utils.EmulationMenuSettings
++
++/**
++ * From the X menu to a page and back, as Stars Deluxe does it (its XMenu.cpp): the chosen button grows
++ * into a card in its colour that covers the whole screen for as long as the game takes, whatever its
++ * two screens show meanwhile; on the way back the card is there at once, and goes into its button.
++ */
++@SuppressLint("ViewConstructor")
++class AlizeCard(context: Context, private val menu: AlizeBattleMenu, private val pad: InputOverlay?) : View(context) {
++    /** A button of the X menu: [icon] draws its picture around a place, in a size. */
++    class Entry(val name: String, val colour: Int, val icon: (Canvas, Float, Float, Float) -> Unit)
++
++    private enum class State { NONE, GROW, FULL, SHRINK, FADE }
++
++    private var state = State.NONE
++    private var entry: Entry? = null
++    private val from = RectF()
++    private val area = RectF()
++    private var since = 0L
++    private var upAt = 0L
++    private var leave = false // as soon as it has grown
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val path = Path()
++
++    /** The one on the way back is up. */
++    var returning = false
++        private set
++
++    init {
++        visibility = GONE
++    }
++
++    private fun go(to: State) {
++        state = to
++        since = SystemClock.uptimeMillis()
++        visibility = if (to == State.NONE) GONE else VISIBLE
++        if (to == State.NONE) {
++            returning = false
++            leave = false
++        }
++        invalidate()
++    }
++
++    /** Out of the button at [place], in this view's pixels. */
++    fun open(e: Entry, place: RectF) {
++        entry = e
++        from.set(place)
++        leave = false
++        returning = false
++        upAt = SystemClock.uptimeMillis()
++        go(if (AlizeLook.calm) State.FULL else State.GROW)
++    }
++
++    /** Over the page that closes. */
++    fun back() {
++        if (entry == null || state != State.NONE) return
++        returning = true
++        leave = false
++        upAt = SystemClock.uptimeMillis()
++        go(State.FULL)
++    }
++
++    /** What comes next is there: into the button at [place], or away. */
++    fun close(place: RectF?) {
++        when (state) {
++            State.NONE, State.SHRINK, State.FADE -> return
++            State.GROW -> leave = true
++            State.FULL -> if (place != null && !AlizeLook.calm) {
++                from.set(place)
++                go(State.SHRINK)
++            } else {
++                go(State.FADE)
++            }
++        }
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        val e = entry ?: return
++        if (state == State.NONE || width == 0 || height == 0) return
++        val now = SystemClock.uptimeMillis()
++        if (state != State.FADE && now - upAt > MOST) go(State.FADE) // whatever happens
++        val w = width.toFloat()
++        val h = height.toFloat()
++        val u = h / 240f
++        val ms = (now - since).toFloat()
++        var share = 1f // of the way from the button to the whole screen
++        var alpha = 1f
++        when (state) {
++            State.GROW -> {
++                val t = (ms / GROW).coerceIn(0f, 1f)
++                share = 1f - (1f - t) * (1f - t) * (1f - t)
++                if (t >= 1f) go(if (leave) State.FADE else State.FULL)
++            }
++            State.SHRINK -> {
++                val t = (ms / SHRINK).coerceIn(0f, 1f)
++                share = (1f - t) * (1f - t) * (1f - t)
++                if (t >= 1f) {
++                    post { if (state == State.SHRINK) go(State.NONE) }
++                    return
++                }
++            }
++            State.FADE -> {
++                alpha = 1f - (ms / FADE).coerceIn(0f, 1f)
++                if (alpha <= 0f) {
++                    post { if (state == State.FADE) go(State.NONE) }
++                    return
++                }
++            }
++            else -> Unit
++        }
++        area.set(
++            from.left * (1f - share), from.top * (1f - share), from.right + (w - from.right) * share, from.bottom + (h - from.bottom) * share
++        )
++        val layer = if (alpha < 1f) canvas.saveLayerAlpha(0f, 0f, w, h, (alpha * 255).toInt()) else canvas.save()
++        val whole = share >= 0.999f
++        if (!whole) {
++            AlizeLook.shape(path, area, area.height() / 2f * (1f - share * share))
++            canvas.clipPath(path)
++        }
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, 0f, 0f, h, intArrayOf(
++                ColorUtils.blendARGB(e.colour, Color.WHITE, 0.32f), e.colour, ColorUtils.blendARGB(e.colour, 0xFF04102A.toInt(), 0.5f)
++            ), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
++        )
++        canvas.drawRect(0f, 0f, w, h, paint)
++        paint.shader = null
++        waves(canvas, w, h, u, now)
++        // Its picture and its name, once there is room for them
++        val come = when (state) {
++            State.GROW -> ((ms - GROW * 0.35f) / (GROW * 0.65f)).coerceIn(0f, 1f)
++            State.SHRINK -> (share * 1.6f - 0.6f).coerceIn(0f, 1f)
++            else -> 1f
++        }
++        if (come > 0f) {
++            val mx = w / 2f
++            val my = h * 0.44f
++            val pop = come * (1f + 0.25f * sin(come * Math.PI).toFloat())
++            paint.color = ColorUtils.setAlphaComponent(Color.WHITE, (26 * come).toInt())
++            canvas.drawCircle(mx, my, 47f * u * pop, paint)
++            paint.color = ColorUtils.setAlphaComponent(Color.WHITE, (40 * come).toInt())
++            canvas.drawCircle(mx, my, 36f * u * pop, paint)
++            canvas.save()
++            canvas.translate(mx, my)
++            canvas.scale(u * pop, u * pop)
++            e.icon(canvas, 0f, 0f, 19f)
++            canvas.restore()
++            canvas.save()
++            canvas.translate(mx, my + 70f * u)
++            canvas.scale(u, u)
++            if (come > 0.4f) {
++                menu.write(
++                    canvas, e.name, 0f, (1f - come) * 10f, 22f, 220f, ColorUtils.blendARGB(e.colour, 0xFF04102A.toInt(), 0.7f),
++                    align = Paint.Align.CENTER
++                )
++                val lit = ((now - upAt) / 260L % 3L).toInt()
++                for (i in 0..2) {
++                    val r = if (i == lit) 3.4f else 2.3f
++                    paint.color = if (i == lit) Color.WHITE else 0x70FFFFFF
++                    canvas.drawCircle((i - 1) * 13f, 17f, r, paint)
++                }
++            }
++            canvas.restore()
++        }
++        // As over our other full pages: the pad's own view is under this one
++        pad?.takeIf { it.visibility == VISIBLE && EmulationMenuSettings.showOverlay }?.let {
++            canvas.save()
++            canvas.translate(it.x - x, it.y - y)
++            it.drawControls(canvas)
++            canvas.restore()
++        }
++        canvas.restoreToCount(layer)
++        if (!whole) {
++            paint.style = Paint.Style.STROKE
++            paint.strokeJoin = Paint.Join.ROUND
++            paint.strokeWidth = 1.8f * u
++            paint.color = ColorUtils.setAlphaComponent(Color.WHITE, (230 * (1f - share)).toInt())
++            canvas.drawPath(path, paint)
++            paint.style = Paint.Style.FILL
++        }
++        if (state == State.FULL) postInvalidateDelayed(if (AlizeLook.light) 60L else 24L) else postInvalidateOnAnimation()
++    }
++
++    /** Three swells at the bottom, one behind the other. */
++    private fun waves(c: Canvas, w: Float, h: Float, u: Float, now: Long) {
++        val t = now % 1_000_000L / 1000f
++        for (i in 0..2) {
++            val base = h - (52f - i * 17f) * u
++            swell.rewind()
++            swell.moveTo(0f, h)
++            var x = 0f
++            while (x <= w + 12f * u) {
++                swell.lineTo(x, base + 5f * u * sin(x / u / (31f + i * 6f) + t * (1.3f + i * 0.35f) + i * 2f))
++                x += 8f * u
++            }
++            swell.lineTo(w, h)
++            swell.close()
++            paint.color = ColorUtils.setAlphaComponent(Color.WHITE, 20 + i * 9)
++            c.drawPath(swell, paint)
++        }
++    }
++
++    private val swell = Path()
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: android.view.MotionEvent) = false
++
++    private companion object {
++        const val GROW = 280f // as Stars Deluxe's
++        const val SHRINK = 240f
++        const val FADE = 150f
++        const val MOST = 4500L
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDex.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDex.kt
 new file mode 100644
 index 0000000..94ad0fe
@@ -40885,10 +41125,10 @@ index 0000000..94ad0fe
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
 new file mode 100644
-index 0000000..812f0ce
+index 0000000..fc2b0e7
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDock.kt
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,290 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -40996,6 +41236,23 @@ index 0000000..812f0ce
 +        leaving = true
 +        invalidate()
 +        choose(CELL_X[e.cell % 2], CELL_Y[e.cell / 2])
++    }
++
++    /** The one last chosen, for the card that comes out of it; null when it isn't among these. */
++    fun last(): AlizeCard.Entry? = entries.firstOrNull { it.name == remembered }?.let { e ->
++        AlizeCard.Entry(context.getString(e.name), e.colour) { c, x, y, s -> icon(c, e.icon, x, y, s, e.colour) }
++    }
++
++    /** Where it is, in this view's pixels. */
++    fun lastPlace(): RectF? {
++        val i = entries.indexOfFirst { it.name == remembered }
++        if (i < 0 || width == 0) return null
++        val s = width / 400f
++        val r = RectF()
++        place(i, r)
++        r.offset(side, TOP)
++        r.set(r.left * s, r.top * s, r.right * s, r.bottom * s)
++        return r
 +    }
 +
 +    fun onButton(button: Int): Boolean {
@@ -41327,10 +41584,10 @@ index 0000000..82494ca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt
 new file mode 100644
-index 0000000..20db088
+index 0000000..219d260
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeLook.kt
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,364 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41401,33 +41658,181 @@ index 0000000..20db088
 +        null, Shader.TileMode.CLAMP
 +    )
 +
-+    /** A sheet of sapphire. */
-+    fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, round: Float = 12f, gold: Boolean = false) {
++    /** Pointed at both ends when [round] is half its height, else with cut corners. */
++    fun shape(p: Path, r: RectF, round: Float) {
++        val h = r.height()
++        p.rewind()
++        if (round >= h / 2f - 0.8f) {
++            val e = minOf(h * 0.36f, r.width() / 2f)
++            val y = r.centerY()
++            p.moveTo(r.left + e, r.top)
++            p.lineTo(r.right - e, r.top)
++            p.lineTo(r.right, y)
++            p.lineTo(r.right - e, r.bottom)
++            p.lineTo(r.left + e, r.bottom)
++            p.lineTo(r.left, y)
++        } else {
++            val k = minOf(round * 0.72f, h / 2f, r.width() / 2f)
++            p.moveTo(r.left + k, r.top)
++            p.lineTo(r.right - k, r.top)
++            p.lineTo(r.right, r.top + k)
++            p.lineTo(r.right, r.bottom - k)
++            p.lineTo(r.right - k, r.bottom)
++            p.lineTo(r.left + k, r.bottom)
++            p.lineTo(r.left, r.bottom - k)
++            p.lineTo(r.left, r.top + k)
++        }
++        p.close()
++    }
++
++    private val cut = Path()
++
++    /** A sheet of sapphire; with the [sea]'s own on its corners when it is a page's main one. */
++    fun panel(c: Canvas, l: Float, t: Float, r: Float, b: Float, round: Float = 12f, gold: Boolean = false, sea: Boolean = false) {
 +        box.set(l, t, r, b)
++        shape(cut, box, round)
++        paint.strokeJoin = Paint.Join.ROUND
 +        paint.style = Paint.Style.FILL
 +        paint.color = Color.WHITE
 +        paint.setShadowLayer(5f, 0f, 2f, 0xB0020A1C.toInt())
 +        paint.shader = ground(t, b)
-+        c.drawRoundRect(box, round, round, paint)
++        c.drawPath(cut, paint)
 +        paint.clearShadowLayer()
++        if (b - t > 40f) { // slanted bands, wide and faint
++            c.save()
++            c.clipPath(cut)
++            paint.shader = null
++            paint.color = 0x0EFFFFFF
++            paint.style = Paint.Style.STROKE
++            paint.strokeWidth = 7f
++            var x = l - (b - t)
++            while (x < r) {
++                c.drawLine(x, b + 4f, x + (b - t) * 0.7f, t - 4f, paint)
++                x += 19f
++            }
++            paint.style = Paint.Style.FILL
++            paint.color = Color.WHITE
++            c.restore()
++        }
 +        // The glow of the depths in a corner, and the light of the surface
 +        paint.shader = RadialGradient(
 +            r - (r - l) * 0.12f, b, ((r - l) * 0.55f).coerceAtLeast(1f), 0x5A2FC4FF, 0x002FC4FF, Shader.TileMode.CLAMP
 +        )
-+        c.drawRoundRect(box, round, round, paint)
++        c.drawPath(cut, paint)
 +        paint.shader = light(l, t, r, b)
-+        c.drawRoundRect(box, round, round, paint)
-+        paint.shader = rim(t, b, gold)
++        c.drawPath(cut, paint)
++        paint.shader = null
 +        paint.style = Paint.Style.STROKE
-+        paint.strokeWidth = 1.5f
-+        c.drawRoundRect(box, round, round, paint)
++        paint.color = 0xE0061A40.toInt()
++        paint.strokeWidth = 3f
++        c.drawPath(cut, paint)
++        paint.color = Color.WHITE
++        paint.shader = rim(t, b, gold)
++        paint.strokeWidth = 1.4f
++        c.drawPath(cut, paint)
 +        paint.shader = null
 +        if (b - t > 24f) { // a second, finer edge inside
-+            box.inset(2.6f, 2.6f)
-+            paint.strokeWidth = 0.5f
-+            paint.color = if (gold) 0x80FFE39A.toInt() else 0x55CFF0FF
-+            c.drawRoundRect(box, (round - 2.6f).coerceAtLeast(1f), (round - 2.6f).coerceAtLeast(1f), paint)
++            box.inset(3f, 3f)
++            shape(cut, box, (round - 2f).coerceAtLeast(1f))
++            paint.strokeWidth = 0.6f
++            paint.color = if (gold) 0x80FFE39A.toInt() else 0x70CFF0FF
++            c.drawPath(cut, paint)
 +        }
++        paint.style = Paint.Style.FILL
++        if (sea) {
++            coral(c, l + 3f, b + 2f, 15f, 1f, 0xFFFF7E6B.toInt())
++            shell(c, l + 17f, b - 1f, 7f, 0xFFFFE3C4.toInt())
++            star(c, r - 3f, t + 3f, 8.4f, 0xFFFFB03A.toInt(), 0.3f)
++        }
++    }
++
++    /** A starfish. */
++    fun star(c: Canvas, x: Float, y: Float, r: Float, colour: Int, turned: Float = 0f) {
++        path.rewind()
++        for (i in 0..40) {
++            val a = i / 40f * 2f * PI.toFloat()
++            // Five plump arms
++            val far = r * (0.62f + 0.38f * kotlin.math.cos(a * 5f)).let { if (it < 0.36f * r) 0.36f * r else it }
++            val px = x + far * sin(a + turned)
++            val py = y - far * kotlin.math.cos(a + turned)
++            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
++        }
++        path.close()
++        paint.shader = null
++        paint.strokeJoin = Paint.Join.ROUND
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = r * 0.34f
++        paint.color = 0xFF5A1E10.toInt()
++        c.drawPath(path, paint)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = RadialGradient(
++            x - r * 0.2f, y - r * 0.3f, r * 1.1f, ColorUtils.blendARGB(colour, Color.WHITE, 0.55f), colour, Shader.TileMode.CLAMP
++        )
++        c.drawPath(path, paint)
++        paint.shader = null
++        paint.color = 0xB0FFF6DA.toInt()
++        for (i in 0 until 5) {
++            val a = i / 5f * 2f * PI.toFloat() + turned
++            c.drawCircle(x + r * 0.42f * sin(a), y - r * 0.42f * kotlin.math.cos(a), r * 0.09f, paint)
++        }
++    }
++
++    /** A scallop, its hinge at the bottom. */
++    fun shell(c: Canvas, x: Float, y: Float, r: Float, colour: Int) {
++        path.rewind()
++        path.moveTo(x - r * 0.28f, y + r * 0.62f)
++        for (i in 0..4) {
++            val a0 = -1.12f + i * 0.448f
++            val a1 = a0 + 0.448f
++            val m = (a0 + a1) / 2f
++            if (i == 0) path.lineTo(x + r * sin(a0), y + r * 0.5f - r * kotlin.math.cos(a0))
++            path.quadTo(
++                x + r * 1.26f * sin(m), y + r * 0.5f - r * 1.26f * kotlin.math.cos(m), x + r * sin(a1), y + r * 0.5f - r * kotlin.math.cos(a1)
++            )
++        }
++        path.lineTo(x + r * 0.28f, y + r * 0.62f)
++        path.close()
++        paint.shader = null
++        paint.strokeJoin = Paint.Join.ROUND
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = r * 0.34f
++        paint.color = 0xFF5A2A20.toInt()
++        c.drawPath(path, paint)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(x, y - r * 0.6f, x, y + r * 0.6f, colour, 0xFFFF9E8C.toInt(), Shader.TileMode.CLAMP)
++        c.drawPath(path, paint)
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = r * 0.09f
++        paint.color = 0x90B0503C.toInt()
++        for (i in 1..4) {
++            val a = -1.12f + i * 0.448f
++            c.drawLine(x + r * 0.08f * i - r * 0.2f, y + r * 0.5f, x + r * 0.92f * sin(a), y + r * 0.5f - r * 0.92f * kotlin.math.cos(a), paint)
++        }
++        paint.style = Paint.Style.FILL
++    }
++
++    private val REEF = floatArrayOf( // from, to, how thick
++        0f, 0f, 0.05f, -0.45f, 0.2f, 0.05f, -0.45f, -0.18f, -0.95f, 0.15f, 0.05f, -0.45f, 0.3f, -0.8f, 0.16f,
++        0.3f, -0.8f, 0.28f, -1.2f, 0.13f, 0.3f, -0.8f, 0.6f, -1f, 0.12f, -0.08f, -0.7f, -0.42f, -0.82f, 0.12f, 0.03f, -0.25f, 0.44f, -0.36f, 0.13f
++    )
++
++    /** A branch of coral that grows up from [x], [y]. */
++    fun coral(c: Canvas, x: Float, y: Float, s: Float, side: Float, colour: Int) {
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeCap = Paint.Cap.ROUND
++        for (pass in 0..2) {
++            paint.color = if (pass == 0) 0xFF5A1626.toInt() else if (pass == 1) colour else ColorUtils.blendARGB(colour, Color.WHITE, 0.55f)
++            for (i in REEF.indices step 5) {
++                paint.strokeWidth = s * (REEF[i + 4] + (if (pass == 0) 0.13f else 0f)) * (if (pass == 2) 0.3f else 1f)
++                val off = if (pass == 2) -s * 0.035f else 0f
++                c.drawLine(x + REEF[i] * s * side + off, y + REEF[i + 1] * s, x + REEF[i + 2] * s * side + off, y + REEF[i + 3] * s, paint)
++            }
++        }
++        paint.strokeCap = Paint.Cap.BUTT
 +        paint.style = Paint.Style.FILL
 +    }
 +
@@ -41436,13 +41841,15 @@ index 0000000..20db088
 +        val now = SystemClock.uptimeMillis()
 +        val breath = if (calm) 1f else 0.82f + 0.18f * sin(now % 100000L / 280f)
 +        box.set(r)
++        shape(cut, box, round)
 +        paint.style = Paint.Style.STROKE
++        paint.strokeJoin = Paint.Join.ROUND
 +        paint.strokeWidth = 2.1f
 +        paint.shader = null
 +        paint.color = AlizeBattleMenu.GOLD
 +        paint.alpha = (255 * strength * breath).toInt().coerceIn(0, 255)
 +        paint.setShadowLayer(4.5f, 0f, 0f, AlizeBattleMenu.GOLD)
-+        c.drawRoundRect(box, round, round, paint)
++        c.drawPath(cut, paint)
 +        paint.clearShadowLayer()
 +        if (!calm) {
 +            val sweep = SweepGradient(
@@ -41455,7 +41862,7 @@ index 0000000..20db088
 +            paint.alpha = (255 * strength).toInt().coerceIn(0, 255)
 +            paint.shader = sweep
 +            paint.strokeWidth = 1.5f
-+            c.drawRoundRect(box, round, round, paint)
++            c.drawPath(cut, paint)
 +            paint.shader = null
 +        }
 +        paint.alpha = 255
@@ -42106,10 +42513,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..c7f6d62
+index 0000000..510a42a
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1102 @@
+@@ -0,0 +1,1304 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -42500,12 +42907,18 @@ index 0000000..c7f6d62
 +        if (members.isNotEmpty()) team = members
 +        val list = ArrayList<Item>()
 +        when (newPage) {
-+            TEAM, FIELD -> team.forEachIndexed { i, m ->
++            FIELD -> team.forEachIndexed { i, m ->
++                val y = 36f + i * 24f
++                list += Item(
++                    RectF(208f, y, RIGHT, y + 21f), if (i % 2 == 0) 80f else 240f, 34f + i / 2 * 65f + i % 2 * 10f, member = m
++                )
++            }
++            TEAM -> team.forEachIndexed { i, m ->
 +                val x = if (i % 2 == 0) LEFT else MIDDLE
 +                val y = 42f + i / 2 * 45f
 +                list += Item(
 +                    RectF(x, y, x + CARD, y + 38.6f), if (i % 2 == 0) 80f else 240f,
-+                    if (newPage == TEAM) 30f + i / 2 * 60f + i % 2 * 7f else 34f + i / 2 * 65f + i % 2 * 10f,
++                    30f + i / 2 * 60f + i % 2 * 7f,
 +                    member = m
 +                )
 +            }
@@ -42518,20 +42931,18 @@ index 0000000..c7f6d62
 +                )
 +            }
 +            FIELD_BAG -> {
-+                val step = (RIGHT - LEFT + 4f) / 5f
 +                for (i in 0 until 5) {
-+                    val x = LEFT + i * step
++                    val x = LEFT + i * 31f
 +                    list += Item(
-+                        RectF(x, 38f, x + step - 4f, 56f), TAB_X[i], 17f, TAB_NAMES[i],
-+                        if (i == shown.tab) GOLDEN else 0xFF3B5B86.toInt(), -1
++                        RectF(x, 36f, x + 28f, 57f), TAB_X[i], 17f, TAB_NAMES[i],
++                        if (i == shown.tab) GOLDEN else 0xFF2C62A8.toInt(), TAB_ICONS[i], key = -1 - i
 +                    )
 +                }
 +                shown.entries.forEachIndexed { i, e ->
 +                    val y = 62f + i * 19.4f
 +                    list += Item(
 +                        RectF(LEFT, y, LEFT + 126f, y + 17f), 225f, 29f + i * 30.5f,
-+                        colour = if (shown.tab == 1) GREEN else if (shown.tab == 3) 0xFFF06A3E.toInt() else BLUE,
-+                        icon = if (shown.tab == 1) 4 else 1, label = e.name,
++                        colour = if (5 + i == cursor) GOLDEN else BLUE, icon = TAB_ICONS.getOrElse(shown.tab) { 1 }, label = e.name,
 +                        count = if (shown.tab == 2 || shown.tab == 4) 0 else e.count, key = e.id
 +                    )
 +                }
@@ -42699,11 +43110,12 @@ index 0000000..c7f6d62
 +        if (page == OPTIONS && item.key in 1..5) return // the arrows, see the touch
 +        item.member?.let { chosen = it.key }
 +        if (page == TARGET) wentBack = item.back
++        if (item.back) backAt = now
 +        if (page == BAG && item.key in 1..4) pocket = item.key
 +        if (page == ITEMS && item.key != 0) {
 +            this.item = bagPage?.entries?.firstOrNull { it.id == item.key }
 +            note = emptyList()
-+        } else if (page == FIELD_BAG && item.key != 0) {
++        } else if (page == FIELD_BAG && item.key > 0) {
 +            this.item = shown.entries.firstOrNull { it.id == item.key }
 +        } else if (page == BAG) {
 +            this.item = null // the last one used: the game's page doesn't say which
@@ -42796,6 +43208,7 @@ index 0000000..c7f6d62
 +            page == DETAIL -> describe(canvas, 42f, 134f)
 +            page == FIELD_ITEM -> describe(canvas, 38f, 99f)
 +            page == FIELD_BAG -> beside(canvas)
++            page == FIELD -> moving = chosen(canvas) || moving
 +            page == SAVE -> save(canvas)
 +            page == TRAINER -> mine?.let { trainer(canvas, it) }
 +            page == DEX_LIST -> moving = sheets.drawDex(canvas) || moving
@@ -42834,6 +43247,11 @@ index 0000000..c7f6d62
 +            canvas.translate(slide * slide * 18f, 0f)
 +            if (pressed == i) canvas.scale(0.96f, 0.96f, b.centerX(), b.centerY())
 +            when {
++                page == FIELD && item.member != null -> plate(canvas, item.member, b, i == cursor)
++                page == FIELD_BAG && item.key < 0 -> {
++                    menu.pill(canvas, b, item.colour, item.colour == GOLDEN)
++                    emblem(canvas, item.icon, b.centerX(), b.centerY(), 5.8f, ColorUtils.blendARGB(item.colour, Color.BLACK, 0.12f))
++                }
 +                item.member != null -> {
 +                    moving = cards.paint(
 +                        canvas, item.member, b.left, b.top, CARD, pictureOf(item.member)?.bitmap,
@@ -42856,12 +43274,23 @@ index 0000000..c7f6d62
 +                page == DEX_LIST && item.key != 0 -> Unit // the list itself
 +                else -> button(canvas, item, i == cursor)
 +            }
-+            if (i == cursor) {
-+                box.set(b)
-+                box.inset(-2f, -2f)
-+                AlizeLook.cursor(canvas, box, if (item.member != null || (page == OPTIONS || page == TARGET) && item.key != 0) 13f else box.height() / 2)
-+            }
 +            canvas.restore()
++        }
++        // The gold goes from one to the next
++        items.getOrNull(cursor)?.let { item ->
++            val b = item.box
++            if (glideOn != page || since < 260L || AlizeLook.calm) glide.set(b)
++            glideOn = page
++            fun near(from: Float, to: Float) = if (abs(to - from) < 0.4f) to else from + (to - from) * 0.42f
++            glide.set(near(glide.left, b.left), near(glide.top, b.top), near(glide.right, b.right), near(glide.bottom, b.bottom))
++            if (glide != b) moving = true
++            val slide = 1f - ((since - cursor * 25f) / 170f).coerceIn(0f, 1f)
++            box.set(glide)
++            box.offset(slide * slide * 18f, 0f)
++            box.inset(-2f, -2f)
++            val square = item.member != null && page != FIELD || (page == OPTIONS || page == TARGET) && item.key != 0
++            AlizeLook.cursor(canvas, box, if (square) 13f else box.height() / 2)
++            if (page == FIELD || page == FIELD_BAG && item.key > 0) AlizeLook.star(canvas, box.left + 1f, box.top + 2f, 4.6f, 0xFFFFB03A.toInt(), -0.3f)
 +        }
 +        canvas.restore()
 +        if (moving) postInvalidateOnAnimation() else beat.next()
@@ -42906,7 +43335,13 @@ index 0000000..c7f6d62
 +    private fun beside(c: Canvas) {
 +        val left = LEFT + 133f
 +        val dark = 0xFF081828.toInt()
-+        glass(c, left, 62f, RIGHT, 176f)
++        AlizeLook.panel(c, left, 62f, RIGHT, 176f, 12f, sea = true)
++        // The pocket's name, and how much is in it
++        menu.write(
++            c, context.getString(TAB_NAMES.getOrElse(shown.tab) { R.string.alize_tab_items }), RIGHT - 2f, 48f, 13.4f, 100f,
++            0xFF061A40.toInt(), AlizeBattleMenu.GOLD, Paint.Align.RIGHT
++        )
++        hint(c, LEFT + 74f, 181f, "A", 0xFF2FA866.toInt(), R.string.alize_menu_choose)
 +        val it = item
 +        if (it == null) {
 +            if (shown.entries.isEmpty()) menu.write(
@@ -42916,9 +43351,12 @@ index 0000000..c7f6d62
 +            return
 +        }
 +        val room = RIGHT - left - 20f
-+        menu.write(c, it.name, left + 10f, 79f, 13.4f, room, dark, AlizeBattleMenu.GOLD)
-+        if (it.count > 0 && shown.tab != 2 && shown.tab != 4) {
-+            menu.write(c, context.getString(R.string.alize_page_owned, it.count), left + 10f, 92f, 9.4f, room, dark, 0xFFDCE8F4.toInt())
++        medal(c, left + 21f, 80f, 12.6f, TAB_COLOURS.getOrElse(shown.tab) { BLUE })
++        emblem(c, TAB_ICONS.getOrElse(shown.tab) { 1 }, left + 21f, 80f, 6.4f, TAB_COLOURS.getOrElse(shown.tab) { BLUE })
++        val counted = it.count > 0 && shown.tab != 2 && shown.tab != 4
++        menu.write(c, it.name, left + 38f, if (counted) 79f else 84f, 12.6f, room - 28f, dark, AlizeBattleMenu.GOLD)
++        if (counted) {
++            menu.write(c, context.getString(R.string.alize_page_owned, it.count), left + 38f, 91f, 9.2f, room - 28f, dark, 0xFFDCE8F4.toInt())
 +        }
 +        menu.round(c, left + 10f, 96.5f, room, 1f, 0.5f, 0x60FFFFFF)
 +        var size = 10.8f
@@ -42938,6 +43376,155 @@ index 0000000..c7f6d62
 +            )
 +        }
 +    }
++
++    private val glide = RectF()
++    private var glideOn = NONE
++
++    /** What an item is called, for what the chosen one holds. */
++    var itemName: (Int) -> String = { "" }
++
++    /** A round stand in this [colour], ringed with white. */
++    private fun medal(c: Canvas, x: Float, y: Float, r: Float, colour: Int) {
++        menu.oval(c, x, y + 1.4f, r + 1.8f, r + 1.8f, 0x90020A1C.toInt())
++        menu.oval(c, x, y, r + 1.8f, r + 1.8f, 0xFF061A40.toInt())
++        menu.oval(c, x, y, r + 0.9f, r + 0.9f, Color.WHITE)
++        paint.style = Paint.Style.FILL
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, y - r, 0f, y + r, ColorUtils.blendARGB(colour, Color.WHITE, 0.45f), ColorUtils.blendARGB(colour, Color.BLACK, 0.3f), Shader.TileMode.CLAMP
++        )
++        c.drawCircle(x, y, r, paint)
++        paint.shader = null
++        menu.oval(c, x, y - r * 0.45f, r * 0.72f, r * 0.4f, 0x30FFFFFF)
++    }
++
++    private fun hint(c: Canvas, x: Float, y: Float, letter: String, colour: Int, name: Int) {
++        box.set(x, y, x + 66f, y + 17f)
++        AlizeLook.panel(c, box.left, box.top, box.right, box.bottom, 8.5f)
++        menu.oval(c, x + 11f, y + 8.5f, 6.2f, 6.2f, Color.WHITE)
++        menu.oval(c, x + 11f, y + 8.5f, 5.4f, 5.4f, colour)
++        menu.write(c, letter, x + 11f, y + 11.5f, 8.4f, 9f, 0, align = Paint.Align.CENTER)
++        menu.write(c, context.getString(name), x + 21f, y + 12.1f, 10f, 39f, 0xFF081828.toInt())
++    }
++
++    private fun lifeColour(share: Float) =
++        if (share > 0.5f) 0xFF3EDC72.toInt() else if (share > 0.2f) 0xFFFFC83C.toInt() else 0xFFFF5A4C.toInt()
++
++    private fun life(c: Canvas, x: Float, y: Float, w: Float, h: Float, share: Float) {
++        menu.round(c, x, y, w, h, h / 2, 0xD0061428.toInt())
++        if (share > 0f) menu.round(c, x + 0.8f, y + 0.8f, (w - 1.6f) * share.coerceIn(0.03f, 1f), h - 1.6f, h / 2 - 0.8f, lifeColour(share))
++    }
++
++    private fun face(c: Canvas, m: AlizeBattleMenu.Member, x: Float, y: Float, large: Float) {
++        if (cards.sprite(c, m, x, y, large)) return
++        val p = pictureOf(m)
++        if (p != null) {
++            val s = large * 0.82f
++            box.set(x - p.bounds.width() * s / 2f, y - p.bounds.height() * s / 2f, x + p.bounds.width() * s / 2f, y + p.bounds.height() * s / 2f)
++            c.drawBitmap(p.bitmap, p.bounds, box, picturePaint)
++        } else {
++            menu.typeIcon(c, (menu.typesOf(m).firstOrNull() ?: 1) - 1, x, y, 7f * large, Color.WHITE)
++        }
++    }
++
++    /** One of the team, in its type's colour: its face ahead of the plate. */
++    private fun plate(c: Canvas, m: AlizeBattleMenu.Member, b: RectF, on: Boolean) {
++        val colour = AlizeBattleMenu.typeColour(menu.typesOf(m).firstOrNull() ?: 1)
++        val out = m.hp == 0
++        val base = if (out) 0xFF5A6678.toInt() else colour
++        menu.pill(c, b, base, on)
++        val dark = ColorUtils.blendARGB(base, 0xFF04102A.toInt(), 0.72f)
++        val x = b.left + 14f
++        medal(c, x, b.centerY(), 10.4f, ColorUtils.blendARGB(base, 0xFF0A2C68.toInt(), 0.35f))
++        face(c, m, x, b.centerY() - 1f, 0.82f)
++        val left = b.left + 29f
++        val right = b.right - 9f
++        menu.write(c, m.name, left, b.top + 10.6f, 10.4f, right - left - 28f, dark)
++        menu.write(c, menu.levelText(m.level), right, b.top + 10.2f, 8.6f, 27f, dark, align = Paint.Align.RIGHT)
++        val share = m.hp.toFloat() / m.maxHp.coerceAtLeast(1)
++        life(c, left, b.top + 13.4f, 60f, 4.4f, share)
++        menu.write(c, "${m.hp}/${m.maxHp}", right, b.top + 18.4f, 7.4f, right - left - 63f, dark, align = Paint.Align.RIGHT)
++    }
++
++    /** At the left of the team, all about the one the cursor is on. */
++    private fun chosen(c: Canvas): Boolean {
++        hint(c, LEFT + 74f, 181f, "A", 0xFF2FA866.toInt(), R.string.alize_menu_choose)
++        val m = items.getOrNull(cursor)?.member ?: team.firstOrNull { it.key == about } ?: team.firstOrNull() ?: return false
++        if (about != m.key) {
++            about = m.key
++            aboutAt = SystemClock.uptimeMillis()
++        }
++        val t = ((SystemClock.uptimeMillis() - aboutAt) / 180f).coerceIn(0f, 1f)
++        val come = 1f - (1f - t) * (1f - t)
++        val end = 200f
++        AlizeLook.panel(c, LEFT, 36f, end, 177f, 13f, sea = true)
++        c.save()
++        c.translate((1f - come) * -6f, 0f)
++        val types = menu.typesOf(m).distinct()
++        medal(c, LEFT + 25f, 61f, 18.4f, AlizeBattleMenu.typeColour(types.firstOrNull() ?: 1))
++        face(c, m, LEFT + 25f, 59f - 2.5f * kotlin.math.sin(come * Math.PI).toFloat(), 1.5f)
++        val x = LEFT + 49f
++        val room = end - 9f - x
++        menu.write(c, m.name, x, 52f, 12.4f, room, DARK, AlizeBattleMenu.GOLD)
++        val w = menu.write(c, menu.levelText(m.level), x, 63.6f, 9.6f, 40f, DARK)
++        if (m.form and 4 == 0) {
++            val she = m.form and 2 != 0
++            menu.write(c, if (she) "♀" else "♂", x + w + 6f, 63.8f, 10.4f, 12f, DARK, if (she) 0xFFFF9DB8.toInt() else 0xFF8FD0FF.toInt())
++        }
++        types.take(2).forEachIndexed { i, type ->
++            box.set(x + i * 34f, 68f, x + i * 34f + 32f, 78.6f)
++            menu.pill(c, box, AlizeBattleMenu.typeColour(type), false)
++            menu.write(
++                c, menu.typeName(type), box.centerX(), 76f, 7.2f, 25f, ColorUtils.blendARGB(AlizeBattleMenu.typeColour(type), Color.BLACK, 0.62f),
++                align = Paint.Align.CENTER
++            )
++        }
++        val share = m.hp.toFloat() / m.maxHp.coerceAtLeast(1)
++        life(c, LEFT + 9f, 85f, 66f, 5.4f, share)
++        menu.write(c, "${m.hp}/${m.maxHp}", end - 9f, 90.8f, 8.8f, 42f, DARK, align = Paint.Align.RIGHT)
++        menu.expShare(m)?.let {
++            menu.round(c, LEFT + 9f, 91.8f, 66f, 2.4f, 1.2f, 0xB0061428.toInt())
++            menu.round(c, LEFT + 9.4f, 92.2f, 65.2f * it.coerceIn(0.02f, 1f), 1.6f, 0.8f, 0xFF4FC3FF.toInt())
++        }
++        // Its nature's ability and what it holds
++        val d = m.details
++        val ability = AlizeDex.abilities.getOrElse(d?.getOrNull(6) ?: 0) { "" }
++        val holds = itemName(d?.getOrNull(5) ?: 0)
++        val lines = listOf(ability to 0xFFFFE9A8.toInt(), holds.ifEmpty { context.getString(R.string.alize_no_item) } to
++            (if (holds.isEmpty()) 0xFFA8BCD0.toInt() else Color.WHITE))
++        lines.forEachIndexed { i, (words, colour) ->
++            val y = 97.6f + i * 11.6f
++            menu.round(c, LEFT + 8f, y, end - LEFT - 16f, 10.2f, 3f, if (i == 0) 0x30FFFFFF else 0x1CFFFFFF)
++            AlizeLook.jewel(c, LEFT + 14f, y + 5.1f, 2.8f, if (i == 0) 0xFFE0559E.toInt() else 0xFF3AD0B8.toInt())
++            menu.write(c, words, LEFT + 21f, y + 8.2f, 8.6f, end - LEFT - 34f, DARK, colour)
++        }
++        // Its moves, in their types' colours
++        for (i in 0 until 4) {
++            val y = 122.4f + i * 13f
++            box.set(LEFT + 8f, y, end - 8f, y + 11.2f)
++            val move = m.moves.getOrNull(i)?.takeIf { it.id != 0 }
++            if (move == null) {
++                menu.round(c, box.left, box.top, box.width(), box.height(), 3f, 0x16FFFFFF)
++                continue
++            }
++            val type = menu.typeOf(move.id)
++            val colour = AlizeBattleMenu.typeColour(type)
++            menu.pill(c, box, colour, false)
++            val dark = ColorUtils.blendARGB(colour, Color.BLACK, 0.62f)
++            menu.typeIcon(c, type - 1, LEFT + 17f, y + 5.6f, 3.4f, Color.WHITE)
++            menu.write(c, menu.moveName(move.id), LEFT + 24f, y + 8.6f, 8.2f, end - LEFT - 62f, dark)
++            menu.write(c, "PP ${move.pp}", end - 14f, y + 8.4f, 7f, 26f, dark, align = Paint.Align.RIGHT)
++        }
++        c.restore()
++        return t < 1f
++    }
++
++    private var about = 0L
++    private var aboutAt = 0L
++
++    /** When its way back was last chosen. */
++    var backAt = 0L
++        private set
 +
 +    private var mine: AlizeSave? = null
 +
@@ -43085,8 +43672,17 @@ index 0000000..c7f6d62
 +        val s = b.height() * 0.27f
 +        val x = b.left + b.height() / 2 + 2f
 +        val y = b.centerY()
-+        val cut = ColorUtils.blendARGB(item.colour, Color.BLACK, 0.12f)
-+        when (item.icon) {
++        emblem(c, item.icon, x, y, s, ColorUtils.blendARGB(item.colour, Color.BLACK, 0.12f))
++        val at = x + s + 6f
++        val end = if (item.count > 0) 27f else 9f
++        menu.write(c, name, at, y + (if (small) 3.6f else 4.6f), if (small) 10.2f else 13f, b.right - end - at, dark)
++        if (item.count > 0) {
++            menu.write(c, "×${item.count}", b.right - 9f, y + (if (small) 3.4f else 4.2f), if (small) 9f else 10f, 24f, dark, align = Paint.Align.RIGHT)
++        }
++    }
++
++    private fun emblem(c: Canvas, icon: Int, x: Float, y: Float, s: Float, cut: Int) {
++        when (icon) {
 +            4 -> { // a bottle
 +                menu.round(c, x - s * 0.36f, y - s * 1.05f, s * 0.72f, s * 0.5f, s * 0.12f, Color.WHITE)
 +                menu.round(c, x - s * 0.72f, y - s * 0.5f, s * 1.44f, s * 1.5f, s * 0.36f, Color.WHITE)
@@ -43102,13 +43698,24 @@ index 0000000..c7f6d62
 +                menu.oval(c, x, y + s * 0.34f, s * 0.7f, s * 0.7f, Color.WHITE)
 +            }
 +            7 -> menu.commandIcon(c, 0, x, y, s, cut)
-+            else -> menu.commandIcon(c, item.icon, x, y, s, cut)
-+        }
-+        val at = x + s + 6f
-+        val end = if (item.count > 0) 27f else 9f
-+        menu.write(c, name, at, y + (if (small) 3.6f else 4.6f), if (small) 10.2f else 13f, b.right - end - at, dark)
-+        if (item.count > 0) {
-+            menu.write(c, "×${item.count}", b.right - 9f, y + (if (small) 3.4f else 4.2f), if (small) 9f else 10f, 24f, dark, align = Paint.Align.RIGHT)
++            8 -> { // a machine: a disc
++                menu.oval(c, x, y, s * 1.02f, s * 1.02f, Color.WHITE)
++                menu.oval(c, x, y, s * 0.42f, s * 0.42f, cut)
++                menu.oval(c, x, y, s * 0.18f, s * 0.18f, Color.WHITE)
++            }
++            9 -> { // a berry and its leaves
++                menu.oval(c, x, y + s * 0.26f, s * 0.8f, s * 0.76f, Color.WHITE)
++                menu.poly(c, floatArrayOf(0f, -0.5f, -0.75f, -1.05f, -0.1f, -0.95f, 0.2f, -1.2f, 0.75f, -0.95f), x, y, s, Color.WHITE)
++                menu.oval(c, x - s * 0.26f, y + s * 0.1f, s * 0.14f, s * 0.2f, cut)
++                menu.oval(c, x + s * 0.22f, y + s * 0.42f, s * 0.14f, s * 0.2f, cut)
++            }
++            10 -> { // a key
++                menu.ring(c, x - s * 0.5f, y, s * 0.44f, s * 0.28f, Color.WHITE)
++                menu.round(c, x - s * 0.1f, y - s * 0.14f, s * 1.15f, s * 0.28f, 0f, Color.WHITE)
++                menu.round(c, x + s * 0.44f, y, s * 0.2f, s * 0.5f, 0f, Color.WHITE)
++                menu.round(c, x + s * 0.82f, y, s * 0.22f, s * 0.62f, 0f, Color.WHITE)
++            }
++            else -> menu.commandIcon(c, icon, x, y, s, cut)
 +        }
 +    }
 +
@@ -43184,6 +43791,8 @@ index 0000000..c7f6d62
 +            R.string.alize_page_use, R.string.alize_page_give, R.string.alize_page_toss, R.string.alize_hd_back
 +        )
 +        private val TAB_X = floatArrayOf(15f, 46f, 78f, 109f, 140f)
++        private val TAB_ICONS = intArrayOf(1, 4, 8, 9, 10)
++        private val TAB_COLOURS = intArrayOf(BLUE, GREEN, 0xFF8A5BE0.toInt(), 0xFFE0559E.toInt(), 0xFFF06A3E.toInt())
 +        private val TAB_NAMES = intArrayOf(
 +            R.string.alize_tab_items, R.string.alize_tab_medicine, R.string.alize_tab_machines,
 +            R.string.alize_tab_berries, R.string.alize_tab_key
@@ -45534,10 +46143,10 @@ index 0000000..1606d29
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..f5a6f91
+index 0000000..4d4bebc
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1519 @@
+@@ -0,0 +1,1542 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -45617,6 +46226,9 @@ index 0000000..f5a6f91
 +        if (now == AlizePages.NONE) {
 +            hideFor(SWAP_MS)
 +            settle()
++            val top = cover == AlizePages.FIELD || cover == AlizePages.FIELD_BAG || cover == AlizePages.DEX ||
++                cover == AlizePages.TRAINER || cover == AlizePages.OPTIONS
++            if (top && veiledAt != 0L && SystemClock.uptimeMillis() - maxOf(backAt, pages.backAt) < 1500L) card.back()
 +        }
 +        cover = now
 +        coverAt = SystemClock.uptimeMillis()
@@ -45677,6 +46289,16 @@ index 0000000..f5a6f91
 +        places = emptyList()
 +        visibility = View.GONE
 +    }
++    private val card = AlizeCard(parent.context, menu, parent.findViewById<View>(R.id.surface_input_overlay) as? InputOverlay)
++    private var backAt = 0L // B was last pressed
++
++    /** Where the X menu's button of the last page is, in the pixels of the game's view. */
++    private fun cardPlace() = dock.lastPlace()?.also {
++        val middle = dock.pivotX
++        it.set(middle + (it.left - middle) * dock.scaleX, it.top, middle + (it.right - middle) * dock.scaleX, it.bottom)
++        it.offset(dock.x - surface.left, dock.y - surface.top)
++    }
++
 +    private var veiledAt = 0L // since when it is there, 0 when it isn't
 +    private var veilUntil = 0L // not before that
 +    private var settling = false // until it is known what the game shows, not only for a time
@@ -45705,6 +46327,7 @@ index 0000000..f5a6f91
 +    private fun lift() {
 +        veiledAt = 0L
 +        settling = false
++        card.close(if (card.returning && dockOpen && dock.ready) cardPlace() else null)
 +        curtain.removeCallbacks(liftCurtain)
 +        curtain.animate().alpha(0f).setDuration(150L).withEndAction {
 +            if (veiledAt == 0L) curtain.visibility = View.GONE
@@ -45728,7 +46351,8 @@ index 0000000..f5a6f91
 +        if (!settling) return
 +        // The X menu is still there for a moment after a choice in it
 +        val leaving = dockOpen && dock.leaving && time - chosenAt < 1500L
-+        val arrived = pageShown || menu.inBattle || (now.nav && !pagesOpen) || (now.menu && !leaving) ||
++        val arrived = pageShown || menu.inBattle || (now.nav && !pagesOpen) ||
++            (now.menu && !leaving && (!card.returning || dock.ready)) ||
 +            now.own != null || now.foe != null
 +        val still = pagesOpen && now.busy && !now.dark && !now.black
 +        stillSince = if (!still) 0L else if (stillSince == 0L) time else stillSince
@@ -46181,6 +46805,7 @@ index 0000000..f5a6f91
 +        tapGame(x, y)
 +        chosenAt = SystemClock.uptimeMillis()
 +        settle()
++        if (veiledAt != 0L) dock.last()?.let { e -> cardPlace()?.let { card.open(e, it) } }
 +        // Nothing came of it: the game's own menu, with both screens
 +        dock.postDelayed({ if (dockOpen && dock.leaving) showPages(false) }, 2600L)
 +    }
@@ -46355,6 +46980,8 @@ index 0000000..f5a6f91
 +        parent.addView(pages, ViewGroup.LayoutParams(1, 1))
 +        dock.visibility = View.GONE
 +        parent.addView(dock, ViewGroup.LayoutParams(1, 1))
++        parent.addView(card, ViewGroup.LayoutParams(1, 1))
++        pages.itemName = bag::nameOf
 +        select.visibility = View.GONE
 +        parent.addView(select, ViewGroup.LayoutParams(1, 1))
 +        parent.addView(button, ViewGroup.LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)))
@@ -46367,6 +46994,7 @@ index 0000000..f5a6f91
 +        plates.run(false)
 +        parent.removeView(texts)
 +        parent.removeView(dock)
++        parent.removeView(card)
 +        parent.removeView(select)
 +        parent.removeView(pages)
 +        parent.removeView(frame)
@@ -46490,6 +47118,7 @@ index 0000000..f5a6f91
 +    /** The pad's buttons, first for the battle menu while it is up. */
 +    private fun menuTakes(button: Int, down: Boolean): Boolean {
 +        if (down) plates.hurry()
++        if (down && button == NativeLibrary.ButtonType.BUTTON_B) backAt = SystemClock.uptimeMillis()
 +        title?.let {
 +            if (down) {
 +                if (held.add(button)) it.onButton(button)
@@ -46707,6 +47336,9 @@ index 0000000..f5a6f91
 +        resize(curtain, w, h)
 +        curtain.x = surface.left.toFloat()
 +        curtain.y = surface.top.toFloat()
++        resize(card, w, h)
++        card.x = curtain.x
++        card.y = curtain.y
 +        title?.let {
 +            resize(it, w, h)
 +            it.x = surface.left.toFloat()
@@ -47509,10 +48141,10 @@ index 0000000..425bf25
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
 new file mode 100644
-index 0000000..c1e6c93
+index 0000000..df79426
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,274 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -47566,6 +48198,8 @@ index 0000000..c1e6c93
 +        val national = AlizeDex.nationalOf(sel)
 +        val name = if (state > 1) AlizeDex.species.getOrElse(national) { "" } else "?????"
 +
++        AlizeLook.panel(c, 176f, 23f, 349f, 206f, 13f, sea = true)
++        AlizeLook.panel(c, 60f, 158.5f, 168f, 209.5f, 11f)
 +        // The list, fading at its ends
 +        c.save()
 +        c.clipRect(LIST_LEFT - 8f, LIST_TOP, LIST_RIGHT + 10f, LIST_BOTTOM)
@@ -47671,7 +48305,7 @@ index 0000000..c1e6c93
 +        }
 +
 +        // What it can do: five statistics, with what its nature changes
-+        glass(c, 176f, 22f, 344f, 105f)
++        AlizeLook.panel(c, 176f, 22f, 344f, 105f, 12f, sea = true)
 +        val hp = m.hp.toFloat() / m.maxHp.coerceAtLeast(1)
 +        menu.write(c, context.getString(R.string.alize_stat_hp), 185f, 36f, 10.4f, 30f, DARK)
 +        menu.round(c, 212f, 28.4f, 74f, 7f, 3.5f, 0x90081828.toInt())
