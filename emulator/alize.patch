@@ -12,19 +12,21 @@ index 194b968..8341e6a 100644
          targetSdk = 37
          versionCode = autoVersion
 diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
-index 3927a80..9fafa8e 100644
+index 3927a80..aff9522 100644
 --- a/src/android/app/src/main/AndroidManifest.xml
 +++ b/src/android/app/src/main/AndroidManifest.xml
-@@ -27,6 +27,8 @@
+@@ -27,6 +27,10 @@
  
      <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
      <uses-permission android:name="android.permission.INTERNET" />
++    <!-- Android 17: playing with a phone on the same Wi-Fi has to be allowed (AlizeRooms) -->
++    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 +    <!-- Alizé: the in-game QR scanner; asked for only when the game opens the camera. -->
 +    <uses-permission android:name="android.permission.CAMERA" />
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-@@ -79,6 +81,16 @@
+@@ -79,6 +83,16 @@
  
          </activity>
  
@@ -37147,6 +37149,281 @@ index 380e5cf..2f1c763 100644
              .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, input)
  
      override fun parseResult(resultCode: Int, intent: Intent?): Intent? = intent
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/dialogs/NetPlayDialog.kt b/src/android/app/src/main/java/org/citra/citra_emu/dialogs/NetPlayDialog.kt
+index 8c8f6c0..e4e61fc 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/dialogs/NetPlayDialog.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/dialogs/NetPlayDialog.kt
+@@ -26,15 +26,15 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder
+ import org.citra.citra_emu.CitraApplication
+ import org.citra.citra_emu.R
+-import org.citra.citra_emu.databinding.DialogMultiplayerConnectBinding
++import org.citra.citra_emu.databinding.DialogAlizeRoomBinding
+ import org.citra.citra_emu.databinding.DialogMultiplayerLobbyBinding
+ import org.citra.citra_emu.databinding.DialogMultiplayerRoomBinding
+ import org.citra.citra_emu.databinding.ItemBanListBinding
+ import org.citra.citra_emu.databinding.ItemButtonNetplayBinding
+ import org.citra.citra_emu.databinding.ItemTextNetplayBinding
+ import org.citra.citra_emu.dialogs.ChatDialog
++import org.citra.citra_emu.utils.AlizeRooms
+ import org.citra.citra_emu.utils.CompatUtils
+-import org.citra.citra_emu.utils.GameHelper
+ import org.citra.citra_emu.utils.NetPlayManager
+ 
+ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+@@ -43,7 +43,7 @@ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+     data class PreferredGame(val name: String, val id: Long) {
+         override fun toString(): String = name
+     }
+-    private val preferredGameList: MutableList<PreferredGame> = mutableListOf()
++    private val preferredGameList: MutableList<PreferredGame> = mutableListOf(PreferredGame("%none%", -1))
+     private var selectedPreferredGame = 0
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+@@ -82,47 +82,155 @@ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+                 }
+ 
+             else -> {
+-                DialogMultiplayerConnectBinding.inflate(layoutInflater).apply {
++                room = DialogAlizeRoomBinding.inflate(layoutInflater).apply {
+                     setContentView(root)
+-                    // Prepare the game list in case a user tries to create a room
+-
+-                    preferredGameList.add(PreferredGame("%none%", -1))
+-
+-                    for (game in GameHelper.cachedGameList) {
+-                        val gameName = game.title
+-                        val gameId = game.titleId
+-
+-                        if (preferredGameList.none { it.id == gameId }) {
+-                            preferredGameList.add(PreferredGame(gameName, gameId))
++                    name.setText(NetPlayManager.getUsername())
++                    create.setOnClickListener { together(true) }
++                    join.setOnClickListener { together(false) }
++                    byHand.setOnClickListener {
++                        if (!keepName()) return@setOnClickListener
++                        whenAllowed {
++                            showNetPlayInputDialog(false)
++                            dismiss()
+                         }
+                     }
+-
+-                    btnCreate.setOnClickListener {
+-                        showNetPlayInputDialog(true)
++                    online.setOnClickListener {
++                        if (!keepName()) return@setOnClickListener
++                        LobbyBrowser(context).show()
+                         dismiss()
+                     }
+-                    btnJoin.setOnClickListener {
+-                        showNetPlayInputDialog(false)
+-                        dismiss()
++                }
++            }
++        }
++    }
++
++    private var room: DialogAlizeRoomBinding? = null
++    private val main = Handler(Looper.getMainLooper())
++    private var refusedOnce = false
++
++    private fun say(text: Int, working: Boolean = false) {
++        val r = room ?: return
++        r.status.visibility = View.VISIBLE
++        r.status.setText(text)
++        r.progress.visibility = if (working) View.VISIBLE else View.GONE
++        r.create.isEnabled = !working
++        r.join.isEnabled = !working
++    }
++
++    private fun keepName(): Boolean {
++        val name = room?.name?.text?.toString()?.trim().orEmpty()
++        if (!AlizeRooms.valid(name)) {
++            say(R.string.alize_room_name_bad)
++            return false
++        }
++        AlizeRooms.rename(context, name)
++        return true
++    }
++
++    /** Runs [then] once the phone lets the app talk to those around; Android 17 asks the player. */
++    private fun whenAllowed(then: () -> Unit) {
++        if (AlizeRooms.allowed(context)) {
++            then()
++            return
++        }
++        val activity = CompatUtils.findActivity(context)
++        say(R.string.alize_room_allow)
++        if (refusedOnce) { // Android doesn't ask a third time: its own page for the app
++            activity.startActivity(
++                android.content.Intent(
++                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
++                    android.net.Uri.fromParts("package", activity.packageName, null)
++                )
++            )
++        } else {
++            AlizeRooms.ask(activity)
++        }
++        refusedOnce = true
++        val until = android.os.SystemClock.uptimeMillis() + 120_000L
++        main.removeCallbacksAndMessages(null)
++        main.postDelayed(
++            object : Runnable {
++                override fun run() {
++                    if (!isShowing) return
++                    if (AlizeRooms.allowed(context)) {
++                        then()
++                    } else if (android.os.SystemClock.uptimeMillis() < until) {
++                        main.postDelayed(this, 300L)
+                     }
+-                    btnLobbyBrowser.setOnClickListener {
+-                        if (!NetPlayManager.isUsernameValid()) {
+-                            Toast.makeText(
+-                                it.context,
+-                                it.context.getString(R.string.username_invalid),
+-                                Toast.LENGTH_LONG
+-                            ).show()
+-                            return@setOnClickListener
+-                        }
++                }
++            },
++            300L
++        )
++    }
+ 
+-                        LobbyBrowser(context).show()
+-                        dismiss()
++    private fun together(create: Boolean) {
++        if (!keepName()) return
++        whenAllowed {
++            room?.found?.removeAllViews()
++            say(if (create) R.string.alize_room_creating else R.string.alize_room_searching, true)
++            val name = NetPlayManager.getUsername()
++            Thread {
++                if (create) {
++                    val result = AlizeRooms.create(name)
++                    main.post { done(result) }
++                } else {
++                    val rooms = AlizeRooms.find()
++                    main.post {
++                        when (rooms.size) {
++                            0 -> say(R.string.alize_room_nobody)
++                            1 -> enter(rooms[0])
++                            else -> choose(rooms)
++                        }
+                     }
+                 }
+-            }
++            }.start()
++        }
++    }
++
++    private fun choose(rooms: List<AlizeRooms.Room>) {
++        say(R.string.alize_room_which)
++        val list = room?.found ?: return
++        rooms.forEach { one ->
++            list.addView(
++                com.google.android.material.button.MaterialButton(context).apply {
++                    text = one.owner
++                    setOnClickListener { enter(one) }
++                }
++            )
+         }
+     }
+ 
++    private fun enter(one: AlizeRooms.Room) {
++        room?.found?.removeAllViews()
++        say(R.string.alize_room_joining, true)
++        val name = NetPlayManager.getUsername()
++        Thread {
++            val result = AlizeRooms.join(one.address, one.port, name)
++            main.post { done(result) }
++        }.start()
++    }
++
++    private fun done(result: Int) {
++        if (result == NetPlayManager.NetPlayStatus.NO_ERROR) {
++            if (!isShowing) return
++            dismiss()
++            NetPlayDialog(CompatUtils.findActivity(context)).show() // who is there
++            return
++        }
++        say(why(result))
++    }
++
++    private fun why(result: Int) = when (result) {
++        NetPlayManager.NetPlayStatus.CONSOLE_ID_COLLISION -> R.string.alize_room_same_console
++        NetPlayManager.NetPlayStatus.WRONG_VERSION -> R.string.alize_room_version
++        NetPlayManager.NetPlayStatus.WRONG_PASSWORD -> R.string.multiplayer_wrong_password
++        NetPlayManager.NetPlayStatus.ROOM_IS_FULL -> R.string.multiplayer_room_is_full
++        NetPlayManager.NetPlayStatus.NAME_COLLISION -> R.string.alize_room_name_bad
++        NetPlayManager.NetPlayStatus.CREATE_ROOM_ERROR -> R.string.multiplayer_create_room_error
++        NetPlayManager.NetPlayStatus.ALREADY_IN_ROOM -> R.string.multiplayer_already_in_room
++        else -> R.string.alize_room_unreachable
++    }
++
+     data class NetPlayItems(val option: Int, val name: String, val type: Int, val id: Int = 0) {
+         companion object {
+             const val MULTIPLAYER_ROOM_TEXT = 1
+@@ -233,6 +341,13 @@ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+                         NetPlayItems.TYPE_TEXT
+                     )
+                 )
++                val hint = when {
++                    infos.size > 2 -> context.getString(R.string.alize_room_ready)
++                    NetPlayManager.netPlayIsHostedRoom() ->
++                        context.getString(R.string.alize_room_wait, AlizeRooms.address() ?: "?")
++                    else -> null
++                }
++                hint?.let { netPlayItems.add(NetPlayItems(0, it, NetPlayItems.TYPE_TEXT)) }
+                 netPlayItems.add(
+                     NetPlayItems(
+                         NetPlayItems.MULTIPLAYER_SEPARATOR,
+@@ -423,13 +538,13 @@ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+                 return@setOnClickListener
+             }
+ 
+-            if (ipAddress.length < 7 || username.length < 5) {
++            if (ipAddress.length < 7 || username.length < 4) {
+                 Toast.makeText(activity, R.string.multiplayer_input_invalid, Toast.LENGTH_LONG)
+                     .show()
+                 binding.btnConfirm.isEnabled = true
+                 binding.btnConfirm.text = activity.getString(R.string.original_button_text)
+             } else {
+-                Handler(Looper.getMainLooper()).post {
++                Thread {
+                     val result = if (isCreateRoom) {
+                         NetPlayManager.netPlayCreateRoom(
+                             ipAddress,
+@@ -442,9 +557,10 @@ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+                             maxPlayers
+                         )
+                     } else {
+-                        NetPlayManager.netPlayJoinRoom(ipAddress, port, username, password)
++                        AlizeRooms.join(ipAddress.trim(), port, username, password)
+                     }
+ 
++                    Handler(Looper.getMainLooper()).post {
+                     if (result == 0) {
+                         NetPlayManager.setRoomPort(activity, portStr)
+                         if (!isCreateRoom) NetPlayManager.setRoomAddress(activity, ipAddress)
+@@ -461,13 +577,14 @@ class NetPlayDialog(context: Context) : BottomSheetDialog(context) {
+                     } else {
+                         Toast.makeText(
+                             activity,
+-                            R.string.multiplayer_could_not_connect,
++                            why(result),
+                             Toast.LENGTH_LONG
+                         ).show()
+                         binding.btnConfirm.isEnabled = true
+                         binding.btnConfirm.text = activity.getString(R.string.original_button_text)
+                     }
+-                }
++                    }
++                }.start()
+             }
+         }
+ 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/display/ScreenAdjustmentUtil.kt b/src/android/app/src/main/java/org/citra/citra_emu/display/ScreenAdjustmentUtil.kt
 index c7fb0d3..16238ef 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/display/ScreenAdjustmentUtil.kt
@@ -50147,6 +50424,217 @@ index 0000000..803d1bb
 +        ""
 +    }
 +}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt
+new file mode 100644
+index 0000000..7a103a0
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt
+@@ -0,0 +1,205 @@
++// Copyright 2026 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.utils
++
++import android.app.Activity
++import android.content.Context
++import android.content.pm.PackageManager
++import android.os.Build
++import android.os.SystemClock
++import android.provider.Settings
++import androidx.preference.PreferenceManager
++import java.net.DatagramPacket
++import java.net.DatagramSocket
++import java.net.Inet4Address
++import java.net.InetAddress
++import java.net.InetSocketAddress
++import java.net.NetworkInterface
++import java.net.SocketTimeoutException
++import kotlin.concurrent.thread
++import kotlin.random.Random
++import org.citra.citra_emu.utils.NetPlayManager.NetPlayStatus
++
++/**
++ * Playing together without an address to type: the phone with the room answers those that ask on the
++ * same network, and the other one asks everywhere on it.
++ */
++object AlizeRooms {
++    private const val PORT = 24872
++    private const val ASK_PORT = 24880
++    private const val QUESTION = "ALIZE-ROOM?"
++    private const val ANSWER = "ALIZE-ROOM!"
++    private const val LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
++    private const val PREF_NAME = "alize_room_name"
++    private val NAME = Regex("^[a-zA-Z0-9._\\- ]{4,20}$")
++
++    data class Room(val address: String, val port: Int, val owner: String)
++
++    /** While a room is being made or joined, its refusals are shown by the window that asked. */
++    @Volatile var busy = false
++        private set
++
++    // From Android 17 on, an app has to be allowed to talk to the phones around
++    fun allowed(context: Context) = Build.VERSION.SDK_INT < 37 ||
++        context.checkSelfPermission(LOCAL) == PackageManager.PERMISSION_GRANTED
++
++    fun ask(activity: Activity) = activity.requestPermissions(arrayOf(LOCAL), 0xA117)
++
++    fun valid(name: String) = name.matches(NAME)
++
++    /** The player's name in rooms: never the same on two phones, which a room refuses. */
++    fun name(context: Context): String {
++        val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
++        prefs.getString(PREF_NAME, null)?.takeIf(::valid)?.let { return it }
++        val phone = try {
++            Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
++        } catch (e: Exception) {
++            null
++        } ?: Build.MODEL.orEmpty()
++        val clean = java.text.Normalizer.normalize(phone, java.text.Normalizer.Form.NFD)
++            .replace(Regex("[^a-zA-Z0-9 ]"), "").trim().take(16).trim().ifEmpty { "Alize" }
++        return "$clean ${Random.nextInt(100, 1000)}".also { rename(context, it) }
++    }
++
++    fun rename(context: Context, name: String) {
++        PreferenceManager.getDefaultSharedPreferences(context.applicationContext).edit()
++            .putString(PREF_NAME, name).apply()
++    }
++
++    /** This phone's addresses on its Wi-Fi, its hotspot or a cable; not the ones of the mobile network. */
++    private fun mine(): List<Inet4Address> = try {
++        NetworkInterface.getNetworkInterfaces().asSequence().filter { net ->
++            net.isUp && !net.isLoopback && !net.isPointToPoint &&
++                OUTSIDE.none { net.name.startsWith(it) }
++        }.flatMap { it.inetAddresses.asSequence() }.filterIsInstance<Inet4Address>()
++            .filter { it.isSiteLocalAddress }.toList()
++    } catch (e: Exception) {
++        Log.warning("[AlizeRooms] ${e.message}")
++        emptyList()
++    }
++
++    private val OUTSIDE = arrayOf("rmnet", "ccmni", "pdp", "tun", "ppp", "dummy", "v4-", "clat")
++
++    fun address(): String? = mine().firstOrNull()?.hostAddress
++
++    /** On a thread of its own: 0 or why not. */
++    fun create(name: String): Int = quietly {
++        var result = NetPlayStatus.CREATE_ROOM_ERROR
++        for (port in PORT until PORT + 5) { // another app, or a room that is still closing, may have it
++            result = NetPlayManager.netPlayCreateRoom("", port, name, "", 0L, "", name.take(20), 8)
++            if (result == NetPlayStatus.NO_ERROR) answer(port, name)
++            if (result != NetPlayStatus.CREATE_ROOM_ERROR) break
++        }
++        result
++    }
++
++    /** On a thread of its own: 0 or why not. */
++    fun join(address: String, port: Int, name: String, password: String = ""): Int = quietly {
++        var result = NetPlayStatus.COULD_NOT_CONNECT
++        for (i in 1..4) {
++            val called = if (i == 1) name else name.take(17).trim() + " $i"
++            result = NetPlayManager.netPlayJoinRoom(address, port, called, password)
++            if (result != NetPlayStatus.NAME_COLLISION) break
++        }
++        result
++    }
++
++    private fun quietly(run: () -> Int): Int {
++        busy = true
++        return try {
++            run()
++        } finally {
++            busy = false
++        }
++    }
++
++    @Volatile private var answering = false
++
++    /** Tells who asks that there is a room here, for as long as there is one. */
++    private fun answer(port: Int, owner: String) {
++        if (answering) return
++        answering = true
++        thread(name = "AlizeRooms", isDaemon = true) {
++            try {
++                DatagramSocket(null).use { socket ->
++                    socket.reuseAddress = true
++                    socket.bind(InetSocketAddress(ASK_PORT))
++                    socket.soTimeout = 1500
++                    val packet = DatagramPacket(ByteArray(256), 256)
++                    while (NetPlayManager.netPlayIsHostedRoom()) {
++                        packet.length = 256
++                        try {
++                            socket.receive(packet)
++                        } catch (e: SocketTimeoutException) {
++                            continue
++                        }
++                        if (String(packet.data, 0, packet.length) != QUESTION) continue
++                        val text = "$ANSWER|$port|$owner".toByteArray()
++                        try {
++                            socket.send(DatagramPacket(text, text.size, packet.socketAddress))
++                        } catch (e: java.io.IOException) {
++                            Log.warning("[AlizeRooms] answer: ${e.message}")
++                        }
++                    }
++                }
++            } catch (e: Exception) {
++                Log.warning("[AlizeRooms] ${e.message}")
++            } finally {
++                answering = false
++            }
++        }
++    }
++
++    /** On a thread of its own: the rooms on the same network, after three seconds at most. */
++    fun find(): List<Room> {
++        val found = LinkedHashMap<String, Room>()
++        val own = mine()
++        try {
++            DatagramSocket().use { socket ->
++                socket.broadcast = true
++                socket.soTimeout = 40
++                val question = QUESTION.toByteArray()
++                val packet = DatagramPacket(ByteArray(256), 256)
++                val from = SystemClock.elapsedRealtime()
++                // Each address by itself: many boxes and hotspots keep broadcasts from phones
++                val all = own.flatMap { me ->
++                    val b = me.address
++                    (1..255).map { InetAddress.getByAddress(byteArrayOf(b[0], b[1], b[2], it.toByte())) }
++                }.filter { it !in own }
++                fun listen(until: Long) {
++                    do {
++                        packet.length = 256
++                        try {
++                            socket.receive(packet)
++                        } catch (e: SocketTimeoutException) {
++                            continue
++                        } catch (e: java.io.IOException) {
++                            continue // an address that isn't there
++                        }
++                        val parts = String(packet.data, 0, packet.length).split("|", limit = 3)
++                        val address = packet.address.hostAddress
++                        val port = parts.getOrNull(1)?.toIntOrNull()
++                        if (parts[0] != ANSWER || parts.size != 3 || address == null || port !in 1..65535) continue
++                        found[address] = Room(address, port!!, parts[2].take(20))
++                    } while (SystemClock.elapsedRealtime() < until)
++                }
++                for (round in 1..3) {
++                    all.forEachIndexed { i, to ->
++                        try {
++                            socket.send(DatagramPacket(question, question.size, to, ASK_PORT))
++                        } catch (e: java.io.IOException) {
++                            if (i == 0) Log.warning("[AlizeRooms] ask: ${e.message}")
++                        }
++                        if (i % 32 == 31) Thread.sleep(4)
++                    }
++                    listen(from + round * 900L)
++                    if (found.isNotEmpty()) break
++                }
++            }
++        } catch (e: Exception) {
++            Log.warning("[AlizeRooms] ${e.message}")
++        }
++        return found.values.toList()
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
 index 99a33da..8417180 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/CiaInstallWorker.kt
@@ -50305,6 +50793,34 @@ index afc7e1b..7361f96 100644
          return games.toList()
      }
  
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
+index 856452e..b586558 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
+@@ -131,10 +131,8 @@ object NetPlayManager {
+         adapterRefreshListener = listener
+     }
+ 
+-    fun getUsername(): String {
+-        SystemSaveGame.load()
+-        return SystemSaveGame.getUsername()
+-    }
++    /** Alizé: a name of its own for rooms; the console's is "AZAHAR" on every phone. */
++    fun getUsername(): String = AlizeRooms.name(CitraApplication.appContext)
+ 
+     fun isUsernameValid(): Boolean = getUsername().matches(usernameRegex)
+ 
+@@ -210,8 +208,9 @@ object NetPlayManager {
+             }
+         }
+ 
++        val refused = AlizeRooms.busy && type in NetPlayStatus.NETWORK_ERROR..NetPlayStatus.UNKNOWN_ERROR
+         Handler(Looper.getMainLooper()).post {
+-            if (!isChatOpen) {
++            if (!isChatOpen && !refused && message.isNotEmpty()) {
+                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+             }
+         }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
 index a9a506f..1a3cd17 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/StarsCrashReport.kt
@@ -53032,6 +53548,127 @@ index 0000000..3d9a6df
 +};
 +
 +} // namespace AlizeWatch
+diff --git a/src/android/app/src/main/jni/multiplayer.cpp b/src/android/app/src/main/jni/multiplayer.cpp
+index 659f7eb..f9507b0 100644
+--- a/src/android/app/src/main/jni/multiplayer.cpp
++++ b/src/android/app/src/main/jni/multiplayer.cpp
+@@ -6,6 +6,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
+ 
++#include <atomic>
+ #include <chrono>
+ #include <thread>
+ #include "common/logging/log.h"
+@@ -16,6 +17,48 @@
+ #include "multiplayer.h"
+ #include "network/announce_multiplayer_session.h"
+ 
++namespace {
++/// The last reason the room gave for a refusal, 0 for none.
++std::atomic<int> last_error{0};
++
++bool InRoom(const Network::RoomMember& member) {
++    return member.GetState() == Network::RoomMember::State::Joined ||
++           member.GetState() == Network::RoomMember::State::Moderator;
++}
++
++/**
++ * Joins and waits for the answer. The console's own address on the wireless is asked for first: a
++ * game that already runs has taken it, and wouldn't know itself under another one.
++ */
++NetPlayStatus JoinAndWait(Core::System& system, Network::RoomMember& member,
++                          const std::string& address, int port, const std::string& username,
++                          const std::string& password) {
++    const auto hash = Service::CFG::GetConsoleIdHash(system);
++    Network::MacAddress mac = Service::CFG::GetConsoleMacAddress(system);
++    for (int attempt = 0; attempt < 2; attempt++) {
++        last_error = 0;
++        member.Join(username, hash, address.c_str(), static_cast<u16>(port), 0, mac, password);
++        for (int i = 0; i < 80 && member.GetState() == Network::RoomMember::State::Joining; i++) {
++            std::this_thread::sleep_for(std::chrono::milliseconds(50));
++        }
++        if (InRoom(member)) {
++            return NetPlayStatus::NO_ERROR;
++        }
++        // The state changes a little before the reason is given
++        std::this_thread::sleep_for(std::chrono::milliseconds(100));
++        if (last_error != static_cast<int>(NetPlayStatus::MAC_COLLISION)) {
++            break;
++        }
++        mac = Network::NoPreferredMac;
++    }
++    const int why = last_error;
++    if (why == 0 && member.GetState() == Network::RoomMember::State::Joining) {
++        member.Leave();
++    }
++    return why != 0 ? static_cast<NetPlayStatus>(why) : NetPlayStatus::COULD_NOT_CONNECT;
++}
++} // namespace
++
+ AndroidMultiplayer::AndroidMultiplayer(Core::System& system_,
+                                        std::shared_ptr<Network::AnnounceMultiplayerSession> session)
+     : system{system_}, announce_multiplayer_session(session) {}
+@@ -108,6 +151,7 @@ bool AndroidMultiplayer::NetworkInit() {
+                 status = NetPlayStatus::CONSOLE_ID_COLLISION;
+                 break;
+             }
++            last_error = static_cast<int>(status);
+             AddNetPlayMessage(static_cast<int>(status), msg);
+         });
+         member->BindOnStatusMessageReceived(
+@@ -179,21 +223,16 @@ NetPlayStatus AndroidMultiplayer::NetPlayCreateRoom(const std::string& ipaddress
+     // Failsafe timer to avoid joining before creation
+     std::this_thread::sleep_for(std::chrono::milliseconds(100));
+ 
+-    member->Join(username, Service::CFG::GetConsoleIdHash(system), ipaddress.c_str(), port, 0,
+-                 Network::NoPreferredMac, password);
+-
+-    // Failsafe timer to avoid joining before creation
+-    for (int i = 0; i < 5; i++) {
+-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+-        if (member->GetState() == Network::RoomMember::State::Joined ||
+-            member->GetState() == Network::RoomMember::State::Moderator) {
+-            return NetPlayStatus::NO_ERROR;
+-        }
++    // Without an address the room is open on all of this phone's networks, its own hotspot included
++    const auto result = JoinAndWait(system, *member, ipaddress.empty() ? "127.0.0.1" : ipaddress,
++                                    port, username, password);
++    if (result == NetPlayStatus::NO_ERROR) {
++        return result;
+     }
+ 
+     // If join failed while room is created, clean up the room
+     room->Destroy();
+-    return NetPlayStatus::CREATE_ROOM_ERROR;
++    return result;
+ }
+ 
+ NetPlayStatus AndroidMultiplayer::NetPlayJoinRoom(const std::string& ipaddress, int port,
+@@ -208,22 +247,7 @@ NetPlayStatus AndroidMultiplayer::NetPlayJoinRoom(const std::string& ipaddress,
+         return NetPlayStatus::ALREADY_IN_ROOM;
+     }
+ 
+-    member->Join(username, Service::CFG::GetConsoleIdHash(system), ipaddress.c_str(), port, 0,
+-                 Network::NoPreferredMac, password);
+-
+-    // Wait a bit for the connection and join process to complete
+-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+-
+-    if (member->GetState() == Network::RoomMember::State::Joined ||
+-        member->GetState() == Network::RoomMember::State::Moderator) {
+-        return NetPlayStatus::NO_ERROR;
+-    }
+-
+-    if (!member->IsConnected()) {
+-        return NetPlayStatus::COULD_NOT_CONNECT;
+-    }
+-
+-    return NetPlayStatus::WRONG_PASSWORD;
++    return JoinAndWait(system, *member, ipaddress, port, username, password);
+ }
+ 
+ void AndroidMultiplayer::NetPlaySendMessage(const std::string& msg) {
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
 index 7b45154..aff823f 100644
 --- a/src/android/app/src/main/jni/native.cpp
@@ -74199,6 +74836,136 @@ index 6bcc2a0..d31b004 100644
 +            android:text="@string/delete_shader_cache" />
 +    </LinearLayout>
 +</androidx.core.widget.NestedScrollView>
+diff --git a/src/android/app/src/main/res/layout/dialog_alize_room.xml b/src/android/app/src/main/res/layout/dialog_alize_room.xml
+new file mode 100644
+index 0000000..e9d015f
+--- /dev/null
++++ b/src/android/app/src/main/res/layout/dialog_alize_room.xml
+@@ -0,0 +1,124 @@
++<?xml version="1.0" encoding="utf-8"?>
++<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="vertical"
++        android:paddingHorizontal="24dp"
++        android:paddingBottom="20dp">
++
++        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content" />
++
++        <TextView
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center"
++            android:text="@string/multiplayer"
++            android:textAppearance="?attr/textAppearanceHeadline6"
++            android:textColor="?attr/colorOnSurface" />
++
++        <TextView
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="6dp"
++            android:gravity="center"
++            android:text="@string/alize_room_how"
++            android:textColor="?attr/colorOnSurfaceVariant" />
++
++        <com.google.android.material.textfield.TextInputLayout
++            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="14dp"
++            android:hint="@string/alize_room_name">
++
++            <com.google.android.material.textfield.TextInputEditText
++                android:id="@+id/name"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:imeOptions="actionDone"
++                android:inputType="textNoSuggestions"
++                android:maxLength="20" />
++        </com.google.android.material.textfield.TextInputLayout>
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="14dp"
++            android:orientation="horizontal">
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/create"
++                style="@style/Widget.Material3.Button"
++                android:layout_width="0dp"
++                android:layout_height="60dp"
++                android:layout_marginEnd="6dp"
++                android:layout_weight="1"
++                android:text="@string/multiplayer_create_room"
++                app:cornerRadius="18dp"
++                app:icon="@drawable/ic_add" />
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/join"
++                style="@style/Widget.Material3.Button"
++                android:layout_width="0dp"
++                android:layout_height="60dp"
++                android:layout_marginStart="6dp"
++                android:layout_weight="1"
++                android:text="@string/multiplayer_join_room"
++                app:cornerRadius="18dp"
++                app:icon="@drawable/ic_search" />
++        </LinearLayout>
++
++        <ProgressBar
++            android:id="@+id/progress"
++            style="?android:attr/progressBarStyleHorizontal"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:indeterminate="true"
++            android:visibility="gone" />
++
++        <TextView
++            android:id="@+id/status"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="8dp"
++            android:gravity="center"
++            android:textColor="?attr/colorOnSurface"
++            android:visibility="gone" />
++
++        <LinearLayout
++            android:id="@+id/found"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:orientation="vertical" />
++
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="6dp"
++            android:gravity="center"
++            android:orientation="horizontal">
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/by_hand"
++                style="@style/Widget.Material3.Button.TextButton"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:text="@string/alize_room_by_hand" />
++
++            <com.google.android.material.button.MaterialButton
++                android:id="@+id/online"
++                style="@style/Widget.Material3.Button.TextButton"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:text="@string/multiplayer_room_browser" />
++        </LinearLayout>
++    </LinearLayout>
++</androidx.core.widget.NestedScrollView>
 diff --git a/src/android/app/src/main/res/layout/fragment_about.xml b/src/android/app/src/main/res/layout/fragment_about.xml
 index 2c286ee..c8e4c04 100644
 --- a/src/android/app/src/main/res/layout/fragment_about.xml
@@ -74529,10 +75296,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..e0693f5
+index 0000000..119957c
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,361 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -74878,6 +75645,21 @@ index 0000000..e0693f5
 +    <string name="alize_aim_super">Super efficace</string>
 +    <string name="alize_aim_weak">Peu efficace</string>
 +    <string name="alize_aim_none">Aucun effet</string>
++    <string name="alize_room_how">L’un touche Créer, l’autre touche Rejoindre. Les deux téléphones doivent être sur le même Wi-Fi, ou l’un sur le partage de connexion de l’autre.</string>
++    <string name="alize_room_name">Ton nom dans le salon</string>
++    <string name="alize_room_name_bad">Choisis un nom de 4 à 20 caractères, sans accent, différent de celui de l’autre joueur.</string>
++    <string name="alize_room_allow">Autorise Alizé à voir les appareils à proximité (réseau local) : sans ça, Android bloque le multijoueur.</string>
++    <string name="alize_room_creating">Création du salon…</string>
++    <string name="alize_room_searching">Je cherche le salon…</string>
++    <string name="alize_room_joining">Connexion…</string>
++    <string name="alize_room_nobody">Aucun salon trouvé. Vérifie que l’autre a touché Créer, que vous êtes sur le même Wi-Fi et que vous avez tous les deux la dernière version.</string>
++    <string name="alize_room_which">Quel salon ?</string>
++    <string name="alize_room_by_hand">Taper l’adresse</string>
++    <string name="alize_room_same_console">Les deux téléphones ont la même console virtuelle (dossier copié). Sur l’un des deux : Réglages, Système, régénère l’ID de la console.</string>
++    <string name="alize_room_version">Vous n’avez pas la même version d’Alizé.</string>
++    <string name="alize_room_unreachable">Le salon ne répond pas. Vérifiez que vous êtes sur le même Wi-Fi.</string>
++    <string name="alize_room_wait">En attente de l’autre joueur : il touche Rejoindre. Adresse : %1$s</string>
++    <string name="alize_room_ready">Vous êtes connectés ! Dans le jeu, choisissez la communication sans fil locale.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -74964,10 +75746,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..8a8e21f
+index 0000000..ddbba76
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,361 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -75313,6 +76095,21 @@ index 0000000..8a8e21f
 +    <string name="alize_aim_super">Super effective</string>
 +    <string name="alize_aim_weak">Not very effective</string>
 +    <string name="alize_aim_none">No effect</string>
++    <string name="alize_room_how">One taps Create, the other taps Join. Both phones must be on the same Wi-Fi, or one on the other’s hotspot.</string>
++    <string name="alize_room_name">Your name in the room</string>
++    <string name="alize_room_name_bad">Choose a name of 4 to 20 plain letters or digits, not the other player’s.</string>
++    <string name="alize_room_allow">Allow Alizé to reach nearby devices (local network): Android blocks multiplayer without it.</string>
++    <string name="alize_room_creating">Creating the room…</string>
++    <string name="alize_room_searching">Looking for the room…</string>
++    <string name="alize_room_joining">Connecting…</string>
++    <string name="alize_room_nobody">No room found. Check that the other player tapped Create, that you are on the same Wi-Fi and that both have the latest version.</string>
++    <string name="alize_room_which">Which room?</string>
++    <string name="alize_room_by_hand">Type the address</string>
++    <string name="alize_room_same_console">Both phones have the same virtual console (copied folder). On one of them: Settings, System, regenerate the console ID.</string>
++    <string name="alize_room_version">You don’t have the same version of Alizé.</string>
++    <string name="alize_room_unreachable">The room doesn’t answer. Check that you are on the same Wi-Fi.</string>
++    <string name="alize_room_wait">Waiting for the other player, who taps Join. Address: %1$s</string>
++    <string name="alize_room_ready">You are connected! In the game, choose local wireless.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
