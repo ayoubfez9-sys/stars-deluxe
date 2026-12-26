@@ -1,0 +1,43 @@
+# Two virtual phones play together through a published APK: a room made on one, found and joined on the other.
+name: Room
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alize]
+    paths: [".github/room/**", ".github/workflows/room.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  room:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$(cat .github/room/release)" -p '*.apk' -O app.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: python3 .github/room/two.py
+      - if: always()
+        run: |
+          grep -hE "FATAL|AndroidRuntime|AlizeRooms|NetPlay|Fatal signal|local.?network|EPERM" -i out/*.txt | cut -c1-260 | head -60
+          sudo apt-get install -y imagemagick > /dev/null 2>&1
+          for i in out/*.png; do
+            [ -s "$i" ] || continue
+            convert "$i" -resize 420x -quality 65 "$i.jpg" && echo "PICTURE $(basename $i) $(base64 -w0 $i.jpg)"
+          done
