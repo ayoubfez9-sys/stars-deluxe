@@ -23,6 +23,101 @@ public class Look {
             .newInstance(key, "Jungko", 50, 120, 120, list, species, 0, 1000, 0, null);
     }
 
+    static Object named(ClassLoader l, long key, String name, int level, int hp, int max, int species, int[][] moves, int exp, int status) throws Exception {
+        Class<?> mv = l.loadClass("org.citra.citra_emu.overlay.AlizeBattleMenu$Move");
+        Class<?> mb = l.loadClass("org.citra.citra_emu.overlay.AlizeBattleMenu$Member");
+        List<Object> list = new ArrayList<>();
+        for (int[] m : moves) list.add(mv.getConstructor(int.class, int.class, int.class).newInstance(m[0], m[1], m[2]));
+        return mb.getConstructor(long.class, String.class, int.class, int.class, int.class, List.class, int.class, int.class, int.class, int.class, int[].class)
+            .newInstance(key, name, level, hp, max, list, species, 0, exp, status, null);
+    }
+
+    static View[] all;
+
+    static void full(String name) throws Exception {
+        Bitmap b = Bitmap.createBitmap(1200, 720, Bitmap.Config.ARGB_8888);
+        for (int pass = 0; pass < 40; pass++) { // the bars move with each drawing
+            Canvas c = new Canvas(b);
+            c.drawColor(0xFF17706A);
+            for (View v : all) {
+                if (v == menu) { c.save(); c.translate(104 * 3, 48 * 3); }
+                v.draw(c);
+                if (v == menu) c.restore();
+            }
+        }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream("/data/local/tmp/look/" + name + ".png")) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+        Method twin = menuClass.getMethod("twin", int.class);
+        Method nameOf = l0.loadClass("org.citra.citra_emu.overlay.AlizeBattleMenu$Member").getMethod("getName");
+        StringBuilder s = new StringBuilder("TWINS " + name);
+        for (int i = 0; i < 4; i++) { Object m = twin.invoke(menu, i); s.append(' ').append(m == null ? "-" : nameOf.invoke(m)); }
+        Object known = menuClass.getMethod("getKnown").invoke(menu);
+        System.out.println(s + " asked " + (known == null ? "-" : nameOf.invoke(known)));
+    }
+
+    static ClassLoader l0;
+
+    static void twins(ClassLoader l, Context ctx, Object tap, Object open, Class<?> f2, Class<?> f0) throws Exception {
+        l0 = l;
+        String o = "org.citra.citra_emu.overlay.";
+        Class<?> cardsC = l.loadClass(o + "AlizeBattleCards"), pagesC = l.loadClass(o + "AlizePages"), plateC = l.loadClass(o + "AlizePlates$Plate");
+        menu = menuClass.getConstructor(Context.class, f2, f0).newInstance(ctx, tap, open);
+        Object cards = cardsC.getConstructor(Context.class, menuClass).newInstance(ctx, menu);
+        Object pages = pagesC.getConstructor(Context.class, menuClass, cardsC, f2).newInstance(ctx, menu, cards, tap);
+        ((View) menu).layout(0, 0, 888, 576);
+        ((View) cards).layout(0, 0, 1200, 720);
+        ((View) pages).layout(0, 0, 1200, 720);
+        all = new View[] {(View) cards, (View) menu, (View) pages};
+        List<Object> mine = new ArrayList<>(), other = new ArrayList<>();
+        // The one at the head of the team isn't the one asked first
+        mine.add(named(l, 1, "Tarsal", 6, 12, 20, 280, new int[][] {{45, 40, 40}, {93, 24, 25}, {104, 15, 15}}, 200, 0));
+        mine.add(named(l, 2, "Arcko", 13, 37, 37, 252, new int[][] {{1, 16, 35}, {43, 30, 30}, {72, 14, 15}, {98, 30, 30}}, 1300, 0));
+        mine.add(named(l, 3, "Zigzaton", 5, 19, 19, 263, new int[][] {{33, 35, 35}}, 140, 0));
+        other.add(named(l, 11, "N\u00e9nupiot", 9, 8, 25, 270, new int[][] {{310, 15, 15}}, 0, 0));
+        other.add(named(l, 12, "Grainipiot", 9, 20, 25, 273, new int[][] {{117, 10, 10}}, 0, 0));
+        Method update = menuClass.getMethod("update", int.class, List.class, List.class), said = menuClass.getMethod("setSaid", String.class);
+        Method heard = menuClass.getMethod("heard", String.class), seen = menuClass.getMethod("twinsSeen", List.class);
+        Method share = menuClass.getMethod("expShare", mine.get(0).getClass());
+        heard.invoke(menu, "Ava & Aya les Jumelles envoient\nun N\u00e9nupiot et un Grainipiot!");
+        heard.invoke(menu, "Arcko et Tarsal! Go!");
+        Constructor<?> pc = plateC.getConstructors()[0];
+        List<Object> plates = new ArrayList<>();
+        plates.add(pc.newInstance(0, 0, 1f, (float) (Float) share.invoke(menu, mine.get(1))));
+        plates.add(pc.newInstance(0, 0, 0.6f, (float) (Float) share.invoke(menu, mine.get(0))));
+        plates.add(pc.newInstance(0, 0, 0.8f, 0f));
+        plates.add(pc.newInstance(0, 0, 0.32f, 0f));
+        Method show = cardsC.getMethod("show", List.class, List.class), twin = menuClass.getMethod("twin", int.class);
+        for (int step = 0; step < 4; step++) {
+            said.invoke(menu, step < 2 ? "Que doit faire Arcko?" : "Que doit faire Tarsal?");
+            int page = step == 1 || step == 3 ? 2 : 1;
+            for (int i = 0; i < 50; i++) { update.invoke(menu, page, mine, other); seen.invoke(menu, plates); }
+            List<Object> four = new ArrayList<>();
+            for (int i = 0; i < 4; i++) four.add(twin.invoke(menu, i));
+            show.invoke(cards, four, plates);
+            full("d" + step + "-warm");
+            Thread.sleep(900);
+            full("d" + step + (page == 2 ? "-moves" : "-commands"));
+            if (step == 1) {
+                Method choose = menuClass.getDeclaredMethod("choose", int.class);
+                choose.setAccessible(true);
+                choose.invoke(menu, 3);
+                Thread.sleep(800);
+                pagesC.getMethod("aim", List.class, List.class).invoke(pages,
+                    Arrays.asList(four.get(2), four.get(3), four.get(0), four.get(1)), Arrays.asList(true, true, false, true));
+                menuClass.getMethod("aiming", boolean.class, boolean.class).invoke(menu, true, false);
+                Method open2 = pagesC.getMethod("show", int.class, List.class, boolean.class);
+                open2.invoke(pages, 20, new ArrayList<>(), false);
+                Thread.sleep(500);
+                full("d-target");
+                open2.invoke(pages, 0, new ArrayList<>(), false);
+                menuClass.getMethod("aiming", boolean.class, boolean.class).invoke(menu, false, false);
+            }
+        }
+        // The other way round in memory, and one the game's picture tells apart
+        Thread.sleep(200);
+    }
+
     static void shot(String name) throws Exception {
         Bitmap b = Bitmap.createBitmap(1184, 768, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
@@ -65,7 +160,8 @@ public class Look {
             {{242, 15, 15}, {231, 15, 15}, {188, 10, 10}, {403, 15, 15}},
             {{157, 10, 10}, {404, 15, 15}, {33, 35, 35}}
         };
-        for (int s = 0; s < sets.length; s++) {
+        twins(l, ctx, Proxy.newProxyInstance(l, new Class<?>[] {f2}, nothing), Proxy.newProxyInstance(l, new Class<?>[] {f0}, nothing), f2, f0);
+        for (int s = 0; s < 1; s++) {
             menu = menuClass.getConstructor(Context.class, f2, f0).newInstance(ctx,
                 Proxy.newProxyInstance(l, new Class<?>[] {f2}, nothing), Proxy.newProxyInstance(l, new Class<?>[] {f0}, nothing));
             ((View) menu).layout(0, 0, 1184, 768);
