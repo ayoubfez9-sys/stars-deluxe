@@ -38570,10 +38570,10 @@ index 0000000..d294a1d
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
 new file mode 100644
-index 0000000..e1c4a3a
+index 0000000..8486795
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleMenu.kt
-@@ -0,0 +1,1366 @@
+@@ -0,0 +1,1368 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -39280,6 +39280,7 @@ index 0000000..e1c4a3a
 +            val move = current()?.moves?.getOrNull(i)
 +            if (move != null && move.pp > 0 && !AlizeLook.calm) {
 +                place(i, launchPlace)
++                launchPlace.offset(0f, -lift)
 +                launchType = shapeOf(move)
 +                launchColour = TYPE_COLOURS[launchType]
 +                launchedAt = SystemClock.uptimeMillis()
@@ -39548,7 +39549,7 @@ index 0000000..e1c4a3a
 +        // Only a soft shade under the buttons, so they read over grass and sky
 +        fill(Color.WHITE)
 +        paint.shader = RadialGradient(
-+            300f, 215f, 130f, ColorUtils.setAlphaComponent(0xFF04101E.toInt(), (140 * veil).toInt()),
++            300f, 215f - lift, 130f, ColorUtils.setAlphaComponent(0xFF04101E.toInt(), (140 * veil).toInt()),
 +            0x0004101E, Shader.TileMode.CLAMP
 +        )
 +        canvas.drawRect(LEFT, TOP, RIGHT, BOTTOM, paint)
@@ -39559,6 +39560,7 @@ index 0000000..e1c4a3a
 +        } else {
 +            canvas.save()
 +        }
++        canvas.translate(0f, -lift)
 +        val member = current()
 +        if (grand) { // light bursts where the four will meet
 +            val x = 290f
@@ -39709,7 +39711,7 @@ index 0000000..e1c4a3a
 +
 +    private fun at(e: MotionEvent): Int {
 +        val x = e.x / width * (RIGHT - LEFT) + LEFT
-+        val y = e.y / width * (RIGHT - LEFT) + TOP
++        val y = e.y / width * (RIGHT - LEFT) + TOP + lift
 +        for (i in 0 until 4) {
 +            place(i, box)
 +            if (present(i) && box.contains(x, y)) return i
