@@ -73,7 +73,7 @@ public class Look {
             int v = !(in || ear) ? 0 : edge || eye ? 4 << 11 | 2 << 6 | 6 << 1 | 1 : (Color.red(c) >> 3) << 11 | (Color.green(c) >> 3) << 6 | (Color.blue(c) >> 3) << 1 | 1;
             b.putShort((short) v);
         }
-        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home, "icons.bin"))) { o.write(b.array()); }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home, "icons2.bin"))) { o.write(b.array()); }
     }
 
     static void twins(ClassLoader l, Context ctx, Object tap, Object open, Class<?> f2, Class<?> f0) throws Exception {
@@ -155,12 +155,64 @@ public class Look {
         java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(12 + 1600 + n * 2048).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         b.put("ALII".getBytes()).putInt(1).putInt(n);
         for (int i = 0; i < 800; i++) b.putShort((short) (i % n));
+        try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(home, "items-seen2.txt"))) { w.write("17 17\n"); }
         for (int k = 0; k < n; k++) for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
             double dx = x - 15.5, dy = y - 15.5, r = Math.sqrt(dx * dx + dy * dy), max = 8 + k % 5;
             int c = r > max ? 0 : r > max - 1.6 ? 1 : y < 14 ? ((k * 7 % 20 + 11) << 11 | (k * 11 % 20 + 8) << 6 | (k * 5 % 20 + 8) << 1 | 1) : y < 17 ? 1 : 0xFFFF;
             b.putShort((short) c);
         }
-        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home, "items.bin"))) { o.write(b.array()); }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home, "items2.bin"))) { o.write(b.array()); }
+    }
+
+    static int px(int i) { return i < 30 ? 32 + i % 6 * 148 / 5 : 0; }
+
+    /** One of our heads as the game would draw it in a place of the box, on a sandy wallpaper; n < 0: nobody. */
+    static int[] raw(int i, int n) {
+        int[] p = new int[28 * 28];
+        for (int y = 0; y < 28; y++) for (int x = 0; x < 28; x++) {
+            int k = (i * 31 + x * 7 + y * 13) % 17;
+            p[y * 28 + x] = Color.rgb(200 - k - i, 170 - k, 110 + k);
+            int X = x + 16, Y = y + 3; // where it stands in its own picture
+            if (n < 0 || Y > 31) continue;
+            double r = 7 + n * 1.1, dx = X - 30, dy = Y - 31 + r;
+            boolean in = dx * dx / 1.5 + dy * dy < r * r, edge = in && dx * dx / 1.5 + dy * dy > (r - 1.4) * (r - 1.4);
+            boolean ear = Math.abs(Math.abs(dx) - r * .7) < 2 && dy < 0 && dy > -r - 3, eye = Math.abs(Math.abs(dx) - 3) < 1 && Math.abs(dy + 1) < 1.5;
+            int c = Color.HSVToColor(new float[] {n * 61 % 360, .65f, 1f});
+            if (in || ear) p[y * 28 + x] = edge || eye ? Color.rgb(33, 16, 49) : c;
+        }
+        return p;
+    }
+
+    /** The memory says nothing: only the pictures tell. */
+    static void unread(View sea, Object pages, Method boxed, Constructor<?> bc, Object none, List<Object> mine, Class<?> pagesC, Class<?> boxC, Method show) throws Exception {
+        List<Object> held = new ArrayList<>();
+        for (int i = 0; i < 30; i++) held.add(none);
+        int[] who = new int[30];
+        Arrays.fill(who, -1);
+        who[0] = 280 % 6; who[8] = 252 % 6; who[13] = 2; who[20] = 263 % 6;
+        int[][] steps = {{100, 106, 0, -1, -1}, {40, 46, 0, 0, -1}, {40, 46, 0, 0, 1}, {40, 40, 1, 0, 0}, {128, 76, 1, 10, 0}, {128, 76, 0, 10, 3}, {40, 136, 0, 18, 0}, {40, 136, 0, 18, 9}};
+        for (int[] s : steps) {
+            if (s[4] == 0 && s[2] == 1) who[0] = -1;
+            if (s[4] == 3) who[10] = 280 % 6;
+            for (int again = 0; again < 3; again++) {
+                List<Object> cells = new ArrayList<>(), raws = new ArrayList<>();
+                for (int i = 0; i < 36; i++) cells.add(i < 30 ? new int[0] : null);
+                for (int i = 0; i < 30; i++) {
+                    int x = px(i), y = 66 + i / 6 * 30;
+                    boolean hid = Math.abs(s[0] - 4 - x) < 26 && y - s[1] >= -30 && y - s[1] <= 38;
+                    raws.add(hid ? null : raw(i, who[i]));
+                    if (hid) cells.set(i, null);
+                }
+                boxed.invoke(pages, "Bo\u00eete 1", bc.newInstance(s[0], s[1], s[2] == 1, cells, raws), held, mine);
+                pump();
+            }
+            if (s[4] == 1) {
+                pagesC.getMethod("boxMenu", List.class, boxC).invoke(pages, Arrays.asList("D\u00e9placer", "R\u00e9sum\u00e9"), bc.newInstance(275, 47, false, new ArrayList<>(), new ArrayList<>()));
+            }
+            show.invoke(pages, 16, new ArrayList<Object>(), false);
+            Thread.sleep(700);
+            page("u-" + Arrays.asList("start", "over", "menu", "taken", "carried", "put", "away", "later").get(Arrays.asList(steps).indexOf(s)), sea, (View) pages);
+        }
     }
 
     /** What was left for the main thread to do. */
@@ -279,23 +331,24 @@ public class Look {
             for (int i = 0; i < 36; i++) cells.add(i < 30 ? new int[0] : null);
             Method boxed = pagesC.getMethod("box", String.class, boxC, List.class, List.class);
             Constructor<?> bc = boxC.getConstructors()[0];
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, false, cells), held, mine);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, false, cells, new ArrayList<>()), held, mine);
             show.invoke(pages, 16, none, false);
             Thread.sleep(600);
             page("r-box", sea, pages);
-            pagesC.getMethod("boxMenu", List.class, boxC).invoke(pages, Arrays.asList("D\u00e9placer", "R\u00e9sum\u00e9", "Objet", "Marquer", "Rel\u00e2cher", "Quitter"), bc.newInstance(275, 47, false, new ArrayList<>()));
+            pagesC.getMethod("boxMenu", List.class, boxC).invoke(pages, Arrays.asList("D\u00e9placer", "R\u00e9sum\u00e9", "Objet", "Marquer", "Rel\u00e2cher", "Quitter"), bc.newInstance(275, 47, false, new ArrayList<>(), new ArrayList<>()));
             show.invoke(pages, 21, none, false);
             Thread.sleep(600);
             page("r-box-menu", sea, pages);
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, true, cells), held, mine);
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(100, 106, true, cells), held, mine);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, true, cells, new ArrayList<>()), held, mine);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(100, 106, true, cells, new ArrayList<>()), held, mine);
             show.invoke(pages, 16, none, false);
             Thread.sleep(600);
             page("r-box-holding", sea, pages);
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(248, 89, false, cells), held, mine);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(248, 89, false, cells, new ArrayList<>()), held, mine);
             show.invoke(pages, 16, none, false);
             Thread.sleep(600);
             page("r-box-team", sea, pages);
+            unread(sea, pages, boxed, bc, rich(l, 0, "", 0, 0, 0, 0, new int[0][], 0, new int[13]), mine, pagesC, boxC, show);
             pagesC.getMethod("offer", List.class, entryC).invoke(pages, Arrays.asList("", "Utiliser", "Capacit\u00e9s Concours", "Retour"), null);
             show.invoke(pages, 11, none, false);
             Thread.sleep(600);
