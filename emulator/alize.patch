@@ -44610,7 +44610,7 @@ index 0000000..6283729
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..6ff4d16
+index 0000000..cf7c8fb
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 @@ -0,0 +1,1542 @@
@@ -45111,7 +45111,7 @@ index 0000000..6ff4d16
 +            marked,
 +            dex = if (page == AlizePages.DEX_LIST) AlizeDex.read { x, y -> at(400 + x, y) } else null,
 +            twins = twins,
-+            art = if (page == AlizePages.FIELD_BAG && both) IntArray(ART * ART) { at(199 - ART / 2 + it % ART, 74 - ART / 2 + it / ART) } else null,
++            art = if (page == AlizePages.FIELD_BAG && stride == 720) IntArray(ART * ART) { at(199 - ART / 2 + it % ART, 74 - ART / 2 + it / ART) } else null,
 +            box = if (page == AlizePages.BOXES || page == AlizePages.BOX_MENU) boxes(page == AlizePages.BOXES) else null
 +        )
 +        noteSeen(seen)
