@@ -79,6 +79,7 @@ public class Look {
     static void twins(ClassLoader l, Context ctx, Object tap, Object open, Class<?> f2, Class<?> f0) throws Exception {
         l0 = l;
         String o = "org.citra.citra_emu.overlay.";
+        things(ctx);
         Class<?> cardsC = l.loadClass(o + "AlizeBattleCards"), pagesC = l.loadClass(o + "AlizePages"), plateC = l.loadClass(o + "AlizePlates$Plate");
         drawings(new java.io.File(ctx.getFilesDir(), "alize-icons"));
         menu = menuClass.getConstructor(Context.class, f2, f0).newInstance(ctx, tap, open);
@@ -147,9 +148,38 @@ public class Look {
             .newInstance(key, name, level, hp, max, list, species, 0, exp, 0, d);
     }
 
+    static void things(Context ctx) throws Exception {
+        java.io.File home = new java.io.File(ctx.getFilesDir(), "alize-icons");
+        home.mkdirs();
+        int n = 40;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(12 + 1600 + n * 2048).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put("ALII".getBytes()).putInt(1).putInt(n);
+        for (int i = 0; i < 800; i++) b.putShort((short) (i % n));
+        for (int k = 0; k < n; k++) for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+            double dx = x - 15.5, dy = y - 15.5, r = Math.sqrt(dx * dx + dy * dy), max = 8 + k % 5;
+            int c = r > max ? 0 : r > max - 1.6 ? 1 : y < 14 ? ((k * 7 % 20 + 11) << 11 | (k * 11 % 20 + 8) << 6 | (k * 5 % 20 + 8) << 1 | 1) : y < 17 ? 1 : 0xFFFF;
+            b.putShort((short) c);
+        }
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(home, "items.bin"))) { o.write(b.array()); }
+    }
+
+    /** What was left for the main thread to do. */
+    static void pump() throws Exception {
+        android.os.Handler h = new android.os.Handler(Looper.myLooper());
+        h.sendEmptyMessage(7777);
+        Method next = android.os.MessageQueue.class.getDeclaredMethod("next");
+        next.setAccessible(true);
+        for (int i = 0; i < 500; i++) {
+            android.os.Message m = (android.os.Message) next.invoke(Looper.myQueue());
+            if (m == null || m.what == 7777 && m.getTarget() == h) return;
+            m.getTarget().dispatchMessage(m);
+        }
+    }
+
     static void page(String name, View... views) throws Exception {
         Bitmap b = Bitmap.createBitmap(1200, 720, Bitmap.Config.ARGB_8888);
         for (int pass = 0; pass < 6; pass++) {
+            try { pump(); } catch (Throwable t) { if (pass == 0) System.out.println("PUMP " + t + " " + t.getCause()); }
             Canvas c = new Canvas(b);
             c.drawColor(0xFF17706A);
             for (View v : views) v.draw(c);
@@ -214,7 +244,7 @@ public class Look {
         pagesC.getMethod("holdField", shownC, int.class, List.class).invoke(pages, shown, 1, Arrays.asList("Un spray qui soigne un Pok\u00e9mon", "et lui rend des PV."));
         show.invoke(pages, 10, none, false);
         Thread.sleep(600);
-        page("p-bag", sea, pages);
+        page("p-bag", sea, pages); Thread.sleep(1500); page("p-bag", sea, pages);
         show.invoke(pages, 11, none, false);
         Thread.sleep(600);
         page("p-bag-item", sea, pages);
@@ -246,10 +276,10 @@ public class Look {
             int[] who = {258, 0, 263, 0, 270, 0, 280, 280, 0, 300, 0, 0, 0, 304, 0, 0, 318, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
             List<Object> held = new ArrayList<>(), cells = new ArrayList<>();
             for (int i = 0; i < 30; i++) held.add(rich(l, who[i] == 0 ? 0 : 100 + i, who[i] == 0 ? "" : new String[] {"Gobou", "", "Zigzaton", "", "N\u00e9nupiot", "", "Tarsal", "Kirlia", "", "Skitty", "", "", "", "Galekid", "", "", "Carvanha"}[i], who[i] == 0 ? 0 : 5 + i, 0, 0, who[i], new int[][] {{55, 20, 25}, {33, 35, 35}, {193, 40, 40}}, 1200, new int[] {0, 0, 0, 0, 0, i == 9 ? 155 : 0, 28, 4, 0, 0, 0, 0, 0}));
-            for (int i = 0; i < 36; i++) cells.add(new int[0]);
-            Method boxed = pagesC.getMethod("box", String.class, boxC, List.class, List.class, boolean.class);
+            for (int i = 0; i < 36; i++) cells.add(i < 30 ? new int[0] : null);
+            Method boxed = pagesC.getMethod("box", String.class, boxC, List.class, List.class);
             Constructor<?> bc = boxC.getConstructors()[0];
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, false, cells), held, mine, true);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, false, cells), held, mine);
             show.invoke(pages, 16, none, false);
             Thread.sleep(600);
             page("r-box", sea, pages);
@@ -257,12 +287,12 @@ public class Look {
             show.invoke(pages, 21, none, false);
             Thread.sleep(600);
             page("r-box-menu", sea, pages);
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, true, cells), held, mine, true);
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(100, 106, true, cells), held, mine, true);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(40, 76, true, cells), held, mine);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(100, 106, true, cells), held, mine);
             show.invoke(pages, 16, none, false);
             Thread.sleep(600);
             page("r-box-holding", sea, pages);
-            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(248, 89, false, cells), held, mine, true);
+            boxed.invoke(pages, "Bo\u00eete 3", bc.newInstance(248, 89, false, cells), held, mine);
             show.invoke(pages, 16, none, false);
             Thread.sleep(600);
             page("r-box-team", sea, pages);
