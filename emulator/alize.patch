@@ -41584,10 +41584,10 @@ index 0000000..fc2b0e7
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFaces.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFaces.kt
 new file mode 100644
-index 0000000..74393df
+index 0000000..281daca
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeFaces.kt
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,169 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41654,6 +41654,65 @@ index 0000000..74393df
 +            if (s < best) best = s
 +        }
 +        return best
++    }
++
++    /**
++     * How far [s] is from being drawn somewhere in [raw], [w] wide, whatever is behind it: the pixels
++     * of its own only, those the edges cut left out. 90 once it can't be under [limit].
++     */
++    fun stands(raw: IntArray, w: Int, s: Small, limit: Float): Float {
++        val h = raw.size / w
++        var best = limit
++        val x0 = (w - s.w) / 2
++        val y0 = (h - s.h) / 2
++        val most = (best * 3 * s.n).toInt()
++        var found = false
++        for (dy in y0 - 6..y0 + 6) for (dx in x0 - 4..x0 + 4) {
++            var sum = 0
++            var n = 0
++            val stop = if (found) (best * 3 * s.n).toInt() else most
++            for (y in maxOf(0, -dy) until minOf(s.h, h - dy)) {
++                for (x in maxOf(0, -dx) until minOf(s.w, w - dx)) {
++                    val q = s.px[y * s.w + x]
++                    if (q == 0) continue
++                    val p = raw[(y + dy) * w + x + dx]
++                    n++
++                    sum += abs(Color.red(p) - Color.red(q)) + abs(Color.green(p) - Color.green(q)) + abs(Color.blue(p) - Color.blue(q))
++                }
++                if (sum > stop) break
++            }
++            if (sum > stop || n * 10 < s.n * 6 || n < 30) continue
++            val d = sum / 3f / n
++            if (d < best) {
++                best = d
++                found = true
++            }
++        }
++        return if (found) best else 90f
++    }
++
++    /** Which of [among] stands there; -1 when none does, or when two could. */
++    fun standing(raw: IntArray, w: Int, among: List<Small?>, limit: Float): Int {
++        var best = 90f
++        var second = 90f
++        var at = -1
++        among.forEachIndexed { i, s ->
++            if (s == null) return@forEachIndexed
++            val d = stands(raw, w, s, minOf(limit + 6f, second))
++            if (d < best) {
++                if (at < 0 || !among[at]!!.px.contentEquals(s.px)) second = best
++                best = d
++                at = i
++            } else if (d < second && !among[at.coerceAtLeast(0)]!!.px.contentEquals(s.px)) second = d
++        }
++        return if (best < limit && second - best > 4f) at else -1
++    }
++
++    /** Nothing has changed there, but for a little noise. */
++    fun same(a: IntArray, b: IntArray): Boolean {
++        var sum = 0
++        for (i in a.indices) sum += abs(Color.red(a[i]) - Color.red(b[i])) + abs(Color.green(a[i]) - Color.green(b[i])) + abs(Color.blue(a[i]) - Color.blue(b[i]))
++        return sum < a.size * 3 * 3
 +    }
 +
 +    /** Which of [among] it is; -1 when none is like it, or when two are as much. */
@@ -42995,10 +43054,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..99be2f2
+index 0000000..3ac7065
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1686 @@
+@@ -0,0 +1,1773 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -44083,6 +44142,10 @@ index 0000000..99be2f2
 +    private val faces = arrayOfNulls<Face>(36)
 +    private val faceFrom = arrayOfNulls<IntArray>(36)
 +    private val empty = BooleanArray(36) // the picture has nobody there
++    private val raws = arrayOfNulls<IntArray>(30) // the last picture of each place in the box
++    private val judged = arrayOfNulls<IntArray>(30) // the one that was looked at
++    private val bare = arrayOfNulls<IntArray>(30) // the one with nobody
++    private val put = BooleanArray(30) // someone was put down there under our eyes
 +    private var sharp = false // the picture and the memory have agreed on somebody
 +    private var picked: AlizeBattleMenu.Member? = null // about whom the menu was
 +    private var pickedArt: Bitmap? = null
@@ -44120,22 +44183,25 @@ index 0000000..99be2f2
 +            faces[i] = null
 +            faceFrom[i] = null
 +            empty[i] = false
++            raws[i] = null
++            judged[i] = null
++            bare[i] = null
++            put[i] = false
 +        }
 +        boxName = name
 +        boxHeld = inside
 +        for (m in party) if (m.species > 0) known[m.key] = m
 +        for (m in inside) if (m.species > 0) known[m.key] = m
-+        for (i in 0 until 36) {
++        for (i in 0 until 30) inBox(i, now, inside, party)
++        for (i in 30 until 36) {
 +            val cut = now.cells.getOrNull(i)
 +            if (cut == null) { // under the hand: whoever was there, or, at first, as the last save has it
-+                if (i >= 30 && faces[i] == null && faceFrom[i] == null) party.getOrNull(i - 30)?.let { faces[i] = Face(it, it, null) }
++                if (faces[i] == null && faceFrom[i] == null) party.getOrNull(i - 30)?.let { faces[i] = Face(it, it, null) }
 +                empty[i] = false
 +                continue
 +            }
 +            empty[i] = cut.isEmpty()
-+            val mine = i < 30 && (inside.getOrNull(i)?.species ?: 0) > 0
-+            if (mine && cut.isNotEmpty()) sharp = true
-+            if (cut.isEmpty() || mine) {
++            if (cut.isEmpty()) {
 +                faces[i] = null
 +                faceFrom[i] = cut
 +            } else if (faceFrom[i]?.contentEquals(cut) != true) {
@@ -44146,7 +44212,7 @@ index 0000000..99be2f2
 +                val f = faces[i]
 +                if (f?.kind != null && (f.who == null || f.who.key < 0L)) faces[i] = Face(f.kind, oneOf(f.kind, i, party), f.art)
 +                else if (f != null && f.kind == null && !searching && sought[i] !== faceFrom[i]) {
-+                    AlizeFaces.trim(cut, if (i < 30) AlizePlates.CELL else AlizePlates.SIDE_W)?.let { search(i, cut, it) }
++                    AlizeFaces.trim(cut, AlizePlates.SIDE_W)?.let { search(i, cut, it) }
 +                }
 +            }
 +        }
@@ -44163,11 +44229,17 @@ index 0000000..99be2f2
 +            val told = time - pickedAt < 4000L && picked != null
 +            inHand = if (told) picked else under
 +            heldArt = if (told) pickedArt else underArt
-+            faces.forEachIndexed { i, f -> if (f != null && f.who?.key == inHand?.key) faces[i] = null }
++            faces.forEachIndexed { i, f -> if (f != null && (i == boxCursor || f.who != null && f.who.key == inHand?.key)) faces[i] = null }
 +        } else if (!now.holds && holding && boxCursor in 0 until 36) {
 +            // Put down: there at once, though the hand still hides it
 +            if (inHand != null || heldArt != null) faces[boxCursor] = Face(inHand, inHand, heldArt)
 +            faceFrom[boxCursor] = null
++            if (boxCursor < 30) {
++                put[boxCursor] = true
++                judged[boxCursor] = null
++                raws[boxCursor] = null
++                empty[boxCursor] = false
++            }
 +            picked = null
 +        }
 +        holding = now.holds
@@ -44197,19 +44269,89 @@ index 0000000..99be2f2
 +        }
 +    }
 +
++    /**
++     * One of the thirty places: whose picture stands there, on whatever wallpaper. One put down there
++     * under our eyes stays until the place is bare again.
++     */
++    private fun inBox(i: Int, now: AlizePlates.Box, inside: List<AlizeBattleMenu.Member>, party: List<AlizeBattleMenu.Member>) {
++        val raw = now.raws.getOrNull(i)
++        if (raw == null) {
++            if (now.raws.isNotEmpty()) empty[i] = false
++            return
++        }
++        val steady = raws[i]?.contentEquals(raw) == true
++        raws[i] = raw
++        if (!steady) return // it moves, or the page does
++        val m = inside.getOrNull(i)?.takeIf { it.species > 0 }
++        if (judged[i]?.contentEquals(raw) == true) {
++            val f = faces[i]
++            if (f?.kind != null && (f.who == null || f.who.key < 0L)) faces[i] = Face(f.kind, oneOf(f.kind, i, party), f.art)
++            else if (f?.who == null && m == null) searchBox(i, raw)
++            return
++        }
++        judged[i] = raw
++        val before = faces[i]
++        if (put[i]) {
++            put[i] = false
++            if (bare[i]?.let { AlizeFaces.same(it, raw) } != true) return
++        }
++        fun icon(of: AlizeBattleMenu.Member) = cards.icons.small(of.species, of.form shr 3, of.form and 2 != 0)
++        if (m != null && icon(m)?.let { AlizeFaces.stands(raw, AlizePlates.CELL, it, NEAR) < NEAR } == true) {
++            sharp = true
++            empty[i] = false
++            faces[i] = null
++            return
++        }
++        val kinds = known.values.distinctBy { it.species * 256 + (it.form shr 3) * 2 + (it.form shr 1 and 1) }
++        val at = AlizeFaces.standing(raw, AlizePlates.CELL, kinds.map(::icon), NEAR)
++        val cut = now.cells.getOrNull(i) ?: IntArray(0)
++        faces[i] = if (at >= 0) Face(kinds[at], oneOf(kinds[at], i, party), null)
++        else if (cut.isNotEmpty()) AlizeFaces.trim(cut, AlizePlates.CELL)?.let { Face(null, null, AlizeFaces.twice(AlizeFaces.twice(it)).bitmap()) }
++        else null
++        empty[i] = faces[i] == null
++        if (empty[i]) bare[i] = raw
++        // Put down on another, who is in the hand now
++        val hand = inHand
++        if (holding && now.holds && at >= 0 && before?.who != null && hand != null && kinds[at].species == hand.species && before.who.species != hand.species) {
++            faces[i] = Face(hand, hand, heldArt)
++            inHand = before.who
++            heldArt = before.art
++        }
++    }
++
++    /** None of those met so far: among all there are. */
++    private fun searchBox(i: Int, raw: IntArray) {
++        if (searching || sought[i] === judged[i]) return
++        searching = true
++        sought[i] = judged[i]
++        kotlin.concurrent.thread(name = "AlizeFace", priority = Thread.MIN_PRIORITY) {
++            val at = try {
++                AlizeFaces.standing(raw, AlizePlates.CELL, (0..721).map { farIcons.small(it, 0, false) }, NEAR - 8f)
++            } catch (e: Exception) {
++                -1
++            }
++            post {
++                searching = false
++                if (at > 0 && judged[i]?.contentEquals(raw) == true) {
++                    val m = stranger(at)
++                    faces[i] = Face(m, m, null)
++                    empty[i] = false
++                    invalidate()
++                }
++            }
++        }
++    }
++
 +    /** Who a picture of the game's page shows. */
 +    private fun face(i: Int, cut: IntArray, party: List<AlizeBattleMenu.Member>): Face? {
-+        val small = AlizeFaces.trim(cut, if (i < 30) AlizePlates.CELL else AlizePlates.SIDE_W) ?: return null
++        val small = AlizeFaces.trim(cut, AlizePlates.SIDE_W) ?: return null
 +        val art = AlizeFaces.twice(AlizeFaces.twice(small)).bitmap()
 +        val kinds = known.values.distinctBy { it.species * 256 + (it.form shr 3) * 2 + (it.form shr 1 and 1) }
-+        val at = AlizeFaces.which(small, kinds.map { seenAt(i, cards.icons.small(it.species, it.form shr 3, it.form and 2 != 0)) })
++        val at = AlizeFaces.which(small, kinds.map { cards.icons.small(it.species, it.form shr 3, it.form and 2 != 0) })
 +        if (at >= 0) return Face(kinds[at], oneOf(kinds[at], i, party), art)
 +        search(i, cut, small)
 +        return Face(null, null, art)
 +    }
-+
-+    /** In a box they stand closer: what is left of one there. */
-+    private fun seenAt(i: Int, s: AlizeFaces.Small?) = if (i < 30) clipped(s, AlizePlates.CELL, AlizePlates.CELL) else s
 +
 +    private fun clipped(s: AlizeFaces.Small?, width: Int, height: Int): AlizeFaces.Small? {
 +        if (s == null || s.w <= width && s.h <= height) return s
@@ -44227,7 +44369,7 @@ index 0000000..99be2f2
 +        sought[i] = faceFrom[i]
 +        kotlin.concurrent.thread(name = "AlizeFace", priority = Thread.MIN_PRIORITY) {
 +            val at = try {
-+                AlizeFaces.which(small, (0..721).map { seenAt(i, farIcons.small(it, 0, false)) })
++                AlizeFaces.which(small, (0..721).map { farIcons.small(it, 0, false) })
 +            } catch (e: Exception) {
 +                -1
 +            }
@@ -44291,7 +44433,7 @@ index 0000000..99be2f2
 +    /** Whoever is in that place. */
 +    private fun whoIs(i: Int): AlizeBattleMenu.Member? {
 +        // The memory first, unless the picture, which has shown it can tell, has nobody there
-+        val stored = if (i < 30) boxHeld.getOrNull(i)?.takeIf { it.species > 0 && !(sharp && empty[i]) } else null
++        val stored = if (i < 30) boxHeld.getOrNull(i)?.takeIf { it.species > 0 && !(sharp && empty[i]) && faces[i]?.kind == null } else null
 +        val m = stored ?: faces.getOrNull(i)?.who
 +        return m?.takeIf { it.species > 0 && !(holding && it.key == inHand?.key) }
 +    }
@@ -44608,6 +44750,10 @@ index 0000000..99be2f2
 +    }
 +
 +    companion object {
++        // How near a picture is to the game's file to be the same (0 to 90): measured, 0 to 33 for the
++        // same one on a poor picture, 38 and more for another, 47 and more for the wallpaper alone
++        private const val NEAR = 35f
++
 +        const val NONE = 0
 +        const val TEAM = 1
 +        const val CONFIRM = 2
@@ -44687,10 +44833,10 @@ index 0000000..99be2f2
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..f15dc39
+index 0000000..f646305
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1557 @@
+@@ -0,0 +1,1564 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -44778,7 +44924,10 @@ index 0000000..f15dc39
 +     * and in each of the thirty places, then the team's six, what stands there: its picture, an empty
 +     * one for nobody, null where the hand hides it.
 +     */
-+    class Box(val x: Int, val y: Int, val holds: Boolean, val cells: List<IntArray?>)
++    class Box(
++        val x: Int, val y: Int, val holds: Boolean, val cells: List<IntArray?>,
++        val raws: List<IntArray?> // the thirty places as they are, wallpaper too; null under the hand
++    )
 +
 +    /**
 +     * One of the team page's places: how long the name is, in the game's pixels; the HP, 0 to 1; and
@@ -45808,12 +45957,16 @@ index 0000000..f15dc39
 +            }
 +        }
 +        val holds = high(at(610, 234)) < 160 // its buttons are dimmed meanwhile
++        // The hand itself, and whom it holds under it
++        fun hidden(i: Int) = hx >= 0 && abs(hx - 4 - placeX(i)) < 26 && placeY(i) - hy in (if (holds) -30 else -26)..(if (holds) 38 else 30)
 +        return Box(hx, hy, holds, if (!all) emptyList() else (0 until 36).map { i ->
-+            val x = placeX(i)
-+            val y = placeY(i)
-+            // The hand itself, and whom it holds under it
-+            if (hx >= 0 && abs(hx - 4 - x) < 26 && y - hy in (if (holds) -30 else -26)..(if (holds) 38 else 30)) null
-+            else if (i < 30) standing(x, y) else beside(x, y)
++            if (hidden(i)) null else if (i < 30) standing(placeX(i), placeY(i)) else beside(placeX(i), placeY(i))
++        }, if (!all) emptyList() else (0 until 30).map { i ->
++            if (hidden(i)) null else {
++                val left = 400 + placeX(i) - CELL / 2
++                val top = placeY(i) - CELL / 2
++                IntArray(CELL * CELL) { at(left + it % CELL, top + it / CELL) or 0xFF000000.toInt() }
++            }
 +        })
 +    }
 +
