@@ -35487,7 +35487,7 @@ index 0000000..439d7d4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankIcons.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankIcons.kt
 new file mode 100644
-index 0000000..495919c
+index 0000000..36bb3db
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankIcons.kt
 @@ -0,0 +1,235 @@
@@ -35648,7 +35648,7 @@ index 0000000..495919c
 +        private const val SIZE = W * H * 2
 +        private const val LAST_IS_EGG = 1154 // Ultra Sun and Ultra Moon
 +        const val SCALE = 4
-+        private const val FILE = "icons.bin"
++        private const val FILE = "icons2.bin" // the first ones had those of the sixth generation wrong
 +        private const val WHY = "why.txt"
 +        private const val WORKING = "working"
 +        private val busy = AtomicBoolean()
@@ -41863,10 +41863,10 @@ index 0000000..82494ca
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeItems.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeItems.kt
 new file mode 100644
-index 0000000..f1e0fae
+index 0000000..37c6ded
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeItems.kt
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,190 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -41894,14 +41894,17 @@ index 0000000..f1e0fae
 + */
 +class AlizeItems(context: Context) {
 +    private val home = File(context.filesDir, "alize-icons")
-+    private val seenFile = File(home, "items-seen.txt")
++    private val cutHome = File(home, "items-cut")
++    private val seenFile = File(home, "items-seen2.txt")
 +    private var tables: List<ShortArray> = emptyList()
 +    private var small: List<AlizeFaces.Small?> = emptyList()
 +    private val seen = HashMap<Int, Int>() // told by the game's page
++    private val cuts = HashMap<Int, AlizeFaces.Small>() // as the game's page shows them, when none of its files is like it
 +    private var table = 0
 +    private var right = 0 // how often the page agreed with the table
 +    private var lookedAt = -9999L
 +    private var loading = false
++    private var failed = false
 +    private val ready = LruCache<Int, Bitmap>(120)
 +    private val main = Handler(Looper.getMainLooper())
 +    private val busy = AtomicBoolean()
@@ -41909,6 +41912,7 @@ index 0000000..f1e0fae
 +    /** Reads them on another thread; there from one of the next calls on. */
 +    private fun open(): Boolean {
 +        if (small.isNotEmpty()) return true
++        if (failed) return true
 +        val now = SystemClock.uptimeMillis()
 +        if (loading || now - lookedAt < 2000L) return false
 +        lookedAt = now
@@ -41936,7 +41940,15 @@ index 0000000..f1e0fae
 +                    val picture = p.getOrNull(1)?.toIntOrNull()
 +                    if (item != null && picture != null && picture in all.indices) told[item] = picture
 +                }
++                val kept = HashMap<Int, AlizeFaces.Small>()
++                cutHome.listFiles()?.forEach { c ->
++                    val id = c.name.toIntOrNull() ?: return@forEach
++                    if (c.length() != WIDE * WIDE * 4L) return@forEach
++                    val p = ByteBuffer.wrap(c.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
++                    AlizeFaces.trim(IntArray(WIDE * WIDE) { p.int }, WIDE, 12)?.let { kept[id] = it }
++                }
 +                main.post {
++                    cuts.putAll(kept)
 +                    seen.putAll(told)
 +                    tables = maps
 +                    small = all
@@ -41946,7 +41958,10 @@ index 0000000..f1e0fae
 +            } catch (e: Exception) {
 +                Log.error("[Alizé] the items' pictures: $e")
 +                f.delete()
-+                main.post { loading = false }
++                main.post {
++                    loading = false
++                    failed = true
++                }
 +            }
 +        }
 +        return false
@@ -41971,27 +41986,39 @@ index 0000000..f1e0fae
 +    fun of(item: Int): Bitmap? {
 +        if (item <= 0 || !open()) return null
 +        ready.get(item)?.let { return it }
-+        // More was seen against the table than for it: it is no such table
-+        val trusted = seen.size < 2 || right * 2 >= seen.size
-+        val at = seen[item] ?: if (trusted) (tables.getOrNull(table)?.getOrNull(item)?.toInt() ?: return null) and 0xFFFF else return null
-+        val s = small.getOrNull(at) ?: return null
++        // The table counts once the game's page has shown it right, and more often than wrong
++        val s = seen[item]?.let(small::getOrNull) ?: cuts[item]
++            ?: (if (right > 0 && right * 2 >= seen.size) tables.getOrNull(table)?.getOrNull(item)?.let { small.getOrNull(it.toInt() and 0xFFFF) } else null)
++            ?: return null
 +        return AlizeFaces.twice(AlizeFaces.twice(s)).bitmap().also { ready.put(item, it) }
 +    }
 +
 +    /** [art]: what the game shows of that [item], a square of [WIDE] pixels cut out of its page. */
 +    fun learn(item: Int, art: IntArray) {
-+        if (item <= 0 || item in seen || !open() || !busy.compareAndSet(false, true)) return
++        if (item <= 0 || item in seen || item in cuts || !open() || !busy.compareAndSet(false, true)) return
 +        val all = small
 +        thread(name = "AlizeItem", priority = Thread.MIN_PRIORITY) {
 +            try {
-+                val cut = AlizeFaces.trim(alone(art), WIDE, 12)
++                val clear = alone(art)
++                val cut = AlizeFaces.trim(clear, WIDE, 30)
 +                val at = if (cut == null) -1 else AlizeFaces.which(cut, all)
 +                AlizePlates.note("item $item: ${cut?.w}x${cut?.h} is $at, table ${tables.getOrNull(table)?.getOrNull(item)}")
 +                if (at >= 0) main.post {
 +                    seen[item] = at
 +                    runCatching { seenFile.appendText("$item $at\n") }
 +                    judge()
++                } else if (cut != null && cut.w < WIDE - 2 && cut.h < WIDE - 2) {
++                    cutHome.mkdirs()
++                    val b = ByteBuffer.allocate(WIDE * WIDE * 4).order(ByteOrder.LITTLE_ENDIAN)
++                    clear.forEach(b::putInt)
++                    runCatching { File(cutHome, "$item").writeBytes(b.array()) }
++                    main.post {
++                        cuts[item] = cut
++                        ready.remove(item)
++                    }
 +                }
++            } catch (e: Exception) {
++                Log.error("[Alizé] item $item: $e")
 +            } finally {
 +                busy.set(false)
 +            }
@@ -42025,7 +42052,7 @@ index 0000000..f1e0fae
 +    }
 +
 +    companion object {
-+        const val FILE = "items.bin"
++        const val FILE = "items2.bin" // the first ones were read wrong
 +        const val WIDE = 32
 +        private const val ROOM = 800
 +    }
@@ -42968,10 +42995,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..6283729
+index 0000000..99be2f2
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
-@@ -0,0 +1,1636 @@
+@@ -0,0 +1,1686 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -44053,8 +44080,15 @@ index 0000000..6283729
 +    private var boxName = ""
 +    private var boxWords: List<String> = emptyList()
 +    private var boxHeld: List<AlizeBattleMenu.Member> = emptyList()
-+    private val faces = arrayOfNulls<Face>(6)
-+    private val faceFrom = arrayOfNulls<IntArray>(6)
++    private val faces = arrayOfNulls<Face>(36)
++    private val faceFrom = arrayOfNulls<IntArray>(36)
++    private val empty = BooleanArray(36) // the picture has nobody there
++    private var sharp = false // the picture and the memory have agreed on somebody
++    private var picked: AlizeBattleMenu.Member? = null // about whom the menu was
++    private var pickedArt: Bitmap? = null
++    private var pickedAt = 0L
++    private var underAt = -1
++    private var underSeen = 0L
 +    private val known = LinkedHashMap<Long, AlizeBattleMenu.Member>() // everyone seen here
 +    private var lastBox = 0 // the last place the hand was at
 +    private var under: AlizeBattleMenu.Member? = null // who was there before it took anyone
@@ -44064,6 +44098,7 @@ index 0000000..6283729
 +    private var heldArt: Bitmap? = null
 +    private val farIcons by lazy { org.citra.citra_emu.bank.BankIcons(context) } // for the other thread
 +    private var searching = false
++    private val sought = arrayOfNulls<IntArray>(36)
 +
 +    /** Everyone met in the PC, for their own page. */
 +    val met: Collection<AlizeBattleMenu.Member> get() = known.values
@@ -44080,26 +44115,39 @@ index 0000000..6283729
 +
 +    fun box(name: String, now: AlizePlates.Box, inside: List<AlizeBattleMenu.Member>, party: List<AlizeBattleMenu.Member>) {
 +        val before = if (name == boxName) boxHeld else emptyList()
++        val time = SystemClock.uptimeMillis()
++        if (name != boxName) for (i in 0 until 30) {
++            faces[i] = null
++            faceFrom[i] = null
++            empty[i] = false
++        }
 +        boxName = name
 +        boxHeld = inside
 +        for (m in party) if (m.species > 0) known[m.key] = m
 +        for (m in inside) if (m.species > 0) known[m.key] = m
-+        for (i in 0 until 6) {
-+            val cut = now.cells.getOrNull(30 + i)
++        for (i in 0 until 36) {
++            val cut = now.cells.getOrNull(i)
 +            if (cut == null) { // under the hand: whoever was there, or, at first, as the last save has it
-+                if (faces[i] == null && faceFrom[i] == null) party.getOrNull(i)?.let { faces[i] = Face(it, it, null) }
++                if (i >= 30 && faces[i] == null && faceFrom[i] == null) party.getOrNull(i - 30)?.let { faces[i] = Face(it, it, null) }
++                empty[i] = false
 +                continue
 +            }
-+            if (cut.isEmpty()) {
++            empty[i] = cut.isEmpty()
++            val mine = i < 30 && (inside.getOrNull(i)?.species ?: 0) > 0
++            if (mine && cut.isNotEmpty()) sharp = true
++            if (cut.isEmpty() || mine) {
 +                faces[i] = null
 +                faceFrom[i] = cut
 +            } else if (faceFrom[i]?.contentEquals(cut) != true) {
 +                faceFrom[i] = cut
 +                faces[i] = face(i, cut, party)
 +            } else {
-+                // Its kind is known but not yet which one: it has just left the box
++                // Its kind is known but not yet which one: it has just left its place
 +                val f = faces[i]
 +                if (f?.kind != null && (f.who == null || f.who.key < 0L)) faces[i] = Face(f.kind, oneOf(f.kind, i, party), f.art)
++                else if (f != null && f.kind == null && !searching && sought[i] !== faceFrom[i]) {
++                    AlizeFaces.trim(cut, if (i < 30) AlizePlates.CELL else AlizePlates.SIDE_W)?.let { search(i, cut, it) }
++                }
 +            }
 +        }
 +        if (now.x >= 0) {
@@ -44111,8 +44159,16 @@ index 0000000..6283729
 +            if (boxCursor in 0 until 36) lastBox = boxCursor
 +        }
 +        if (now.holds && !holding) {
-+            inHand = under
-+            heldArt = underArt
++            // The menu told whom; without it, whoever was under the hand
++            val told = time - pickedAt < 4000L && picked != null
++            inHand = if (told) picked else under
++            heldArt = if (told) pickedArt else underArt
++            faces.forEachIndexed { i, f -> if (f != null && f.who?.key == inHand?.key) faces[i] = null }
++        } else if (!now.holds && holding && boxCursor in 0 until 36) {
++            // Put down: there at once, though the hand still hides it
++            if (inHand != null || heldArt != null) faces[boxCursor] = Face(inHand, inHand, heldArt)
++            faceFrom[boxCursor] = null
++            picked = null
 +        }
 +        holding = now.holds
 +        if (holding) {
@@ -44127,8 +44183,15 @@ index 0000000..6283729
 +            inHand = null
 +            heldArt = null
 +            if (boxCursor in 0 until 36) {
-+                under = whoIs(boxCursor)
-+                underArt = if (boxCursor >= 30) faces[boxCursor - 30]?.art else null
++                val who = whoIs(boxCursor)
++                val art = faces[boxCursor]?.art
++                // One that is being lifted is gone from the picture a moment before the hand has it
++                if (boxCursor != underAt || who != null || art != null || time - underSeen > 1500L) {
++                    under = who
++                    underArt = art
++                    underAt = boxCursor
++                    underSeen = time
++                }
 +                under?.let { boxKey = it.key }
 +            }
 +        }
@@ -44136,22 +44199,35 @@ index 0000000..6283729
 +
 +    /** Who a picture of the game's page shows. */
 +    private fun face(i: Int, cut: IntArray, party: List<AlizeBattleMenu.Member>): Face? {
-+        val small = AlizeFaces.trim(cut, AlizePlates.SIDE_W) ?: return null
++        val small = AlizeFaces.trim(cut, if (i < 30) AlizePlates.CELL else AlizePlates.SIDE_W) ?: return null
 +        val art = AlizeFaces.twice(AlizeFaces.twice(small)).bitmap()
 +        val kinds = known.values.distinctBy { it.species * 256 + (it.form shr 3) * 2 + (it.form shr 1 and 1) }
-+        val at = AlizeFaces.which(small, kinds.map { cards.icons.small(it.species, it.form shr 3, it.form and 2 != 0) })
++        val at = AlizeFaces.which(small, kinds.map { seenAt(i, cards.icons.small(it.species, it.form shr 3, it.form and 2 != 0)) })
 +        if (at >= 0) return Face(kinds[at], oneOf(kinds[at], i, party), art)
 +        search(i, cut, small)
 +        return Face(null, null, art)
++    }
++
++    /** In a box they stand closer: what is left of one there. */
++    private fun seenAt(i: Int, s: AlizeFaces.Small?) = if (i < 30) clipped(s, AlizePlates.CELL, AlizePlates.CELL) else s
++
++    private fun clipped(s: AlizeFaces.Small?, width: Int, height: Int): AlizeFaces.Small? {
++        if (s == null || s.w <= width && s.h <= height) return s
++        val w = minOf(s.w, width)
++        val h = minOf(s.h, height)
++        val x = (s.w - w) / 2
++        val y = (s.h - h) / 2
++        return AlizeFaces.Small(w, h, IntArray(w * h) { s.px[(y + it / w) * s.w + x + it % w] })
 +    }
 +
 +    /** Nobody met so far: among all there are, meanwhile the game's picture is there. */
 +    private fun search(i: Int, cut: IntArray, small: AlizeFaces.Small) {
 +        if (searching) return
 +        searching = true
++        sought[i] = faceFrom[i]
 +        kotlin.concurrent.thread(name = "AlizeFace", priority = Thread.MIN_PRIORITY) {
 +            val at = try {
-+                AlizeFaces.which(small, (0..721).map { farIcons.small(it, 0, false) })
++                AlizeFaces.which(small, (0..721).map { seenAt(i, farIcons.small(it, 0, false)) })
 +            } catch (e: Exception) {
 +                -1
 +            }
@@ -44177,12 +44253,17 @@ index 0000000..6283729
 +        boxHeld.forEach { if (it.species > 0) taken += it.key }
 +        inHand?.let { taken += it.key }
 +        faces.forEachIndexed { k, f -> if (k != i) f?.who?.let { taken += it.key } }
-+        val free = (listOf(faces[i]?.who, party.getOrNull(i)) + party + known.values).filter { like(it) && it!!.key !in taken }
++        val free = (listOf(faces[i]?.who, party.getOrNull(i - 30)) + party + known.values).filter { like(it) && it!!.key !in taken }
 +        return free.firstOrNull() ?: stranger(kind.species)
 +    }
 +
 +    fun boxMenu(words: List<String>, now: AlizePlates.Box) {
 +        boxWords = words
++        if (under != null || underArt != null) {
++            picked = under
++            pickedArt = underArt
++            pickedAt = SystemClock.uptimeMillis()
++        }
 +        val shown = words.indices.filter { words[it].isNotEmpty() }
 +        if (now.x >= 0) boxRow = shown.indexOf(Math.round((now.y - 17) / 30f)).let { if (it < 0) boxRow.coerceIn(0, shown.size - 1) else it }
 +    }
@@ -44195,14 +44276,8 @@ index 0000000..6283729
 +        val left = (party + known.values).distinctBy { it.key }.toMutableList()
 +        return slots.map { slot ->
 +            fun long(name: String) = menu.gameWidth(name).let { abs(slot.name - it) <= 5f + it * 0.07f }
-+            fun clipped(s: AlizeFaces.Small?): AlizeFaces.Small? { // the game's page cuts them narrower
-+                if (s == null || s.w <= AlizePlates.PICTURE_W && s.h <= AlizePlates.PICTURE_H) return s
-+                val w = minOf(s.w, AlizePlates.PICTURE_W)
-+                val h = minOf(s.h, AlizePlates.PICTURE_H)
-+                val x = (s.w - w) / 2
-+                val y = (s.h - h) / 2
-+                return AlizeFaces.Small(w, h, IntArray(w * h) { s.px[(y + it / w) * s.w + x + it % w] })
-+            }
++            // The game's page cuts them narrower
++            fun clipped(s: AlizeFaces.Small?) = clipped(s, AlizePlates.PICTURE_W, AlizePlates.PICTURE_H)
 +            val seen = AlizeFaces.trim(slot.picture, AlizePlates.PICTURE_W) ?: return null
 +            val mine = left.filter { long(it.name) }
 +            val at = AlizeFaces.which(seen, mine.map { clipped(cards.icons.small(it.species, it.form shr 3, it.form and 2 != 0)) })
@@ -44215,7 +44290,9 @@ index 0000000..6283729
 +
 +    /** Whoever is in that place. */
 +    private fun whoIs(i: Int): AlizeBattleMenu.Member? {
-+        val m = if (i < 30) boxHeld.getOrNull(i) else faces.getOrNull(i - 30)?.who
++        // The memory first, unless the picture, which has shown it can tell, has nobody there
++        val stored = if (i < 30) boxHeld.getOrNull(i)?.takeIf { it.species > 0 && !(sharp && empty[i]) } else null
++        val m = stored ?: faces.getOrNull(i)?.who
 +        return m?.takeIf { it.species > 0 && !(holding && it.key == inHand?.key) }
 +    }
 +
@@ -44224,11 +44301,11 @@ index 0000000..6283729
 +        var moving = false
 +        if (m != null) moving = sheet(c, m, 174f) else {
 +            AlizeLook.panel(c, LEFT, 36f, 174f, 177f, 13f, sea = true)
-+            val art = if (holding) heldArt else if (lastBox >= 30) faces[lastBox - 30]?.art else null
++            val art = if (holding) heldArt else faces.getOrNull(lastBox)?.art
 +            if (art != null) picture(c, art, (LEFT + 174f) / 2f, 100f, 52f) else {
 +                menu.write(c, boxName, (LEFT + 174f) / 2f, 96f, 14f, 80f, DARK, AlizeBattleMenu.GOLD, Paint.Align.CENTER)
 +                menu.write(
-+                    c, "${boxHeld.count { it.species > 0 && it.key != inHand?.key }} / 30", (LEFT + 174f) / 2f, 113f, 12f, 80f, DARK,
++                    c, "${(0 until 30).count { whoIs(it) != null || faces[it] != null }} / 30", (LEFT + 174f) / 2f, 113f, 12f, 80f, DARK,
 +                    align = Paint.Align.CENTER
 +                )
 +            }
@@ -44259,7 +44336,7 @@ index 0000000..6283729
 +                if (holds > 0 && !thing(c, holds, b.right - 3.6f, b.bottom - 3.6f, 9f)) {
 +                    menu.oval(c, b.right - 3f, b.bottom - 3f, 1.7f, 1.7f, AlizeBattleMenu.GOLD)
 +                }
-+            } else if (i >= 30 && who == null) faces[i - 30]?.takeIf { it.who == null }?.art?.let { picture(c, it, b.centerX(), b.centerY(), 22f) }
++            } else if (who == null) faces[i]?.takeIf { it.who == null }?.art?.let { picture(c, it, b.centerX(), b.centerY(), if (i < 30) 18f else 22f) }
 +        }
 +        if (page == BOX_MENU) {
 +            // Who it is about stays in sight; what to do is under its name
@@ -44610,10 +44687,10 @@ index 0000000..6283729
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..cf7c8fb
+index 0000000..f15dc39
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1542 @@
+@@ -0,0 +1,1557 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -44999,7 +45076,7 @@ index 0000000..cf7c8fb
 +    private fun read(): Seen {
 +        val menu = menuBar()
 +        val bottom = stride == 720
-+        val nav = bottom && !menu && navSide()
++        val nav = bottom && !menu && (navSide() || navBar())
 +        val quiet = sideBySide || menu
 +        val frame = if (quiet) null else framed()
 +        // Nobody speaks in a bubble while a turn is played: that is a flash of light
@@ -45083,7 +45160,7 @@ index 0000000..cf7c8fb
 +            frame,
 +            bubble,
 +            menu,
-+            nav && Color.red(at(690, 15)) > 215,
++            nav && (navSide() && Color.red(at(690, 15)) > 215 || navBar() && Color.red(at(700, 224)) > 88),
 +            if (bottom && menu) IntArray(6) { icon(27 + it % 2 * 160, 59 + it / 2 * 60) } else null,
 +            bottom && allBlack(),
 +            nav,
@@ -45395,6 +45472,21 @@ index 0000000..cf7c8fb
 +        }
 +        fun same(x: Int, y: Int) = near(at(x, y), r, Color.green(one), Color.blue(one), 14)
 +        return intArrayOf(662, 676, 704, 715).all { same(it, 15) } && (35..195 step 20).count { same(650, it) } >= 6
++    }
++
++    /** The same by its row of programs, at the bottom of each of its pages: grey, and the first one green. */
++    private fun navBar(): Boolean {
++        val one = at(700, 224)
++        val r = Color.red(one)
++        if (r !in 22..130) return false
++        for (x in intArrayOf(420, 440, 690, 700, 708)) {
++            val p = at(x, 224)
++            val high = maxOf(Color.red(p), Color.green(p), Color.blue(p))
++            if (high - minOf(Color.red(p), Color.green(p), Color.blue(p)) > 18 || abs(high - r) > 18) return false
++        }
++        // Its first and the violet before its last
++        val green = (212..218).count { y -> val p = at(451, y); Color.green(p) > Color.red(p) * 3 / 2 && Color.green(p) > Color.blue(p) * 3 / 2 }
++        return green >= 4
 +    }
 +
 +    /**
@@ -53397,10 +53489,10 @@ index 0000000..9e1d32d
 +} // namespace AlizeBattle6
 diff --git a/src/android/app/src/main/jni/alize_box6.h b/src/android/app/src/main/jni/alize_box6.h
 new file mode 100644
-index 0000000..ec7c75d
+index 0000000..420ce1a
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_box6.h
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,139 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv3 or any later version
 +//
@@ -53422,19 +53514,24 @@ index 0000000..ec7c75d
 +
 +// Each part goes on where the one before ends, with eight bytes between them (the money and the team
 +// are where that puts them)
-+constexpr u32 LayoutFromBag = 0x3280, BoxesFromBag = 0x2EADC;
++// (the names of the boxes, seen in the game, say it to the byte; where the first Pokémon is, one that
++// can be read tells, see Settle)
++constexpr u32 LayoutFromBag = 0x327C, BoxesFromBag = 0x2EAD8;
 +constexpr u32 Boxes = 31, Room = 30, Stored = 0xE8, NameSize = 0x22;
 +
 +class Reader {
 +public:
 +    void Look(const PageMap& map, u32 bag, int wanted) {
 +        names.clear();
-+        masks.clear();
 +        slots.clear();
 +        current = -1;
 +        if (!bag || wanted < 0 || wanted >= static_cast<int>(Boxes)) {
 +            return;
 +        }
++        if (!sure) {
++            Settle(map, bag);
++        }
++        const u32 first = bag + BoxesFromBag + shift;
 +        std::array<u8, AlizeParty6::Size> data{};
 +        for (u32 b = 0; b < Boxes; b++) {
 +            std::u16string name;
@@ -53452,22 +53549,21 @@ index 0000000..ec7c75d
 +        if (AlizeParty6::MemberReader::Copy(map, bag + LayoutFromBag + 0x43F, 1, data)) {
 +            current = data[0];
 +        }
-+        for (u32 b = 0; b < Boxes; b++) {
-+            u32 mask = 0;
-+            for (u32 i = 0; i < Room; i++) {
-+                const u32 at = bag + BoxesFromBag + (b * Room + i) * Stored;
-+                if (AlizeParty6::MemberReader::Copy(map, at, 8, data) && AlizeProbe::Read<u16>(&data[6]) != 0 &&
-+                    AlizeProbe::Read<u32>(data.data()) != 0) {
-+                    mask |= 1u << i;
++        if (looks++ % 16 == 0) {
++            masks.clear();
++            for (u32 b = 0; b < Boxes; b++) {
++                u32 mask = 0;
++                for (u32 i = 0; i < Room; i++) {
++                    mask |= Somebody(map, first + (b * Room + i) * Stored) ? 1u << i : 0;
 +                }
++                masks.push_back(mask);
 +            }
-+            masks.push_back(mask);
 +        }
 +        strange = 0;
 +        for (u32 i = 0; i < Room; i++) {
 +            AlizeProbe::Member m{};
 +            data.fill(0);
-+            const u32 at = bag + BoxesFromBag + (static_cast<u32>(wanted) * Room + i) * Stored;
++            const u32 at = first + (static_cast<u32>(wanted) * Room + i) * Stored;
 +            if (AlizeParty6::MemberReader::Copy(map, at, Stored, data) &&
 +                !AlizeParty6::MemberReader::Good(data, Stored, m)) {
 +                strange += AlizeProbe::Read<u32>(data.data()) != 0;
@@ -53490,11 +53586,45 @@ index 0000000..ec7c75d
 +    int Current() const {
 +        return current;
 +    }
++    /// How far from the expected place, and whether somebody was read there
++    int Shift() const {
++        return sure ? shift : 9999;
++    }
 +    int Strange() const {
 +        return strange;
 +    }
 +
 +private:
++    static bool Somebody(const PageMap& map, u32 at) {
++        std::array<u8, AlizeParty6::Size> data{};
++        if (!AlizeParty6::MemberReader::Copy(map, at, 8, data) || AlizeProbe::Read<u32>(data.data()) == 0 ||
++            AlizeProbe::Read<u16>(&data[4]) != 0 || AlizeProbe::Read<u16>(&data[6]) == 0) {
++            return false;
++        }
++        AlizeProbe::Member m{};
++        return AlizeParty6::MemberReader::Copy(map, at, Stored, data) && AlizeParty6::MemberReader::Good(data, Stored, m);
++    }
++
++    /// Each Pokémon has a sum over all of it: only the right place gives any
++    void Settle(const PageMap& map, u32 bag) {
++        u32 most = 0;
++        for (int k = 0; k <= 32; k++) {
++            const int by = (k % 2 ? -(k + 1) / 2 : k / 2) * 4;
++            u32 n = 0;
++            for (u32 i = 0; i < Boxes * Room; i++) {
++                n += Somebody(map, bag + BoxesFromBag + by + i * Stored);
++            }
++            if (n > most) {
++                most = n;
++                shift = by;
++                sure = true;
++            }
++        }
++    }
++
++    int shift = 0;
++    bool sure = false;
++    u32 looks = 0;
 +    std::vector<AlizeProbe::Member> slots; // species 0 where there is none
 +    std::vector<std::u16string> names;
 +    std::vector<u32> masks;
@@ -53744,10 +53874,10 @@ index 0000000..bd8225a
 +}
 diff --git a/src/android/app/src/main/jni/alize_icons.h b/src/android/app/src/main/jni/alize_icons.h
 new file mode 100644
-index 0000000..5b713ff
+index 0000000..2be4e44
 --- /dev/null
 +++ b/src/android/app/src/main/jni/alize_icons.h
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,561 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +//
@@ -53987,6 +54117,48 @@ index 0000000..5b713ff
 +        }
 +        return n;
 +    };
++    if (!newer && format == 7 && file.size() > 0x28 + 8 && Get16(&file[0]) == 2) {
++        // The sixth generation's own: a palette, then a number for each pixel, or two in a byte when
++        // there are fewer than sixteen colours (pk3DS, BCLIM.cs)
++        const u32 colours = Get16(&file[2]), tw = power(std::max(w, h));
++        const std::size_t at = 4 + colours * 2;
++        if (colours == 0 || colours > 256 || at >= file.size() - 0x28) {
++            return false;
++        }
++        const std::size_t have = file.size() - 0x28 - at;
++        const bool half = colours < 16 || (colours == 16 && have < tw * tw * 3 / 4);
++        // Which half of a byte comes first is told by the picture: the wrong way every other column is torn
++        std::vector<u16> best;
++        u32 least = 0xFFFFFFFF;
++        for (u32 way = 0; way < (half ? 2u : 1u); way++) {
++            out.assign(Wide * High, 0);
++            for (u32 i = 0; i < tw * tw; i++) {
++                const std::size_t p = half ? i / 2 : i;
++                if (p >= have) {
++                    break;
++                }
++                const u32 k = i % 64, tile = i / 64;
++                const u32 x = tile % (tw / 8) * 8 + ((k & 1) | ((k >> 1) & 2) | ((k >> 2) & 4));
++                const u32 y = tile / (tw / 8) * 8 + (((k >> 1) & 1) | ((k >> 2) & 2) | ((k >> 3) & 4));
++                const u32 v = half ? (file[at + p] >> ((i % 2 == way) ? 4 : 0)) & 15 : file[at + p];
++                if (x < w && y < h && v < colours) {
++                    out[y * Wide + x] = Get16(&file[4 + v * 2]);
++                }
++            }
++            u32 torn = 0;
++            for (u32 y = 0; y < h; y++) {
++                for (u32 x = 1; x < w; x++) {
++                    torn += out[y * Wide + x] != out[y * Wide + x - 1];
++                }
++            }
++            if (torn < least) {
++                least = torn;
++                best = out;
++            }
++        }
++        out = std::move(best);
++        return true;
++    }
 +    const u32 tw = power(turned ? h : w), th = power(turned ? w : h), bytes = format == 9 ? 4 : 2;
 +    if (std::size_t{tw} * th * bytes > file.size() - 0x28) {
 +        return false;
@@ -55965,7 +56137,7 @@ index 659f7eb..f9507b0 100644
  
  void AndroidMultiplayer::NetPlaySendMessage(const std::string& msg) {
 diff --git a/src/android/app/src/main/jni/native.cpp b/src/android/app/src/main/jni/native.cpp
-index 7b45154..269db74 100644
+index 7b45154..e0d8bbd 100644
 --- a/src/android/app/src/main/jni/native.cpp
 +++ b/src/android/app/src/main/jni/native.cpp
 @@ -2,6 +2,7 @@
@@ -56178,7 +56350,7 @@ index 7b45154..269db74 100644
 +    // One of the PC's boxes, while its page is open
 +    static AlizeBox6::Reader boxes;
 +    boxes.Look(map, hud_bag.Address(), hud_box_wanted);
-+    std::vector<jlong> box{boxes.Current(), boxes.Strange()};
++    std::vector<jlong> box{boxes.Current(), boxes.Strange() * 100000 + boxes.Shift()};
 +    std::vector<jint> box_masks(boxes.Masks().begin(), boxes.Masks().end());
 +    std::u16string box_names, box_called;
 +    std::vector<jint> box_details;
