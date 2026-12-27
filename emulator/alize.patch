@@ -42968,7 +42968,7 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..48b2d09
+index 0000000..6283729
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 @@ -0,0 +1,1636 @@
@@ -44060,7 +44060,7 @@ index 0000000..48b2d09
 +    private var under: AlizeBattleMenu.Member? = null // who was there before it took anyone
 +    private var underArt: Bitmap? = null
 +    private var holding = false
-+    private var held: AlizeBattleMenu.Member? = null // whom the hand has
++    private var inHand: AlizeBattleMenu.Member? = null // whom the hand has
 +    private var heldArt: Bitmap? = null
 +    private val farIcons by lazy { org.citra.citra_emu.bank.BankIcons(context) } // for the other thread
 +    private var searching = false
@@ -44111,7 +44111,7 @@ index 0000000..48b2d09
 +            if (boxCursor in 0 until 36) lastBox = boxCursor
 +        }
 +        if (now.holds && !holding) {
-+            held = under
++            inHand = under
 +            heldArt = underArt
 +        }
 +        holding = now.holds
@@ -44119,12 +44119,12 @@ index 0000000..48b2d09
 +            // Put down on another, who is in the hand now
 +            val here = inside.getOrNull(lastBox)
 +            val was = before.getOrNull(lastBox)
-+            if (here != null && was != null && here.key == held?.key && was.species > 0 && was.key != here.key) {
-+                held = was
++            if (here != null && was != null && here.key == inHand?.key && was.species > 0 && was.key != here.key) {
++                inHand = was
 +                heldArt = null
 +            }
 +        } else {
-+            held = null
++            inHand = null
 +            heldArt = null
 +            if (boxCursor in 0 until 36) {
 +                under = whoIs(boxCursor)
@@ -44175,7 +44175,7 @@ index 0000000..48b2d09
 +        fun like(m: AlizeBattleMenu.Member?) = m != null && m.species == kind.species && m.form shr 3 == kind.form shr 3
 +        val taken = HashSet<Long>()
 +        boxHeld.forEach { if (it.species > 0) taken += it.key }
-+        held?.let { taken += it.key }
++        inHand?.let { taken += it.key }
 +        faces.forEachIndexed { k, f -> if (k != i) f?.who?.let { taken += it.key } }
 +        val free = (listOf(faces[i]?.who, party.getOrNull(i)) + party + known.values).filter { like(it) && it!!.key !in taken }
 +        return free.firstOrNull() ?: stranger(kind.species)
@@ -44216,11 +44216,11 @@ index 0000000..48b2d09
 +    /** Whoever is in that place. */
 +    private fun whoIs(i: Int): AlizeBattleMenu.Member? {
 +        val m = if (i < 30) boxHeld.getOrNull(i) else faces.getOrNull(i - 30)?.who
-+        return m?.takeIf { it.species > 0 && !(holding && it.key == held?.key) }
++        return m?.takeIf { it.species > 0 && !(holding && it.key == inHand?.key) }
 +    }
 +
 +    private fun boxes(c: Canvas): Boolean {
-+        val m = if (holding) held else whoIs(lastBox)
++        val m = if (holding) inHand else whoIs(lastBox)
 +        var moving = false
 +        if (m != null) moving = sheet(c, m, 174f) else {
 +            AlizeLook.panel(c, LEFT, 36f, 174f, 177f, 13f, sea = true)
@@ -44228,7 +44228,7 @@ index 0000000..48b2d09
 +            if (art != null) picture(c, art, (LEFT + 174f) / 2f, 100f, 52f) else {
 +                menu.write(c, boxName, (LEFT + 174f) / 2f, 96f, 14f, 80f, DARK, AlizeBattleMenu.GOLD, Paint.Align.CENTER)
 +                menu.write(
-+                    c, "${boxHeld.count { it.species > 0 && it.key != held?.key }} / 30", (LEFT + 174f) / 2f, 113f, 12f, 80f, DARK,
++                    c, "${boxHeld.count { it.species > 0 && it.key != inHand?.key }} / 30", (LEFT + 174f) / 2f, 113f, 12f, 80f, DARK,
 +                    align = Paint.Align.CENTER
 +                )
 +            }
@@ -44300,7 +44300,7 @@ index 0000000..48b2d09
 +        val x = at.centerX() + 2f
 +        val y = at.top + 3f
 +        menu.oval(c, x, at.centerY() + 6f, 7f, 2.4f, 0x70020A1C)
-+        if (held?.let { cards.sprite(c, it, x, y, 0.84f) } != true) heldArt?.let { picture(c, it, x, y, 25f) }
++        if (inHand?.let { cards.sprite(c, it, x, y, 0.84f) } != true) heldArt?.let { picture(c, it, x, y, 25f) }
 +    }
 +
 +    private var about = 0L
@@ -52213,10 +52213,10 @@ index 0000000..803d1bb
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt
 new file mode 100644
-index 0000000..7a103a0
+index 0000000..5292f0d
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,230 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -52324,10 +52324,33 @@ index 0000000..7a103a0
 +        result
 +    }
 +
++    /**
++     * Without Internet: a Wi-Fi that leads nowhere, as another phone's hotspot, is passed over by Android
++     * for the mobile network. What is opened in [run] goes through it all the same.
++     */
++    private fun <T> onWifi(run: () -> T): T {
++        val all = org.citra.citra_emu.CitraApplication.appContext
++            .getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
++        fun wifi(net: android.net.Network?) =
++            net != null && all.getNetworkCapabilities(net)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
++        val net = try {
++            @Suppress("DEPRECATION")
++            if (wifi(all.activeNetwork)) null else all.allNetworks.firstOrNull(::wifi)
++        } catch (e: Exception) {
++            null
++        } ?: return run()
++        all.bindProcessToNetwork(net)
++        return try {
++            run()
++        } finally {
++            all.bindProcessToNetwork(null)
++        }
++    }
++
 +    private fun quietly(run: () -> Int): Int {
 +        busy = true
 +        return try {
-+            run()
++            onWifi(run)
 +        } finally {
 +            busy = false
 +        }
@@ -52371,7 +52394,9 @@ index 0000000..7a103a0
 +    }
 +
 +    /** On a thread of its own: the rooms on the same network, after three seconds at most. */
-+    fun find(): List<Room> {
++    fun find(): List<Room> = onWifi(::look)
++
++    private fun look(): List<Room> {
 +        val found = LinkedHashMap<String, Room>()
 +        val own = mine()
 +        try {
