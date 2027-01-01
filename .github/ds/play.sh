@@ -49,19 +49,19 @@ key() { for k in "$@"; do a shell input keyevent $k; sleep 0.5; done; } # 19-22 
 state() { a shell "ls -la '/sdcard/Alize/ds/Essai DS/save' '/sdcard/Alize/ds/Essai DS/states'" | grep Essai\\\|quick; }
 find_ "Programme d" && a shell input swipe $x $y $x $y 2500; sleep 4; see 1-sheet; a shell input keyevent 4; sleep 3
 find_ "Programme d" && tap $x $y; sleep 12; see 2-upright
-tap 400 1000; sleep 1; tap 700 1400; sleep 1; see 3-stylus; state
-hold 629 2350 600; sleep 4; state
+tap 400 1000; sleep 1; hold 700 1400 500; sleep 1; see 3-stylus; state
+hold 629 2350 1500; sleep 6; state
 hold 961 2086 2500 & sleep 1; see 4-pressed; wait $!
 tap 421 1809; sleep 3; see 5-menu
-key 20 20 96; sleep 8; see 6-quick; state
+key 20 20 20 96; sleep 8; see 6-quick; state
 key 97; sleep 2; tap 250 1600; sleep 1; see 7-after
-tap 421 1809; sleep 3; key 20 20 20 96; sleep 3; see 8-ask; a shell input keyevent 61 61 66; find_ "android:id/button1" && tap $x $y; sleep 8; see 9-back
+tap 421 1809; sleep 3; key 20 20 20 20 96; sleep 3; see 8-ask; find_ "android:id/button1" && tap $x $y; sleep 8; see 9-back
 a shell settings put system user_rotation 1; sleep 6; see A-lying
 tap 335 207; sleep 2; tap 1200 500; sleep 1; see B-swapped
 tap 455 207; sleep 2; see C-fast; tap 455 207
-tap 213 207; sleep 3; see D-menu; key 20 20 96 96; see E-modes; key 97; sleep 2; see F-one
+tap 213 207; sleep 3; see D-menu; key 20 20 20 96 96; see E-modes; key 97; sleep 2; see F-one
 a shell input keyevent 3; sleep 3; a shell am start -n $M | tail -1; sleep 5; see G-back
-a shell input keyevent 4; sleep 3; key 20 20 20 20 20 22 96; sleep 5; see H-library
+a shell input keyevent 4; sleep 3; key 20 20 20 20 20 20 22 96; sleep 5; see H-library
 a shell settings put system user_rotation 0; sleep 4; see I-library
 echo "still there: $(a shell pidof $P:ds)"
 find_ "Programme d" && tap $x $y; sleep 10; see J-again
