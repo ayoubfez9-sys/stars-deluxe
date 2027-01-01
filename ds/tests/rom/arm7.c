@@ -14,7 +14,12 @@ static u8 spi(u8 v, int more) {
     return (u8)R16(0x040001C2);
 }
 static u32 ask(u8 what) { spi(what, 1); const u32 h = spi(0, 1); return (h << 8 | spi(0, 0)) >> 3 & 0xFFF; }
+// Once a picture, as games have it: this is when codes are applied
+static void picture(void) { R32(0x04000214) = R32(0x04000214); }
 int main(void) {
+    *(void (**)(void))0x0380FFFC = picture;
+    R16(0x04000004) = 8; R32(0x04000210) = 1; R32(0x04000208) = 1;
+    __asm__ volatile("msr cpsr_c, #0x1F");
     R16(0x04000304) |= 1;
     R16(0x04000500) = 0x807F;
     // A note, softly
@@ -32,4 +37,4 @@ int main(void) {
         SHARED[1] = most;
     }
 }
-__attribute__((section(".start"), naked)) void start(void) { __asm__("ldr sp, =0x0380FD00\n b main\n .ltorg"); }
+__attribute__((section(".start"), naked)) void start(void) { __asm__("msr cpsr_c, #0xDF\n ldr sp, =0x0380FD00\n b main\n .ltorg"); }

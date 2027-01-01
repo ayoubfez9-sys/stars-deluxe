@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build.py OUT.nds [CODE]: the test program (arm9.c, arm7.c) as a DS cartridge. Needs clang and lld."""
+"""build.py OUT.nds [CODE] [ARM9.c] [NAME]: the test program (arm9.c, arm7.c) as a DS cartridge. Needs clang and lld."""
 import os, struct, subprocess, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__))
 def make(src, cpu, at):
@@ -17,7 +17,7 @@ def crc(b):
         c ^= x
         for _ in range(8): c = c >> 1 ^ (0xA001 if c & 1 else 0)
     return c
-a9, a7 = make('arm9.c', 'arm946e-s', 0x02000000), make('arm7.c', 'arm7tdmi', 0x03800000)
+a9, a7 = make(sys.argv[3] if len(sys.argv) > 3 else 'arm9.c', 'arm946e-s', 0x02000000), make('arm7.c', 'arm7tdmi', 0x03800000)
 code = (sys.argv[2] if len(sys.argv) > 2 else 'ZALF').encode()
 o9 = 0x8000; o7 = o9 + len(a9); ob = o7 + len(a7)
 icon = bytearray(512) # a drop
@@ -29,7 +29,7 @@ for y in range(32):
         i = (y // 8 * 4 + x // 8) * 32 + (y % 8) * 4 + x % 8 // 2
         icon[i] |= v << (4 * (x & 1))
 pal = struct.pack('<16H', 0x7C1F, 0x7E68, 0x5100, 0x7FFF, *[0] * 12)
-names = ['Essai', 'Alizé\nTest\nAlizé', 'Alizé\nProgramme d’essai\nAlizé'] + ['Alizé\nTest\nAlizé'] * 3
+names = ['Essai', 'Alizé\nTest\nAlizé', 'Alizé\n' + (sys.argv[4] if len(sys.argv) > 4 else 'Programme d’essai') + '\nAlizé'] + ['Alizé\nTest\nAlizé'] * 3
 ban = bytes(icon) + pal + b''.join(n.encode('utf-16le').ljust(256, b'\0') for n in names)
 ban = (struct.pack('<HH', 1, crc(ban)) + b'\0' * 28 + ban).ljust(0xA00, b'\0')
 size = ob + len(ban)

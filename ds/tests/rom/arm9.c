@@ -82,7 +82,7 @@ int main(void) {
             const int i = (t >> 16) / 4 * 64 + (t & 0xFFFF) / 4;
             if (i < 64 * 48) { board[i / 8] |= 1 << (i & 7); cell(i, 0x83FF); }
         }
-        for (int x = 0; x < 32; x++) SCREEN[x + 2 * 256] = x < (int)(SHARED[1] >> 7) ? 0x801F : 0xFFFF;
+        for (int x = 0; x < 32; x++) SCREEN[x + 2 * 256] = x < (int)(SHARED[1] >> 7) ? 0x801F : R32(0x02300000) == 0x0098967F ? 0x83E0 : 0xFFFF; // green: a code was there
         if (!(keys & 8) && (before & 8)) save_write(0, board, sizeof(board));
         before = keys;
     }

@@ -14,7 +14,7 @@ jobs:
   ds:
     if: github.repository != 'bigslayerrr/stars-deluxe'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - env:
@@ -24,6 +24,7 @@ jobs:
         run: |
           sudo apt-get update -y > /dev/null; sudo apt-get install -y clang lld llvm imagemagick > /dev/null
           python3 ds/tests/rom/build.py essai.nds
+          python3 ds/tests/rom/build.py scenes.nds IREF scenes.c "Scènes d’essai" # the codes' page, without the game
           python3 -c "
           b = bytearray(b'\xff' * 8192); b[:384] = bytes(384)
           for x in range(8, 56): b[(24 * 64 + x) // 8] |= 1 << (x & 7)

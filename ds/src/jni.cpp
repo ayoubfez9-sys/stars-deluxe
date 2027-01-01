@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "console.h"
+#include "gl.h"
 #include "picture.h"
 #include "sound.h"
 
@@ -114,9 +115,39 @@ DS(jboolean, loadState)(JNIEnv* env, jobject, jlong h, jstring path) {
 DS(jfloat, fps)(JNIEnv*, jobject, jlong h) {
     return Of(h)->console->Fps();
 }
-/// 1: the game turned the console off; 2: the save couldn't be written
+/// 1: the game turned the console off; 2: the save couldn't be written; 4: the graphics card can't draw the 3D
 DS(jint, news)(JNIEnv*, jobject, jlong h) {
-    return (Of(h)->console->Stopped() ? 1 : 0) | (Of(h)->console->Trouble() ? 2 : 0);
+    return (Of(h)->console->Stopped() ? 1 : 0) | (Of(h)->console->Trouble() ? 2 : 0) | (Of(h)->console->Refused() ? 4 : 0);
+}
+
+DS(void, detail)(JNIEnv*, jobject, jlong h, jint times, jboolean smooth) {
+    Of(h)->console->Detail(times, smooth);
+}
+/// The texture the graphics card drew both screens into, then how large it is; 0 when it isn't the one drawing.
+/// Only on the thread of the window's own context, which shares them: see root.
+DS(jlong, shown)(JNIEnv*, jobject, jlong h) {
+    const Console::View v = Of(h)->console->Shown();
+    return static_cast<jlong>(v.texture) | static_cast<jlong>(v.scale) << 32;
+}
+/// The context whose textures the window's shares is this thread's own, or no longer
+DS(jboolean, root)(JNIEnv*, jobject, jboolean on) {
+    return gl::Root(on);
+}
+/// Codes, one after the other: how many numbers, then those
+DS(void, cheats)(JNIEnv* env, jobject, jlong h, jintArray all) {
+    const jsize n = env->GetArrayLength(all);
+    std::vector<jint> in(n);
+    env->GetIntArrayRegion(all, 0, n, in.data());
+    std::vector<std::vector<uint32_t>> codes;
+    for (jsize i = 0; i < n;) {
+        const jsize size = in[i++];
+        if (size < 0 || size > n - i) {
+            break;
+        }
+        codes.emplace_back(in.begin() + i, in.begin() + i + size);
+        i += size;
+    }
+    Of(h)->console->Cheats(std::move(codes));
 }
 
 /// Both screens into [out], 1, 2 or 4 times as large, when there is a newer picture than [last]. Its number.

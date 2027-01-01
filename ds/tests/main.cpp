@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
     };
     c->AdvanceFrames(120);
     shot("start");
-    for (int i = 4; i < argc; i++) { // steps: kMASK, tX,Y, t, fN, wNAME, sFILE, lFILE, b0/1, r, xSPEED:SECONDS
+    for (int i = 4; i < argc; i++) { // steps: kMASK, tX,Y, t, fN, wNAME, sFILE, lFILE, b0/1, r, xSPEED:SECONDS, gTIMES,SMOOTH, GNAME, cCODE,CODE...
         const char* a = argv[i] + 1;
         int x = 0, y = 0;
         switch (argv[i][0]) {
@@ -58,6 +58,26 @@ int main(int argc, char** argv) {
         case 'l': std::printf("state loaded %d\n", c->LoadState(a)); break;
         case 'b': c->Blow(*a == '1'); break;
         case 'r': c->Reset(); break;
+        case 'g': if (std::sscanf(a, "%d,%d", &x, &y) == 2) c->Detail(x, y != 0); break;
+        case 'c': { // figures only
+            std::vector<std::vector<uint32_t>> codes;
+            for (const char* p = a; *p;) {
+                codes.emplace_back();
+                for (; *p && *p != ','; p += 8) codes.back().push_back((uint32_t)std::strtoul(std::string(p, 8).c_str(), nullptr, 16));
+                p += *p == ',';
+            }
+            std::printf("codes %zu\n", codes.size());
+            c->Cheats(codes);
+            break;
+        }
+        case 'G': {
+            std::vector<uint32_t> big;
+            c->Large(big, x, y);
+            for (uint32_t& v : big) v = (v & 0xFF00FF00) | (v & 255) << 16 | (v >> 16 & 255);
+            std::printf("drawn by the card: %d x %d, refused %d\n", x, y, c->Refused());
+            if (x) Ppm(out + "-" + a + ".ppm", big.data(), x, y);
+            break;
+        }
         case 'x': {
             float speed = 1, seconds = 1;
             std::sscanf(a, "%f:%f", &speed, &seconds);

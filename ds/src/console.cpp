@@ -20,6 +20,8 @@
 #include "Savestate.h"
 #include "SPI_Firmware.h"
 
+#include "stage.h"
+
 using namespace melonDS;
 
 namespace {
@@ -165,7 +167,11 @@ Console::~Console() {
         writer.join();
     }
     Write();
+    if (stage) {
+        stage->Enter(); // what it drew with goes with it
+    }
     nds.reset();
+    stage.reset();
 }
 
 void Console::Clock() {
@@ -233,6 +239,9 @@ void Console::Loop() {
             if (leaving) {
                 asked = nullptr;
                 changed.notify_all();
+                if (stage) {
+                    stage->Leave();
+                }
                 return;
             }
             if (asked) {
@@ -285,7 +294,44 @@ void Console::Loop() {
     }
 }
 
+/// Another way to draw, without losing the picture that is on its way
+void Console::Switch(int to) {
+    detailNow = to;
+    const int times = to / 2;
+    if (times > 0 && !stage) {
+        auto made = Stage::Open();
+        std::lock_guard l(stageLock);
+        stage = std::move(made);
+    }
+    std::unique_ptr<Renderer3D> with;
+    if (times > 0 && stage && stage->Scale(times)) {
+        auto scene = std::make_unique<Scene>(*stage, stage->Magnifier(), times, (to & 1) != 0);
+        if (scene->Good()) {
+            with = std::move(scene);
+        }
+    }
+    refused = times > 0 && !with;
+    staged = with != nullptr;
+    if (!with) {
+        with = std::make_unique<SoftRenderer>();
+    }
+    nds->GPU.SetRenderer3D(std::move(with));
+    Renderer3D& now = nds->GPU.GetRenderer3D();
+    if (!staged) {
+        static_cast<SoftRenderer&>(now).SetThreaded(true, nds->GPU);
+    }
+    nds->GPU.GPU3D.RenderFrameIdentical = false;
+    now.RenderFrame(nds->GPU);
+}
+
 void Console::Frame() {
+    if (stage && !stage->Enter()) {
+        Platform::Log(Platform::LogLevel::Error, "the graphics context is lost\n");
+        detail = 0;
+    }
+    if (const int to = detail; to != detailNow) {
+        Switch(to);
+    }
     const uint32_t news = fresh.exchange(0), now = keys.load() | news;
     uint32_t held = 0;
     for (uint32_t i = 0; i < keyLeft.size(); i++) {
@@ -322,9 +368,12 @@ void Console::Frame() {
         soundRate = rate;
         nds->SPU.SetOutputSampleRate(rate);
     }
+    if (stage) {
+        stage->Fast(rate < Rate);
+    }
     nds->RunFrame();
 
-    {
+    if (!staged) {
         std::lock_guard l(pictureLock);
         const int front = nds->GPU.FrontBuffer;
         for (int s = 0; s < 2; s++) {
@@ -353,6 +402,38 @@ uint32_t Console::Picture(uint32_t last, uint32_t* out) {
         std::memcpy(out, picture.data(), picture.size() * 4);
     }
     return pictureNumber;
+}
+
+Console::View Console::Shown() {
+    std::lock_guard l(stageLock);
+    if (!staged || !stage) {
+        return {};
+    }
+    const Stage::View v = stage->Shown();
+    return {v.texture, v.scale, v.number};
+}
+
+void Console::Large(std::vector<uint32_t>& out, int& w, int& h) {
+    Ask([&] {
+        w = h = 0;
+        if (stage && stage->Enter()) {
+            stage->Read(out, w, h);
+        }
+        return true;
+    });
+}
+
+void Console::Cheats(std::vector<std::vector<uint32_t>> codes) {
+    Ask([this, &codes] {
+        auto& list = nds->AREngine.Cheats;
+        list.clear();
+        for (auto& c : codes) {
+            if (!c.empty() && c.size() % 2 == 0) {
+                list.push_back({nullptr, "", "", true, std::move(c)});
+            }
+        }
+        return true;
+    });
 }
 
 void Console::Saved(const uint8_t* data, uint32_t size) {

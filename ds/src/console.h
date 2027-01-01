@@ -16,6 +16,7 @@
 namespace melonDS {
 class NDS;
 }
+class Stage;
 
 /// What is played, kept until the phone wants it.
 class Ring {
@@ -70,6 +71,21 @@ public:
     bool SaveState(const std::string& path);
     bool LoadState(const std::string& path);
 
+    /// 0: melonDS's own picture. Else the graphics card draws it, [times] as fine, from the next picture on;
+    /// [smooth]: with smooth textures.
+    void Detail(int times, bool smooth) { detail = times * 2 + (smooth ? 1 : 0); }
+    bool Refused() const { return refused; }   ///< The graphics card can't
+    struct View {
+        uint32_t texture = 0;
+        int scale = 0;
+        uint32_t number = 0;
+    };
+    /// What the graphics card drew last; none when it isn't the one drawing. See Stage::Shown.
+    View Shown();
+
+    /// Action Replay codes: each as its numbers, two for each line. They replace those there were.
+    void Cheats(std::vector<std::vector<uint32_t>> codes);
+
     /// The newest picture, the top screen then the bottom one, when it isn't number [last]. Returns its number.
     uint32_t Picture(uint32_t last, uint32_t* out);
     bool Stopped() const { return stopped; }   ///< The game turned the console off
@@ -82,6 +98,7 @@ public:
     void Off() { stopped = true; }
     int Breath(int16_t* out, int n);
     void AdvanceFrames(int n); ///< For the tests: [n] pictures, as fast as they come, without the thread
+    void Large(std::vector<uint32_t>& out, int& w, int& h); ///< For the tests: what Shown() has
 
 private:
     Console() = default;
@@ -91,8 +108,14 @@ private:
     void Clock();
     bool Ask(std::function<bool()> what); ///< Done between two pictures
     bool Load(const std::vector<uint8_t>& from);
+    void Switch(int to);
     void Write();
 
+    std::unique_ptr<Stage> stage;
+    std::mutex stageLock;
+    std::atomic<int> detail{0};
+    int detailNow = 0;
+    std::atomic<bool> refused{false}, staged{false};
     std::unique_ptr<melonDS::NDS> nds;
     std::string savePath;
 

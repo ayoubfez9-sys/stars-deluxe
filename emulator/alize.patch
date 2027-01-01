@@ -37578,21 +37578,28 @@ index c7fb0d3..16238ef 100644
          NativeLibrary.swapScreens(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt
 new file mode 100644
-index 0000000..ccf1e8f
+index 0000000..bd2afcc
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt
-@@ -0,0 +1,513 @@
+@@ -0,0 +1,680 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
 +package org.citra.citra_emu.ds
 +
++import android.app.ActivityManager
 +import android.content.SharedPreferences
 +import android.graphics.Color
++import android.graphics.Typeface
 +import android.os.Bundle
 +import android.os.Handler
 +import android.os.Looper
 +import android.os.SystemClock
++import android.text.InputType
++import android.text.SpannableStringBuilder
++import android.text.Spanned
++import android.text.style.ForegroundColorSpan
++import android.text.style.RelativeSizeSpan
 +import android.util.Log
 +import android.view.Gravity
 +import android.view.InputDevice
@@ -37601,10 +37608,13 @@ index 0000000..ccf1e8f
 +import android.view.View
 +import android.view.ViewGroup
 +import android.view.WindowManager
++import android.widget.EditText
 +import android.widget.FrameLayout
++import android.widget.LinearLayout
 +import android.widget.TextView
 +import android.widget.Toast
 +import androidx.activity.OnBackPressedCallback
++import androidx.appcompat.app.AlertDialog
 +import androidx.appcompat.app.AppCompatActivity
 +import androidx.core.view.ViewCompat
 +import androidx.core.view.WindowCompat
@@ -37612,6 +37622,7 @@ index 0000000..ccf1e8f
 +import androidx.core.view.WindowInsetsControllerCompat
 +import com.google.android.material.dialog.MaterialAlertDialogBuilder
 +import java.io.File
++import java.io.FileInputStream
 +import java.text.DateFormat
 +import java.util.Date
 +import java.util.Locale
@@ -37644,6 +37655,12 @@ index 0000000..ccf1e8f
 +    private var ours = 0
 +    private var told = false
 +
++    private var detail = 0 // how many times finer the 3D is drawn; 0: as the console did
++    private var smooth = true
++    private var late = 0 // how many looks in a row found it too slow
++    private var codes: DsCodes? = null
++    private var copied = false
++
 +    override fun onCreate(savedInstanceState: Bundle?) {
 +        setTheme(R.style.Theme_Citra_Main)
 +        super.onCreate(null)
@@ -37660,6 +37677,8 @@ index 0000000..ccf1e8f
 +
 +        screen = DsScreen(this)
 +        screen.look = DsScreen.Look.entries.getOrElse(prefs.getInt("look", 0)) { DsScreen.Look.HD }
++        smooth = prefs.getBoolean("smooth", true)
++        detail = prefs.getInt("detail", -1).takeIf { it in DETAILS } ?: usual()
 +        pad = DsPad(this, this)
 +        pad.mode = DsLayout.Mode.entries.getOrElse(prefs.getInt("mode", 0)) { DsLayout.Mode.MAIN }
 +        pad.swapped = prefs.getBoolean("swapped", false)
@@ -37729,6 +37748,13 @@ index 0000000..ccf1e8f
 +                    val fd = DsGames.descriptor(this, intent.data, path)
 +                    why = R.string.alize_ds_no_file
 +                    fd?.use {
++                        val known = try {
++                            FileInputStream(it.fileDescriptor).channel.let { f -> DsCodes(where.codes, f) }
++                        } catch (e: Exception) {
++                            Log.e("AlizeDS", "codes", e)
++                            null
++                        }
++                        main.post { codes = known }
 +                        made = DsCore.open(it.fd, where.save.path, getString(R.string.alize_ds_player), language())
 +                        why = when (made) {
 +                            0L -> R.string.alize_ds_no_game
@@ -37755,6 +37781,8 @@ index 0000000..ccf1e8f
 +                val c = DsConsole(made)
 +                console = c
 +                c.volume(volume)
++                finer()
++                codes?.active()?.takeIf { it.isNotEmpty() }?.let(c::cheats)
 +                screen.console = c
 +                if (brought) say(R.string.alize_ds_brought)
 +                go()
@@ -37793,8 +37821,34 @@ index 0000000..ccf1e8f
 +                say(R.string.alize_ds_off)
 +                menu()
 +            }
++            if (news and 4 != 0 && detail > 0) {
++                detail = 0
++                say(R.string.alize_ds_detail_no)
++                finer()
++            }
++            // Too slow for this phone? Then a little less fine, until it keeps up
++            finer()
++            val running = since != 0L && SystemClock.elapsedRealtime() - since > 5000L
++            late = if (running && speed == 1 && detail > 2 && screen.look == DsScreen.Look.HD && (console?.fps() ?: 60f) < 54f) late + 1 else 0
++            if (late >= 3) {
++                late = 0
++                detail = DETAILS.last { it < detail }
++                prefs.edit().putInt("detail", detail).apply()
++                finer()
++                Toast.makeText(this@DsActivity, getString(R.string.alize_ds_detail_less, detail), Toast.LENGTH_LONG).show()
++            }
 +            main.postDelayed(this, 2000L)
 +        }
++    }
++
++    /** As fine as this phone should manage. */
++    private fun usual(): Int {
++        val memory = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
++        return if (memory > 10_000_000_000L) 8 else if (memory > 5_000_000_000L) 4 else 2
++    }
++
++    private fun finer() {
++        console?.detail(if (screen.look == DsScreen.Look.HD && screen.sharing) detail else 0, smooth)
 +    }
 +
 +    // Running and waiting
@@ -37803,6 +37857,7 @@ index 0000000..ccf1e8f
 +        val c = console ?: return
 +        if (!front || menu.open || busy) return
 +        if (since == 0L) since = SystemClock.elapsedRealtime()
++        finer() // what it shares may only be known by now
 +        screen.rest(false)
 +        c.run(true)
 +    }
@@ -37896,6 +37951,23 @@ index 0000000..ccf1e8f
 +            prefs.edit().putInt("look", screen.look.ordinal).apply()
 +            screen.requestRender()
 +        },
++        DsMenu.Entry(
++            getString(R.string.alize_ds_detail), enabled = { screen.look == DsScreen.Look.HD && screen.sharing },
++            value = { if (detail == 0 || screen.look != DsScreen.Look.HD || !screen.sharing) getString(R.string.alize_ds_plain) else "×$detail" }
++        ) {
++            detail = DETAILS[(DETAILS.indexOf(detail) + 1) % DETAILS.size]
++            prefs.edit().putInt("detail", detail).apply()
++        },
++        DsMenu.Entry(
++            getString(R.string.alize_ds_textures), enabled = { detail > 0 && screen.look == DsScreen.Look.HD && screen.sharing },
++            value = { getString(if (smooth && detail > 0 && screen.look == DsScreen.Look.HD && screen.sharing) R.string.alize_ds_smooth else R.string.alize_ds_plain) }
++        ) {
++            smooth = !smooth
++            prefs.edit().putBoolean("smooth", smooth).apply()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_codes), value = {
++            codes?.count?.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.alize_ds_codes_on, it, it) }.orEmpty()
++        }) { codes() },
 +        DsMenu.Entry(getString(R.string.alize_ds_buttons), value = { if (pad.strength < 0.05f) getString(R.string.alize_ds_none) else "${(pad.strength * 100).toInt()} %" }) {
 +            pad.strength = when {
 +                pad.strength > 0.9f -> 0f
@@ -37964,6 +38036,100 @@ index 0000000..ccf1e8f
 +                if (ok && !keep) menu.hide() else menu.invalidate()
 +            }
 +        }
++    }
++
++    // Codes
++
++    private fun named(code: DsCodes.Code): CharSequence {
++        val s = SpannableStringBuilder(code.own ?: getString(code.name))
++        if (code.value.isNotEmpty()) s.append(' ').append(code.value)
++        if (code.note != 0) {
++            val from = s.append('\n').length
++            s.append(getString(code.note))
++            s.setSpan(RelativeSizeSpan(0.8f), from, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
++            s.setSpan(ForegroundColorSpan(0xFFFFC857.toInt()), from, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
++        }
++        return s
++    }
++
++    private fun codes() {
++        val all = codes ?: return
++        val list = all.list.toList()
++        if (list.isEmpty()) return code(null)
++        lateinit var shown: AlertDialog
++        shown = dialog().setTitle(if (all.doubtful) R.string.alize_ds_codes_doubt else R.string.alize_ds_codes)
++            .setMultiChoiceItems(list.map(::named).toTypedArray(), BooleanArray(list.size) { list[it].on }) { _, i, on ->
++                if (on && !copied) {
++                    // The save as it is now, before any of them touches it
++                    copied = true
++                    place?.let { worker.execute { runCatching { AlizeBackup.beforePlaying(it.copies) } } }
++                    say(R.string.alize_ds_codes_note)
++                }
++                all.set(list[i], on)
++                list.forEachIndexed { k, c -> shown.listView.setItemChecked(k, c.on) }
++                console?.cheats(all.active())
++            }
++            .setNeutralButton(R.string.alize_ds_codes_add) { _, _ -> code(null) }
++            .setPositiveButton(android.R.string.ok, null)
++            .setOnDismissListener { menu.invalidate() }
++            .show()
++        shown.listView.setOnItemLongClickListener { _, _, i, _ ->
++            val mine = list[i].own != null
++            if (mine) {
++                shown.dismiss()
++                code(list[i])
++            }
++            mine
++        }
++    }
++
++    /** One of the player's own: a new one, or [old] changed. */
++    private fun code(old: DsCodes.Code?, typedName: String? = null, typed: String? = null) {
++        val all = codes ?: return
++        val dp = resources.displayMetrics.density
++        fun field(hint: Int, text: String) = EditText(this).apply {
++            setHint(hint)
++            setText(text)
++            setTextColor(Color.WHITE)
++            setHintTextColor(0x90FFFFFF.toInt())
++        }
++        val name = field(R.string.alize_ds_code_name, typedName ?: old?.own.orEmpty()).apply {
++            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
++        }
++        val lines = field(R.string.alize_ds_code_lines, typed ?: old?.let { DsCodes.write(it.lines) }.orEmpty()).apply {
++            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
++            typeface = Typeface.MONOSPACE
++            minLines = 3
++            maxLines = 8
++        }
++        val form = LinearLayout(this).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
++            addView(name)
++            addView(lines)
++        }
++        val b = dialog().setTitle(R.string.alize_ds_code_own).setView(form)
++            .setNegativeButton(android.R.string.cancel, null)
++            .setPositiveButton(android.R.string.ok) { _, _ ->
++                val read = DsCodes.read(lines.text.toString())
++                if (read == null) {
++                    say(R.string.alize_ds_code_wrong)
++                    code(old, name.text.toString(), lines.text.toString()) // nothing typed is lost
++                } else {
++                    val called = name.text.toString().replace('\n', ' ').trim().ifEmpty { getString(R.string.alize_ds_code_own) }
++                    all.put(old, called, read)
++                    console?.cheats(all.active())
++                    codes()
++                }
++            }
++        if (old != null) {
++            b.setNeutralButton(R.string.alize_ds_code_remove) { _, _ ->
++                all.remove(old)
++                console?.cheats(all.active())
++                codes()
++            }
++        }
++        b.setOnDismissListener { menu.invalidate() }.show()
 +    }
 +
 +    private fun pace() {
@@ -38092,15 +38258,228 @@ index 0000000..ccf1e8f
 +        const val FILE = "file"
 +        const val PATH = "path"
 +        const val ID = "id"
++        private val DETAILS = listOf(0, 2, 4, 6, 8)
 +        private val SHORT: DateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCodes.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCodes.kt
+new file mode 100644
+index 0000000..bb8ee0b
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCodes.kt
+@@ -0,0 +1,206 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import java.io.File
++import java.nio.ByteBuffer
++import java.nio.channels.FileChannel
++import java.util.zip.CRC32
++import org.citra.citra_emu.R
++
++/**
++ * Action Replay codes: those we bring for the games we know, and the player's own, kept beside the game's saves.
++ *
++ * The ones for Pokémon Version Noire 2 (France) come from the lists that Megadrifter, Downhill, Rayquazzza and
++ * Brounaus gathered on pokemontrash.com; the addresses in the save agree with PKHeX's. Most change the game's
++ * program only where it is exactly what they expect, so that in another version they do nothing.
++ */
++class DsCodes(private val file: File, rom: FileChannel?) {
++    /** [name] and [note] are resources for ours; [own] is the name the player gave. [group]: one of them at a time. */
++    class Code(val id: String, val name: Int, val note: Int, val lines: IntArray, val group: String = "", val own: String? = null, val value: String = "") {
++        var on = false
++    }
++
++    val game: String
++    private val exact: Boolean
++    val list = mutableListOf<Code>()
++
++    init {
++        var code = ""
++        var sum = 0L
++        if (rom != null) {
++            val b = ByteBuffer.allocate(0x200)
++            while (b.hasRemaining()) if (rom.read(b, b.position().toLong()) <= 0) break
++            if (!b.hasRemaining()) {
++                code = String(b.array(), 12, 4, Charsets.US_ASCII)
++                sum = CRC32().apply { update(b.array()) }.value.inv() and 0xFFFFFFFFL
++            }
++        }
++        game = code
++        exact = sum == BLACK2_SUM
++        if (code == BLACK2) list += black2()
++        load()
++    }
++
++    /** The codes are for this game, but its file isn't the one they were made with. */
++    val doubtful get() = game == BLACK2 && !exact
++    val known get() = list.any { it.own == null }
++    val count get() = list.count { it.on }
++
++    fun set(code: Code, on: Boolean) {
++        code.on = on
++        if (on && code.group.isNotEmpty()) list.forEach { if (it !== code && it.group == code.group) it.on = false }
++        save()
++    }
++
++    /** What the console wants: for each, how many numbers, then those. */
++    fun active(): IntArray = list.filter { it.on }.flatMap { listOf(it.lines.size) + it.lines.asList() }.toIntArray()
++
++    fun put(old: Code?, name: String, lines: IntArray) {
++        val made = Code("", 0, 0, lines, own = name).apply { on = true }
++        val at = list.indexOf(old)
++        if (at >= 0) list[at] = made else list += made
++        save()
++    }
++
++    fun remove(code: Code) {
++        list -= code
++        save()
++    }
++
++    // "+" on or "-" off, then ours by their number or "=" and the player's name for it, whose lines follow
++
++    private fun load() {
++        val text = try {
++            file.readLines()
++        } catch (e: java.io.IOException) {
++            return
++        }
++        var name: String? = null
++        var on = false
++        val lines = StringBuilder()
++        fun done() {
++            val n = name ?: return
++            read(lines.toString())?.let { list += Code("", 0, 0, it, own = n).apply { this.on = on } }
++            name = null
++            lines.clear()
++        }
++        for (l in text) {
++            if (l.length < 2 || l[0] != '+' && l[0] != '-') {
++                if (name != null) lines.append(l).append('\n')
++                continue
++            }
++            done()
++            if (l[1] == '=') {
++                name = l.substring(2)
++                on = l[0] == '+'
++            } else {
++                list.firstOrNull { it.id == l.substring(1) }?.on = l[0] == '+'
++            }
++        }
++        done()
++    }
++
++    private fun save() {
++        val s = StringBuilder()
++        list.forEach {
++            if (it.own == null) {
++                if (it.on) s.append('+').append(it.id).append('\n')
++            } else {
++                s.append(if (it.on) '+' else '-').append('=').append(it.own).append('\n').append(write(it.lines)).append('\n')
++            }
++        }
++        try {
++            file.parentFile?.mkdirs()
++            val next = File(file.path + ".new")
++            next.writeText(s.toString())
++            next.renameTo(file)
++        } catch (e: java.io.IOException) {
++            android.util.Log.e("AlizeDS", "codes not kept", e)
++        }
++    }
++
++    companion object {
++        private const val BLACK2 = "IREF"
++        private const val BLACK2_SUM = 0x66465E3DL
++
++        fun write(lines: IntArray) = lines.toList().chunked(2).joinToString("\n") { (a, b) -> "%08X %08X".format(a, b) }
++
++        /** Null when it isn't pairs of eight figures each, or when it would run past its own end. */
++        fun read(text: String): IntArray? {
++            val digits = text.filterNot { it.isWhitespace() || it == '-' || it == ':' }
++            if (digits.isEmpty() || digits.length % 16 != 0 || digits.any { Character.digit(it, 16) < 0 || it > 'f' }) return null
++            val out = IntArray(digits.length / 8) { digits.substring(it * 8, it * 8 + 8).toLong(16).toInt() }
++            var i = 0
++            while (i < out.size) {
++                val op = out[i] ushr 24
++                if (op ushr 4 == 0xE) { // what follows is not codes, but what to write
++                    val size = out[i + 1]
++                    if (size < 0 || size > (out.size - i - 2) * 4) return null
++                    i += (size + 7) / 8 * 2
++                } else if (op in 0xC1..0xCF && op != 0xC5 && op != 0xC6 || op in 0xDD..0xDF) {
++                    return null
++                }
++                i += 2
++            }
++            return out
++        }
++
++        private fun one(id: String, name: Int, note: Int, code: String, group: String = "", value: String = "") =
++            Code(id, name, note, requireNotNull(read(code)) { id }, group, value = value)
++
++        private fun black2() = listOf(
++            one("money", R.string.alize_code_money, R.string.alize_code_lr, "94000130 FCFF0000 B2000024 00000000 00021A20 0098967F D2000000 00000000"),
++            one("free", R.string.alize_code_free, 0, "5200C9EC 1A51E000 1200C9F0 000046C0 D2000000 00000000"),
++            one("item", R.string.alize_code_item, R.string.alize_code_lr, "94000130 FCFF0000 1221DA06 000003E7 D2000000 00000000"),
++            one("medicine", R.string.alize_code_medicine, R.string.alize_code_medicine_note, "94000130 FCFF0000 1221E1DE 000003E7 D2000000 00000000"),
++            one(
++                "machines", R.string.alize_code_machines, R.string.alize_code_lr, // 92 in a row, then the last three
++                "94000130 FCFF0000 B2000024 00000000 D5000000 00010148 C0000000 0000005B D6000000 00019344 D4000000 00000001 " +
++                    "D2000000 00000000 94000130 FCFF0000 B2000024 00000000 E00194B4 0000000C 0001026A 0001026B 0001026C 00000000 D2000000 00000000"
++            ),
++            one(
++                "life", R.string.alize_code_life, 0,
++                "E2002400 00000018 D0002800 4903BD70 428E6809 2400D200 46C04770 02257490 521A9B90 FF42F7F2 021A9B94 FC34F658 D0000000 00000000"
++            ),
++            one("moves", R.string.alize_code_moves, 0, "921BAE38 0000D301 121BAE38 0000E003 D2000000 00000000"),
++            one("catch", R.string.alize_code_catch, 0, "521AF870 7820D203 121AF870 000046C0 D2000000 00000000"),
++            one("exp2", R.string.alize_code_exp, 0, "521BD714 18080C09 021BD718 43442402 D2000000 00000000", "exp", "×2"),
++            one("exp4", R.string.alize_code_exp, 0, "521BD714 18080C09 021BD718 43442404 D2000000 00000000", "exp", "×4"),
++            one("exp10", R.string.alize_code_exp, 0, "521BD714 18080C09 021BD718 4344240A D2000000 00000000", "exp", "×10"),
++            one("share", R.string.alize_code_share, 0, "521AEFA4 42819903 121AEFA8 000046C0 D2000000 00000000"),
++            one(
++                "shiny", R.string.alize_code_shiny, R.string.alize_code_hold_select,
++                "5201C534 43084050 0201C538 2000D108 E201C540 00000010 2000900A F027900B E00AFCF9 980B2100 94000130 FFFB0000 " +
++                    "1201C538 000046C0 E201C540 00000010 1C281C01 F000910A 2801FC47 E008D1F5 D2000000 00000000"
++            ),
++            one("foe", R.string.alize_code_foe, 0, "521F07C4 D10E9002 121F07C6 000046C0 D2000000 00000000"),
++            one("repel", R.string.alize_code_repel, R.string.alize_code_repel_note, "94000130 FFFB0000 B2000024 00000000 2002224D 000000FF D2000000 00000000"),
++            one(
++                "trainers", R.string.alize_code_trainers, R.string.alize_code_trainers_note,
++                "521A5F34 D1092800 121A5F36 0000D109 94000130 FDFF0000 121A5F36 0000E009 D2000000 00000000"
++            ),
++            one(
++                "walls", R.string.alize_code_walls, R.string.alize_code_walls_note,
++                "5219C910 FDC0F7C1 1219C914 00001C04 94000130 FEFF0000 1219C914 00002400 D2000000 00000000"
++            ),
++            one(
++                "pc", R.string.alize_code_pc, R.string.alize_code_pc_note,
++                "5218065C FAB4F6C4 5218165C 07C0981B 0218165C FD98F680 D2000000 00000000 52180B48 D1092801 52181B48 07C0981B " +
++                    "02181B48 FB1AF680 D2000000 00000000 E2002180 00000030 F03BB50E 2170FEE7 D00A2808 E006981F F03BB50E 219AFEDF " +
++                    "D0022808 07C0981F 2027BD0E 306A0200 18529A03 BD0E9203 D0000000 00000000"
++            ),
++            one("text", R.string.alize_code_text, 0, "52022540 28007FA8 02022544 46C046C0 120225FC 0000D1C5 D2000000 00000000"),
++            one("hatch", R.string.alize_code_hatch, 0, "92182352 00004281 12182354 000046C0 D2000000 00000000"),
++            one("egg", R.string.alize_code_egg, R.string.alize_code_egg_note, "94000130 FFFB0000 B2000024 00000000 200217E8 00000001 D2000000 00000000"),
++            one("teach", R.string.alize_code_teach, 0, "9219DBC0 0000D105 1219DBC0 000046C0 D2000000 00000000"),
++            one("rename", R.string.alize_code_rename, 0, "52156D18 2800FA3D 02156D1C B0022001 02156D20 1C388028 D2000000 00000000"),
++            one("national", R.string.alize_code_national, R.string.alize_code_select_lasting, "94000130 FFFB0000 B2000024 00000000 20021D24 00000007 D2000000 00000000"),
++            one(
++                "dex", R.string.alize_code_dex, R.string.alize_code_select_lasting,
++                "94000130 FFFB0000 B2000024 00000000 D5000000 FFFFFFFF C0000000 00000131 D6000000 00021D28 D2000000 00000000"
++            )
++        )
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCore.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCore.kt
 new file mode 100644
-index 0000000..48c30d3
+index 0000000..6df5bd1
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCore.kt
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,85 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -38134,6 +38513,10 @@ index 0000000..48c30d3
 +    external fun fps(h: Long): Float
 +    external fun news(h: Long): Int
 +    external fun picture(h: Long, last: Int, out: ByteBuffer, larger: Int): Int
++    external fun detail(h: Long, times: Int, smooth: Boolean)
++    external fun shown(h: Long): Long
++    external fun root(on: Boolean): Boolean
++    external fun cheats(h: Long, codes: IntArray)
 +}
 +
 +/** A console that is on: nothing can reach it once it is closed. */
@@ -38152,6 +38535,12 @@ index 0000000..48c30d3
 +    fun reset() = with(Unit) { DsCore.reset(it) }
 +    fun saveState(path: String) = with(false) { DsCore.saveState(it, path) }
 +    fun loadState(path: String) = with(false) { DsCore.loadState(it, path) }
++    fun detail(times: Int, smooth: Boolean) = with(Unit) { DsCore.detail(it, times, smooth) }
++    fun cheats(codes: IntArray) = with(Unit) { DsCore.cheats(it, codes) }
++    fun fps() = with(0f) { DsCore.fps(it) }
++
++    /** The texture the graphics card drew both screens into, and how large; 0 when it isn't the one drawing. */
++    fun shown() = with(0L) { DsCore.shown(it) }
 +    fun news() = with(0) { DsCore.news(it) }
 +    fun picture(last: Int, out: ByteBuffer, larger: Int) = with(last) { DsCore.picture(it, last, out, larger) }
 +
@@ -38178,10 +38567,10 @@ index 0000000..48c30d3
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsGames.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsGames.kt
 new file mode 100644
-index 0000000..b3ad0ed
+index 0000000..b1b1197
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsGames.kt
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,238 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -38359,6 +38748,7 @@ index 0000000..b3ad0ed
 +        private val home = File(root, "ds/$name")
 +        val save = File(home, "save/$name.sav")
 +        val state = File(home, "states/quick.state")
++        val codes = File(home, "codes.txt")
 +        val copies = AlizeBackup.Place(save.parentFile!!, File(root, "alize-backups/DS-$name"))
 +
 +        /** False when nothing can be written there. */
@@ -39169,10 +39559,10 @@ index 0000000..71f1708
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt
 new file mode 100644
-index 0000000..f48e6c8
+index 0000000..2c457f5
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt
-@@ -0,0 +1,181 @@
+@@ -0,0 +1,241 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -39189,8 +39579,12 @@ index 0000000..f48e6c8
 +import java.nio.ByteBuffer
 +import java.nio.ByteOrder
 +import java.nio.FloatBuffer
++import javax.microedition.khronos.egl.EGL10
 +import javax.microedition.khronos.egl.EGLConfig
++import javax.microedition.khronos.egl.EGLContext
++import javax.microedition.khronos.egl.EGLDisplay
 +import javax.microedition.khronos.opengles.GL10
++import kotlin.math.ceil
 +
 +/** Draws the console's two screens where [places] says. */
 +@SuppressLint("ViewConstructor")
@@ -39200,6 +39594,10 @@ index 0000000..f48e6c8
 +
 +    @Volatile var console: DsConsole? = null
 +    @Volatile var look = Look.HD
++
++    /** Whether what the console's own context draws can be seen from here. */
++    @Volatile var sharing = false
++        private set
 +    @Volatile private var places = listOf(RectF(), RectF()) // top, bottom; empty: not shown
 +
 +    private var program = 0
@@ -39213,9 +39611,34 @@ index 0000000..f48e6c8
 +
 +    init {
 +        setEGLContextClientVersion(2)
++        setEGLContextFactory(Contexts())
 +        preserveEGLContextOnPause = true
 +        setRenderer(this)
 +        renderMode = RENDERMODE_CONTINUOUSLY
++    }
++
++    /** One whose textures are also those of the console's side, where the 3D is drawn; else a plain one. */
++    private inner class Contexts : EGLContextFactory {
++        override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
++            fun make(version: Int, with: EGLContext) =
++                egl.eglCreateContext(display, config, with, intArrayOf(0x3098 /* client version */, version, EGL10.EGL_NONE))
++            sharing = false
++            if (DsCore.ready && DsCore.root(true)) {
++                val root = egl.eglGetCurrentContext()
++                DsCore.root(false)
++                val ours = make(3, root)
++                if (ours != null && ours != EGL10.EGL_NO_CONTEXT) {
++                    sharing = true
++                    return ours
++                }
++                egl.eglGetError()
++            }
++            return make(2, EGL10.EGL_NO_CONTEXT)
++        }
++
++        override fun destroyContext(egl: EGL10, display: EGLDisplay, context: EGLContext) {
++            egl.eglDestroyContext(display, context)
++        }
 +    }
 +
 +    private fun room(larger: Int) = ByteBuffer.allocateDirect(256 * 384 * 4 * larger * larger).order(ByteOrder.nativeOrder())
@@ -39267,8 +39690,13 @@ index 0000000..f48e6c8
 +        GLES20.glClearColor(0.027f, 0.118f, 0.298f, 1f)
 +        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 +        val now = look
-+        val n = now.larger
 +        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
++        val drawn = if (sharing && now == Look.HD) console?.shown() ?: 0L else 0L
++        if (drawn != 0L) {
++            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, drawn.toInt())
++            return draw((drawn ushr 32).toInt(), now, true)
++        }
++        val n = now.larger
 +        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
 +        if (held != n) {
 +            if (pixels.capacity() != 256 * 384 * 4 * n * n) pixels = room(n)
@@ -39290,8 +39718,13 @@ index 0000000..f48e6c8
 +                GLES20.GL_TEXTURE_2D, 0, 0, 0, 256 * n, 384 * n, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels
 +            )
 +        }
-+        if (number == 0) return
++        if (number != 0) draw(n, now, false)
++    }
++
++    /** The picture that is bound, [n] times as large as the console's; [card]: the graphics card's own. */
++    private fun draw(n: Int, now: Look, card: Boolean) {
 +        GLES20.glUseProgram(program)
++        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "card"), if (card) 1f else 0f)
 +        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "picture"), 0)
 +        GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "size"), 256f * n, 384f * n)
 +        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "cells"), if (now == Look.GRID) 1f else 0f)
@@ -39306,6 +39739,7 @@ index 0000000..f48e6c8
 +            corners.put(floatArrayOf(l, t, 0f, from, e, t, 1f, from, l, b, 0f, from + 0.5f, e, b, 1f, from + 0.5f))
 +            val scale = r.width() / (256f * n)
 +            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "scale"), if (now == Look.SOFT) 1f else maxOf(scale, 1f))
++            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "parts"), ceil(0.5f / scale).coerceIn(1f, 4f))
 +            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "span"), from * 384f * n, (from + 0.5f) * 384f * n)
 +            val place = GLES20.glGetAttribLocation(program, "place")
 +            val of = GLES20.glGetAttribLocation(program, "of")
@@ -39331,6 +39765,7 @@ index 0000000..f48e6c8
 +
 +        // Each pixel a clean square whose edge alone is soft, however much larger it gets
 +        const val FRAGMENT = """
++#extension GL_OES_standard_derivatives : enable
 +precision highp float;
 +varying highp vec2 at;
 +uniform sampler2D picture;
@@ -39338,14 +39773,29 @@ index 0000000..f48e6c8
 +uniform vec2 span;
 +uniform float scale;
 +uniform float cells;
++uniform float card;
++uniform float parts;
++vec3 of(vec2 q) {
++    q.y = clamp(q.y, span.x + 0.5, span.y - 0.5);
++    vec3 c = texture2D(picture, q / size).rgb;
++    return card > 0.5 ? c : c.bgr;
++}
 +void main() {
 +    vec2 p = at * size;
 +    vec2 whole = floor(p);
 +    vec2 part = fract(p) - 0.5;
 +    float flat_ = 0.5 - 0.5 / scale;
 +    vec2 q = whole + 0.5 + (part - clamp(part, -flat_, flat_)) * scale;
-+    q.y = clamp(q.y, span.x + 0.5, span.y - 0.5);
-+    vec3 c = texture2D(picture, q / size).bgr;
++    vec3 c = vec3(0.0);
++    if (parts < 1.5) {
++        c = of(q);
++    } else { // much smaller than it was drawn: all of what is under each pixel counts
++        vec2 wide = vec2(dFdx(p.x), dFdy(p.y));
++        for (float y = 0.5; y < 4.0; y += 1.0) for (float x = 0.5; x < 4.0; x += 1.0) {
++            if (x < parts && y < parts) c += of(p + wide * (vec2(x, y) / parts - 0.5));
++        }
++        c /= parts * parts;
++    }
 +    if (cells > 0.5) {
 +        vec2 edge = smoothstep(0.5 - 1.2 / scale, 0.5, abs(part));
 +        c *= 1.06 - 0.34 * max(edge.x, edge.y);
@@ -79913,10 +80363,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..9f133f1
+index 0000000..7ff8dd7
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,460 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -80315,7 +80765,7 @@ index 0000000..9f133f1
 +    <string name="alize_ds_restart">Recommencer</string>
 +    <string name="alize_ds_restart_sure">Éteindre et rallumer le jeu ? Ce que tu n’as pas sauvegardé dedans sera perdu.</string>
 +    <string name="alize_ds_about">À propos</string>
-+    <string name="alize_ds_about_text">Les jeux DS tournent avec melonDS 1.1, de Arisotura et l’équipe melonDS, un logiciel libre sous GPLv3 : melonds.kuribo64.net. Alizé n’y est pas affilié, et s’en sert sans le modifier. Ce qui l’entoure est dans le dossier ds du dépôt d’Alizé.\n\nL’image HD suit les règles de MMPX, de Morgan McGuire et Mara Gagiu (licence MIT).</string>
++    <string name="alize_ds_about_text">Les jeux DS tournent avec melonDS 1.1, de Arisotura et l’équipe melonDS, un logiciel libre sous GPLv3 : melonds.kuribo64.net. Alizé n’y est pas affilié, et s’en sert sans le modifier. Ce qui l’entoure est dans le dossier ds du dépôt d’Alizé.\n\nLa 3D en HD est la nôtre, d’après celle de melonDS. Le lissage suit les règles de MMPX, de Morgan McGuire et Mara Gagiu (licence MIT).\n\nLes codes de Pokémon Version Noire 2 ont été réunis par Megadrifter, Downhill, Rayquazzza et Brounaus sur pokemontrash.com.</string>
 +    <string name="alize_ds_leave">Quitter le jeu</string>
 +    <string name="alize_ds_off">Le jeu a éteint la console</string>
 +    <string name="alize_ds_brought">La sauvegarde trouvée à côté du jeu a été reprise</string>
@@ -80324,6 +80774,58 @@ index 0000000..9f133f1
 +    <string name="alize_ds_no_file">Le fichier du jeu n’a pas pu être lu. Il a peut-être été déplacé.</string>
 +    <string name="alize_ds_no_game">Ce fichier n’est pas un jeu DS lisible.</string>
 +    <string name="alize_ds_no_memory">Il n’y a pas assez de mémoire libre pour ce jeu. Ferme d’autres applis, puis réessaie.</string>
++    <string name="alize_ds_detail">Qualité 3D</string>
++    <string name="alize_ds_plain">D’origine</string>
++    <string name="alize_ds_textures">Textures</string>
++    <string name="alize_ds_smooth">Lissées</string>
++    <string name="alize_ds_detail_no">Ton téléphone ne peut pas dessiner la 3D en HD : elle reste d’origine</string>
++    <string name="alize_ds_detail_less">Qualité 3D baissée à ×%1$d pour rester fluide</string>
++    <string name="alize_ds_codes">Codes de triche</string>
++    <string name="alize_ds_codes_doubt">Codes (ton jeu diffère un peu : pas sûr qu’ils marchent)</string>
++    <string name="alize_ds_codes_note">Une copie de ta sauvegarde vient d’être gardée, sur la fiche du jeu. N’active que les codes dont tu as besoin.</string>
++    <string name="alize_ds_codes_add">Ajouter</string>
++    <string name="alize_ds_code_own">Mon code</string>
++    <string name="alize_ds_code_name">Nom</string>
++    <string name="alize_ds_code_lines">94000130 FCFF0000\n…</string>
++    <string name="alize_ds_code_remove">Supprimer</string>
++    <string name="alize_ds_code_wrong">Ce code n’est pas complet : il faut des lignes de deux fois 8 chiffres, de 0 à 9 et de A à F</string>
++    <string name="alize_code_lr">Appuie sur L + R</string>
++    <string name="alize_code_hold_select">Maintiens Select</string>
++    <string name="alize_code_select_lasting">Appuie sur Select. Reste pour toujours</string>
++    <string name="alize_code_money">Argent au maximum</string>
++    <string name="alize_code_free">Achats gratuits en magasin</string>
++    <string name="alize_code_item">1er objet du sac ×999</string>
++    <string name="alize_code_medicine">1er médicament du sac ×999</string>
++    <string name="alize_code_medicine_note">L + R. Mets un Super Bonbon en premier !</string>
++    <string name="alize_code_machines">Toutes les CT</string>
++    <string name="alize_code_life">PV infinis en combat</string>
++    <string name="alize_code_moves">PP infinis en combat</string>
++    <string name="alize_code_catch" formatted="false">Capture à 100 %</string>
++    <string name="alize_code_exp">Expérience</string>
++    <string name="alize_code_share">Expérience pour toute l’équipe</string>
++    <string name="alize_code_shiny">Pokémon sauvages chromatiques</string>
++    <string name="alize_code_foe">Voir les PV de l’adversaire</string>
++    <string name="alize_code_repel">Repousse pour 255 pas</string>
++    <string name="alize_code_repel_note">Appuie sur Select, hors combat</string>
++    <string name="alize_code_trainers">Éviter les dresseurs</string>
++    <string name="alize_code_trainers_note">Maintiens L en passant devant eux</string>
++    <string name="alize_code_walls">Traverser les murs</string>
++    <string name="alize_code_walls_note">Maintiens R. Ne saute pas un événement de l’histoire</string>
++    <string name="alize_code_pc">PC partout</string>
++    <string name="alize_code_pc_note">Appuie sur Start, hors combat</string>
++    <string name="alize_code_text">Textes instantanés</string>
++    <string name="alize_code_hatch">Éclosion rapide des Œufs</string>
++    <string name="alize_code_egg">Un Œuf t’attend à la Pension</string>
++    <string name="alize_code_egg_note">Appuie sur Select, avec 2 Pokémon déposés</string>
++    <string name="alize_code_teach">Toutes les CT pour tous les Pokémon</string>
++    <string name="alize_code_rename">Renommer les Pokémon échangés</string>
++    <string name="alize_code_national">Pokédex National</string>
++    <string name="alize_code_dex">Pokédex complet</string>
++    <plurals name="alize_ds_codes_on">
++        <item quantity="one">%d actif</item>
++        <item quantity="many">%d actifs</item>
++        <item quantity="other">%d actifs</item>
++    </plurals>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -80410,10 +80912,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..143ee0f
+index 0000000..cb36c9f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,459 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -80812,7 +81314,7 @@ index 0000000..143ee0f
 +    <string name="alize_ds_restart">Restart</string>
 +    <string name="alize_ds_restart_sure">Turn the game off and on again? What you have not saved in it will be lost.</string>
 +    <string name="alize_ds_about">About</string>
-+    <string name="alize_ds_about_text">DS games run on melonDS 1.1, by Arisotura and the melonDS team, free software under the GPLv3: melonds.kuribo64.net. Alizé is not affiliated with it, and uses it unchanged. What surrounds it is in the ds folder of Alizé’s repository.\n\nThe HD picture follows the rules of MMPX, by Morgan McGuire and Mara Gagiu (MIT license).</string>
++    <string name="alize_ds_about_text">DS games run on melonDS 1.1, by Arisotura and the melonDS team, free software under the GPLv3: melonds.kuribo64.net. Alizé is not affiliated with it, and uses it unchanged. What surrounds it is in the ds folder of Alizé’s repository.\n\nThe HD 3D is our own, after melonDS’s. The smoothing follows the rules of MMPX, by Morgan McGuire and Mara Gagiu (MIT license).\n\nThe codes for Pokémon Black Version 2 (France) were gathered by Megadrifter, Downhill, Rayquazzza and Brounaus on pokemontrash.com.</string>
 +    <string name="alize_ds_leave">Quit the game</string>
 +    <string name="alize_ds_off">The game turned the console off</string>
 +    <string name="alize_ds_brought">The save found beside the game was taken over</string>
@@ -80821,6 +81323,57 @@ index 0000000..143ee0f
 +    <string name="alize_ds_no_file">The game’s file could not be read. It may have been moved.</string>
 +    <string name="alize_ds_no_game">This file is not a readable DS game.</string>
 +    <string name="alize_ds_no_memory">There is not enough free memory for this game. Close other apps and try again.</string>
++    <string name="alize_ds_detail">3D quality</string>
++    <string name="alize_ds_plain">Original</string>
++    <string name="alize_ds_textures">Textures</string>
++    <string name="alize_ds_smooth">Smoothed</string>
++    <string name="alize_ds_detail_no">Your phone can’t draw the 3D in HD: it stays as it was</string>
++    <string name="alize_ds_detail_less">3D quality lowered to ×%1$d to stay smooth</string>
++    <string name="alize_ds_codes">Cheat codes</string>
++    <string name="alize_ds_codes_doubt">Codes (your game is a little different: they may not work)</string>
++    <string name="alize_ds_codes_note">A copy of your save was just kept, on the game’s sheet. Only turn on the codes you need.</string>
++    <string name="alize_ds_codes_add">Add</string>
++    <string name="alize_ds_code_own">My code</string>
++    <string name="alize_ds_code_name">Name</string>
++    <string name="alize_ds_code_lines">94000130 FCFF0000\n…</string>
++    <string name="alize_ds_code_remove">Delete</string>
++    <string name="alize_ds_code_wrong">This code isn’t complete: it takes lines of twice 8 figures, 0 to 9 and A to F</string>
++    <string name="alize_code_lr">Press L + R</string>
++    <string name="alize_code_hold_select">Hold Select</string>
++    <string name="alize_code_select_lasting">Press Select. Stays for good</string>
++    <string name="alize_code_money">Maximum money</string>
++    <string name="alize_code_free">Free shopping</string>
++    <string name="alize_code_item">1st item in the bag ×999</string>
++    <string name="alize_code_medicine">1st medicine in the bag ×999</string>
++    <string name="alize_code_medicine_note">L + R. Put a Rare Candy first!</string>
++    <string name="alize_code_machines">All TMs</string>
++    <string name="alize_code_life">Infinite HP in battle</string>
++    <string name="alize_code_moves">Infinite PP in battle</string>
++    <string name="alize_code_catch" formatted="false">100% catch</string>
++    <string name="alize_code_exp">Experience</string>
++    <string name="alize_code_share">Experience for the whole party</string>
++    <string name="alize_code_shiny">Shiny wild Pokémon</string>
++    <string name="alize_code_foe">See the foe’s HP</string>
++    <string name="alize_code_repel">Repel for 255 steps</string>
++    <string name="alize_code_repel_note">Press Select, outside battles</string>
++    <string name="alize_code_trainers">Avoid trainers</string>
++    <string name="alize_code_trainers_note">Hold L when passing them</string>
++    <string name="alize_code_walls">Walk through walls</string>
++    <string name="alize_code_walls_note">Hold R. Don’t skip a story event</string>
++    <string name="alize_code_pc">PC anywhere</string>
++    <string name="alize_code_pc_note">Press Start, outside battles</string>
++    <string name="alize_code_text">Instant text</string>
++    <string name="alize_code_hatch">Fast egg hatching</string>
++    <string name="alize_code_egg">An Egg waits at the Day Care</string>
++    <string name="alize_code_egg_note">Press Select, with 2 Pokémon left there</string>
++    <string name="alize_code_teach">Every TM for every Pokémon</string>
++    <string name="alize_code_rename">Rename traded Pokémon</string>
++    <string name="alize_code_national">National Pokédex</string>
++    <string name="alize_code_dex">Complete Pokédex</string>
++    <plurals name="alize_ds_codes_on">
++        <item quantity="one">%d on</item>
++        <item quantity="other">%d on</item>
++    </plurals>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644

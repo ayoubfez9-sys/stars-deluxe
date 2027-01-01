@@ -21,6 +21,7 @@ a shell settings put system accelerometer_rotation 0
 timeout 300 adb install -g app.apk 2>&1 | tail -1
 a shell "mkdir -p /sdcard/Alize/roms /sdcard/Alize/config /sdcard/Alize/nand/data/$ZERO/sysdata/00010017/00000000; echo '[Core]' > /sdcard/Alize/config/config.ini"
 a push essai.nds "/sdcard/Alize/roms/Essai DS.nds"; a push essai.sav "/sdcard/Alize/roms/Essai DS.sav"
+a push scenes.nds "/sdcard/Alize/roms/Scenes.nds"
 a shell "echo not a game > '/sdcard/Alize/roms/Faux.nds'"
 cat > prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -61,9 +62,20 @@ tap 335 207; sleep 2; tap 1200 500; sleep 1; see B-swapped
 tap 455 207; sleep 2; see C-fast; tap 455 207
 tap 213 207; sleep 3; see D-menu; key 20 20 20 96 96; see E-modes; key 97; sleep 2; see F-one
 a shell input keyevent 3; sleep 3; a shell am start -n $M | tail -1; sleep 5; see G-back
-a shell input keyevent 4; sleep 3; key 20 20 20 20 20 20 22 96; sleep 5; see H-library
+a shell input keyevent 4; sleep 3; key 20 20 20 20 20 20 20 20 96; sleep 5; see H-library
 a shell settings put system user_rotation 0; sleep 4; see I-library
 echo "still there: $(a shell pidof $P:ds)"
 find_ "Programme d" && tap $x $y; sleep 10; see J-again
+a shell input keyevent 4; sleep 3; key 19 19; for i in $(seq 1 15); do key 20; done; key 96; sleep 6
+# The 3D, finer and finer, and the codes
+find_ "Scènes" && tap $x $y; sleep 14; see K-scene
+tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 96; see L-detail; key 97; sleep 6; see M-finer
+key 96; sleep 6; see N-outlines; key 96 96 96 96 96; sleep 6; see O-letters
+tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 20 20 96; sleep 3; see P-codes
+find_ "Argent au max" && tap $x $y; sleep 2; find_ "×2" && tap $x $y; sleep 1; find_ "×4" && tap $x $y; sleep 2; see Q-ticked
+find_ "Ajouter" && tap $x $y; sleep 3; see R-own; a shell input keyevent 4; sleep 2; a shell input keyevent 4; sleep 2; see S-menu
+a shell input keyevent 4; sleep 2; a shell settings put system user_rotation 1; sleep 6; see T-lying; sleep 8
+tap 213 207; sleep 3; see U-menu; key 97; sleep 1; a shell settings put system user_rotation 0; sleep 2
+a shell "cat /sdcard/Alize/ds/Scenes/codes.txt"
 a pull "/sdcard/Alize/ds/Essai DS/save/Essai DS.sav" after/e.sav; a shell "find /sdcard/Alize/alize-backups | head; cat /data/data/$P/files/alize-ds-time/*"
 exit 0

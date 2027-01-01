@@ -100,7 +100,7 @@ jobs:
       - name: Test and build the DS library
         if: steps.ds.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get install -y clang lld llvm
+          sudo apt-get update -y > /dev/null; sudo apt-get install -y clang lld llvm libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri
           ANDROID_NDK_ROOT="$ANDROID_SDK_ROOT/ndk/27.3.13750724" sh ds/build.sh "$PWD/ds/libs"
       - name: Get Azahar 2126.2 and apply the patches
         run: |
