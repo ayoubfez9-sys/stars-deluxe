@@ -1,0 +1,54 @@
+# Installs a published APK on a virtual phone and plays our small DS program (ds/tests/rom) in it.
+name: DS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alize]
+    paths: [".github/ds/**", ".github/workflows/ds.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ds:
+    if: github.repository != 'bigslayerrr/stars-deluxe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$(cat .github/ds/release)" -p '*.apk' -O app.apk
+      - name: Our program, and a save with a line drawn in it
+        run: |
+          sudo apt-get update -y > /dev/null; sudo apt-get install -y clang lld llvm imagemagick > /dev/null
+          python3 ds/tests/rom/build.py essai.nds
+          python3 -c "
+          b = bytearray(b'\xff' * 8192); b[:384] = bytes(384)
+          for x in range(8, 56): b[(24 * 64 + x) // 8] |= 1 << (x & 7)
+          open('essai.sav', 'wb').write(b)"
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: sh .github/ds/play.sh
+      - name: What was seen
+        if: always()
+        run: |
+          python3 -c "
+          b = open('after/e.sav', 'rb').read(); print('SAVE', len(b), [(i * 8 + k) % 64 * 1000 + (i * 8 + k) // 64 for i in range(384) for k in range(8) if b[i] >> k & 1 and not (i // 8 == 24)])" || true
+          grep -iE "Alizé|AlizeDS|alizeds|FATAL|AndroidRuntime|DEBUG   :|Fatal signal|DsActivity|has died|lowmemory|AAudio" out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync" | cut -c1-300 | head -120
+          for i in out/*.png; do
+            [ -s "$i" ] || continue
+            convert "$i" -resize 720x720 -quality 70 "$i.jpg" && echo "PICTURE $(basename $i) $(base64 -w0 $i.jpg)"
+          done
