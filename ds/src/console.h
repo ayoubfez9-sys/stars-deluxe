@@ -1,0 +1,113 @@
+// Copyright 2027 Alizé contributors
+// Licensed under GPLv3 or any later version
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace melonDS {
+class NDS;
+}
+
+/// What is played, kept until the phone wants it.
+class Ring {
+public:
+    static constexpr uint32_t Size = 16384; // pairs, about a third of a second
+    void Put(const int16_t* pairs, uint32_t n);
+    /// Always fills [out]; what is missing fades to silence.
+    void Get(int16_t* out, uint32_t n);
+    uint32_t Level() const { return put.load(std::memory_order_acquire) - got.load(std::memory_order_acquire); }
+    void Clear() { dropped.store(true); }
+
+private:
+    std::array<int16_t, Size * 2> data{};
+    std::atomic<uint32_t> put{0}, got{0};
+    std::atomic<bool> dropped{false};
+    int16_t last[2]{};
+};
+
+/**
+ * One DS with its game in it, running on a thread of its own. Everything here can be called from any
+ * other thread.
+ */
+class Console {
+public:
+    static constexpr int Wide = 256, High = 192, Rate = 48000;
+
+    struct Owner {
+        std::u16string name;
+        int language = 1; // as the DS has them: 1 English, 2 French, 3 German, 4 Italian, 5 Spanish
+    };
+
+    /// [rom] is taken over. Null when it is no DS game. The save is read from, and written to, [save].
+    static std::unique_ptr<Console> Open(std::unique_ptr<uint8_t[]> rom, uint32_t size, const std::string& save, const Owner& owner);
+    ~Console();
+
+    void Run(bool on);              ///< Runs or waits; waiting, the save is on the disk once this is back
+    void Keys(uint32_t pressed) { keys = pressed; } ///< A B Select Start Right Left Up Down R L X Y, from bit 0
+    void Touch(int x, int y) { touch = x < 0 ? -1 : (y << 16 | x); }
+    void Speed(float times) { speed = times; }
+    void Blow(bool on) { blowing = on; }
+    void Reset();
+    bool SaveState(const std::string& path);
+    bool LoadState(const std::string& path);
+
+    /// The newest picture, the top screen then the bottom one, when it isn't number [last]. Returns its number.
+    uint32_t Picture(uint32_t last, uint32_t* out);
+    bool Stopped() const { return stopped; }   ///< The game turned the console off
+    bool Trouble() const { return trouble; }   ///< The save couldn't be written
+    float Fps() const { return fps; }
+    Ring& Sound() { return ring; }
+
+    // From the engine
+    void Saved(const uint8_t* data, uint32_t size);
+    void Off() { stopped = true; }
+    int Breath(int16_t* out, int n);
+    void AdvanceFrames(int n); ///< For the tests: [n] pictures, as fast as they come, without the thread
+
+private:
+    Console() = default;
+    bool Start(std::unique_ptr<uint8_t[]> rom, uint32_t size, const Owner& owner);
+    void Loop();
+    void Frame();
+    void Clock();
+    bool Ask(std::function<bool()> what); ///< Done between two pictures
+    bool Load(const std::vector<uint8_t>& from);
+    void Write();
+
+    std::unique_ptr<melonDS::NDS> nds;
+    std::string savePath;
+
+    std::thread thread, writer;
+    std::mutex lock;
+    std::condition_variable changed;
+    bool running = false, leaving = false, idle = true;
+    std::function<bool()> asked;
+    bool answer = false;
+
+    std::atomic<uint32_t> keys{0};
+    std::atomic<int> touch{-1};
+    std::atomic<float> speed{1.f}, fps{0.f};
+    std::atomic<bool> blowing{false}, stopped{false}, trouble{false};
+    uint32_t noise = 0x2545F491;
+    double soundRate = 0;
+
+    std::mutex pictureLock;
+    std::vector<uint32_t> picture;
+    uint32_t pictureNumber = 0;
+
+    std::mutex saveLock, writeLock;
+    std::vector<uint8_t> save;
+    bool saveNew = false;
+    int64_t saveAt = 0;
+
+    Ring ring;
+};

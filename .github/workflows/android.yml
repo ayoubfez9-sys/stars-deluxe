@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, alize]
-    paths: ["emulator/**", "plugin/**", "bank/**", ".github/workflows/android.yml"]
+    paths: ["emulator/**", "plugin/**", "bank/**", "ds/**", ".github/workflows/android.yml"]
 
 permissions:
   contents: write
@@ -90,6 +90,18 @@ jobs:
       - name: Build the Bank's library
         if: steps.bank.outputs.cache-hit != 'true'
         run: ANDROID_NDK_ROOT="$ANDROID_SDK_ROOT/ndk/27.3.13750724" bank/build.sh "$PWD/bank/out/libs"
+      # The DS games' engine (ds/README.md): the same
+      - name: The DS library from an earlier run
+        id: ds
+        uses: actions/cache@v4
+        with:
+          path: ds/libs
+          key: ds-${{ hashFiles('ds/**') }}
+      - name: Test and build the DS library
+        if: steps.ds.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y clang lld llvm
+          ANDROID_NDK_ROOT="$ANDROID_SDK_ROOT/ndk/27.3.13750724" sh ds/build.sh "$PWD/ds/libs"
       - name: Get Azahar 2126.2 and apply the patches
         run: |
           git clone --depth 1 -b 2126.2 --recurse-submodules --shallow-submodules https://github.com/azahar-emu/azahar.git .local/azahar-src
@@ -108,7 +120,7 @@ jobs:
           mkdir -p $assets/bank
           cp ../../bank/world/world.bin $assets/bank/
           mkdir -p src/android/app/src/main/jniLibs
-          cp -r ../../bank/out/libs/arm64-v8a src/android/app/src/main/jniLibs/
+          cp -r ../../bank/out/libs/arm64-v8a ../../ds/libs/arm64-v8a src/android/app/src/main/jniLibs/
       - name: Build the APK
         working-directory: .local/azahar-src/src/android
         env:
@@ -124,6 +136,7 @@ jobs:
             echo "::error::the old logo is in the APK"; exit 1
           fi
           unzip -l app/build/outputs/apk/vanilla/release/app-vanilla-release.apk | grep libalizebank
+          unzip -l app/build/outputs/apk/vanilla/release/app-vanilla-release.apk | grep libalizeds
           cp app/build/outputs/apk/vanilla/release/app-vanilla-release.apk "$GITHUB_WORKSPACE/dist/Alize-$STARS_VERSION.apk"
       - name: Publish on the Releases page
         env:

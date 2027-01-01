@@ -12,7 +12,7 @@ index 194b968..8341e6a 100644
          targetSdk = 37
          versionCode = autoVersion
 diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
-index 3927a80..aff9522 100644
+index 3927a80..583e200 100644
 --- a/src/android/app/src/main/AndroidManifest.xml
 +++ b/src/android/app/src/main/AndroidManifest.xml
 @@ -27,6 +27,10 @@
@@ -26,7 +26,7 @@ index 3927a80..aff9522 100644
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-@@ -79,6 +83,16 @@
+@@ -79,6 +83,27 @@
  
          </activity>
  
@@ -39,6 +39,17 @@ index 3927a80..aff9522 100644
 +            android:launchMode="singleTask"
 +            android:theme="@style/Theme.Citra.Main"
 +            android:label="@string/alize_bank"/>
++
++        <!-- Alizé: DS games, whose emulator (ds/) is another one -->
++        <activity
++            android:name="org.citra.citra_emu.ds.DsActivity"
++            android:process=":ds"
++            android:exported="false"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|keyboard|keyboardHidden|navigation"
++            android:launchMode="singleTop"
++            android:screenOrientation="fullUser"
++            android:theme="@style/Theme.Citra.Main"
++            android:label="@string/alize_ds"/>
 +
          <activity
              android:name="org.citra.citra_emu.features.cheats.ui.CheatsActivity"
@@ -33835,15 +33846,15 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
-index abd7cd1..50cf814 100644
+index abd7cd1..b9dc049 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
 @@ -49,6 +49,13 @@ class CitraApplication : Application() {
  
      override fun onCreate() {
          super.onCreate()
-+        // Alizé: the Bank's own process needs files and pictures, nothing of the emulator
-+        if (getProcessName().endsWith(":bank")) {
++        // Alizé: the Bank's own process, and the DS's, need files and pictures, nothing of the emulator
++        if (getProcessName().let { it.endsWith(":bank") || it.endsWith(":ds") }) {
 +            application = this
 +            documentsTree = DocumentsTree()
 +            System.loadLibrary("citra-android") // for the log
@@ -34182,7 +34193,7 @@ index d1f7376..30ead3c 100644
                  NativeLibrary.ButtonType.DPAD_DOWN,
                  NativeLibrary.ButtonState.PRESSED
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
-index 6303b0c..50cc7be 100644
+index 6303b0c..dee4820 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 @@ -40,7 +40,6 @@ import androidx.recyclerview.widget.RecyclerView
@@ -34193,15 +34204,17 @@ index 6303b0c..50cc7be 100644
  import com.google.android.material.dialog.MaterialAlertDialogBuilder
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
-@@ -55,6 +54,7 @@ import org.citra.citra_emu.databinding.DialogShortcutBinding
+@@ -54,7 +53,9 @@ import org.citra.citra_emu.databinding.CardGameBinding
+ import org.citra.citra_emu.databinding.DialogShortcutBinding
  import org.citra.citra_emu.features.cheats.ui.CheatsFragmentDirections
  import org.citra.citra_emu.fragments.IndeterminateProgressDialogFragment
++import org.citra.citra_emu.ds.DsGames
  import org.citra.citra_emu.model.Game
 +import org.citra.citra_emu.utils.AlizeBackup
  import org.citra.citra_emu.utils.BuildUtil
  import org.citra.citra_emu.utils.FileUtil
  import org.citra.citra_emu.utils.GameIconUtils
-@@ -71,6 +71,26 @@ class GameAdapter(
+@@ -71,6 +72,34 @@ class GameAdapter(
  ) : ListAdapter<Game, GameViewHolder>(AsyncDifferConfig.Builder(DiffCallback()).build()),
      View.OnClickListener,
      View.OnLongClickListener {
@@ -34220,6 +34233,14 @@ index 6303b0c..50cc7be 100644
 +            PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit()
 +                .putLong(game.keyLastPlayedTime, System.currentTimeMillis())
 +                .apply()
++            if (DsGames.isDs(game)) {
++                if (game.valid) {
++                    view.context.startActivity(DsGames.intent(view.context, game))
++                } else {
++                    Toast.makeText(view.context, R.string.alize_ds_no_game, Toast.LENGTH_LONG).show()
++                }
++                return
++            }
 +            val action = HomeNavigationDirections.actionGlobalEmulationActivity(game)
 +            view.findNavController().navigate(action)
 +        }
@@ -34228,7 +34249,7 @@ index 6303b0c..50cc7be 100644
      private var lastClickTime = 0L
      private var imagePath: String? = null
      private var dialogShortcutBinding: DialogShortcutBinding? = null
-@@ -118,17 +138,7 @@ class GameAdapter(
+@@ -118,17 +147,7 @@ class GameAdapter(
          val holder = view.tag as GameViewHolder
          gameExists(holder)
  
@@ -34247,7 +34268,7 @@ index 6303b0c..50cc7be 100644
      }
  
      /**
-@@ -213,6 +223,8 @@ class GameAdapter(
+@@ -213,6 +232,8 @@ class GameAdapter(
  
              binding.textGameTitle.text = if (game.fileType == "unknown") {
                  CitraApplication.appContext.getString(R.string.invalid_rom)
@@ -34256,7 +34277,7 @@ index 6303b0c..50cc7be 100644
              } else {
                  game.title
              }
-@@ -225,12 +237,9 @@ class GameAdapter(
+@@ -225,12 +246,9 @@ class GameAdapter(
                      View.VISIBLE
                  }
  
@@ -34272,7 +34293,29 @@ index 6303b0c..50cc7be 100644
  
              binding.textGameTitle.postDelayed(
                  {
-@@ -634,6 +643,40 @@ class GameAdapter(
+@@ -532,13 +550,20 @@ class GameAdapter(
+         GameIconUtils.loadGameIcon(activity, game, bottomSheetView.findViewById(R.id.game_icon))
+ 
+         bottomSheetView.findViewById<MaterialButton>(R.id.about_game_play).setOnClickListener {
++            if (DsGames.isDs(holder.game)) {
++                bottomSheetDialog.dismiss()
++                launchGame(view, holder.game)
++                return@setOnClickListener
++            }
+             val action = HomeNavigationDirections.actionGlobalEmulationActivity(holder.game)
+             view.findNavController().navigate(action)
+         }
+ 
+         bottomSheetView.findViewById<TextView>(R.id.about_game_playtime).text =
+             buildString {
+-                val playTimeSeconds = NativeLibrary.playTimeManagerGetPlayTime(game.titleId)
++                val playTimeSeconds =
++                    if (DsGames.isDs(game)) DsGames.played(context, game.titleId)
++                    else NativeLibrary.playTimeManagerGetPlayTime(game.titleId)
+ 
+                 val hours = playTimeSeconds / 3600
+                 val minutes = (playTimeSeconds % 3600) / 60
+@@ -634,6 +659,40 @@ class GameAdapter(
              bottomSheetDialog.dismiss()
          }
  
@@ -34313,12 +34356,28 @@ index 6303b0c..50cc7be 100644
          val compressDecompressButton = bottomSheetView.findViewById<MaterialButton>(
              R.id.compress_decompress
          )
-@@ -740,6 +783,49 @@ class GameAdapter(
+@@ -733,6 +792,14 @@ class GameAdapter(
+             dialog.show()
+         }
+ 
++        if (DsGames.isDs(game)) {
++            // What only a 3DS game has
++            listOf(
++                R.id.cheats, R.id.install_update, R.id.compress_decompress, R.id.menu_button_open,
++                R.id.menu_button_uninstall, R.id.delete_cache, R.id.insert_cartridge_button
++            ).forEach { bottomSheetView.findViewById<View>(it)?.visibility = View.GONE }
++        }
++
+         val bottomSheetBehavior = bottomSheetDialog.getBehavior()
+         bottomSheetBehavior.skipCollapsed = true
+         bottomSheetBehavior.state = BottomSheetBehavior.STATE_EXPANDED
+@@ -740,6 +807,52 @@ class GameAdapter(
          bottomSheetDialog.show()
      }
  
 +    private fun showBackups(context: Context, game: Game) {
-+        val backups = AlizeBackup.list(game.titleId)
++        val place = if (DsGames.isDs(game)) DsGames.place(game.filename)?.copies else null
++        val backups = if (place != null) AlizeBackup.list(place) else AlizeBackup.list(game.titleId)
 +        val builder = MaterialAlertDialogBuilder(context, R.style.StarsDialog)
 +            .setTitle(R.string.alize_backups)
 +        if (backups.isEmpty()) {
@@ -34344,7 +34403,9 @@ index 6303b0c..50cc7be 100644
 +                        return@setPositiveButton
 +                    }
 +                    activity.lifecycleScope.launch(Dispatchers.IO) {
-+                        val ok = AlizeBackup.restore(game.titleId, backups[which])
++                        val ok =
++                            if (place != null) AlizeBackup.restore(place, backups[which])
++                            else AlizeBackup.restore(game.titleId, backups[which])
 +                        activity.runOnUiThread {
 +                            Toast.makeText(
 +                                CitraApplication.appContext,
@@ -34365,10 +34426,10 @@ index 6303b0c..50cc7be 100644
              val originalBitmap = BitmapFactory.decodeStream(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
 new file mode 100644
-index 0000000..11f90ce
+index 0000000..1332b96
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,91 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -34381,6 +34442,7 @@ index 0000000..11f90ce
 +import org.citra.citra_emu.CitraApplication
 +import org.citra.citra_emu.R
 +import org.citra.citra_emu.databinding.ItemHomeHeaderBinding
++import org.citra.citra_emu.ds.DsGames
 +import org.citra.citra_emu.model.Game
 +
 +/** The picture above the game list; its button starts the game played last (or the only one). */
@@ -34419,7 +34481,8 @@ index 0000000..11f90ce
 +        val context = holder.itemView.context
 +        val seconds = target?.let {
 +            try {
-+                org.citra.citra_emu.NativeLibrary.playTimeManagerGetPlayTime(it.titleId)
++                if (DsGames.isDs(it)) DsGames.played(context, it.titleId)
++                else org.citra.citra_emu.NativeLibrary.playTimeManagerGetPlayTime(it.titleId)
 +            } catch (e: UnsatisfiedLinkError) {
 +                0L
 +            }
@@ -37513,6 +37576,1781 @@ index c7fb0d3..16238ef 100644
          val isEnabled = !EmulationMenuSettings.swapScreens
          EmulationMenuSettings.swapScreens = isEnabled
          NativeLibrary.swapScreens(
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt
+new file mode 100644
+index 0000000..ccf1e8f
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt
+@@ -0,0 +1,513 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import android.content.SharedPreferences
++import android.graphics.Color
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import android.util.Log
++import android.view.Gravity
++import android.view.InputDevice
++import android.view.KeyEvent
++import android.view.MotionEvent
++import android.view.View
++import android.view.ViewGroup
++import android.view.WindowManager
++import android.widget.FrameLayout
++import android.widget.TextView
++import android.widget.Toast
++import androidx.activity.OnBackPressedCallback
++import androidx.appcompat.app.AppCompatActivity
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowCompat
++import androidx.core.view.WindowInsetsCompat
++import androidx.core.view.WindowInsetsControllerCompat
++import com.google.android.material.dialog.MaterialAlertDialogBuilder
++import java.io.File
++import java.text.DateFormat
++import java.util.Date
++import java.util.Locale
++import java.util.concurrent.Executors
++import org.citra.citra_emu.R
++import org.citra.citra_emu.overlay.AlizeSounds
++import org.citra.citra_emu.utils.AlizeBackup
++
++/** A DS game, in a process of its own (see the manifest): the two emulators never share one. */
++class DsActivity : AppCompatActivity(), DsPad.Host {
++    private val worker = Executors.newSingleThreadExecutor()
++    private val main = Handler(Looper.getMainLooper())
++    private lateinit var prefs: SharedPreferences
++    private lateinit var screen: DsScreen
++    private lateinit var pad: DsPad
++    private lateinit var menu: DsMenu
++    private lateinit var words: TextView
++    private var console: DsConsole? = null
++    private var place: DsGames.Place? = null
++    private var titleId = 0L
++    private var front = false
++    private var since = 0L // running from then on
++    private var busy = false
++
++    private var speed = 1
++    private var fastest = 2
++    private var volume = 1f
++    private var pads = 0 // what a real controller holds: its buttons,
++    private var sticks = 0 // and its stick
++    private var ours = 0
++    private var told = false
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        setTheme(R.style.Theme_Citra_Main)
++        super.onCreate(null)
++        WindowCompat.setDecorFitsSystemWindows(window, false)
++        window.attributes = window.attributes.apply {
++            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
++        }
++        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++        bars()
++        prefs = getSharedPreferences("alize-ds", MODE_PRIVATE)
++        titleId = intent.getLongExtra(ID, 0L)
++        fastest = prefs.getInt("fastest", 2).coerceIn(2, 4)
++        volume = prefs.getFloat("volume", 1f)
++
++        screen = DsScreen(this)
++        screen.look = DsScreen.Look.entries.getOrElse(prefs.getInt("look", 0)) { DsScreen.Look.HD }
++        pad = DsPad(this, this)
++        pad.mode = DsLayout.Mode.entries.getOrElse(prefs.getInt("mode", 0)) { DsLayout.Mode.MAIN }
++        pad.swapped = prefs.getBoolean("swapped", false)
++        pad.breathing = prefs.getBoolean("breath", false)
++        pad.strength = prefs.getFloat("strength", 0.75f)
++        menu = DsMenu(this) { go() }
++        menu.title = intent.getStringExtra(TITLE).orEmpty()
++        menu.entries = entries()
++        words = TextView(this).apply {
++            setTextColor(Color.WHITE)
++            textSize = 17f
++            gravity = Gravity.CENTER
++            setShadowLayer(6f, 0f, 2f, Color.BLACK)
++            setText(R.string.alize_ds_opening)
++        }
++        setContentView(FrameLayout(this).apply {
++            setBackgroundColor(0xFF071E4C.toInt())
++            val all = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
++            addView(screen, all)
++            addView(pad, FrameLayout.LayoutParams(all))
++            addView(words, FrameLayout.LayoutParams(all))
++            addView(menu, FrameLayout.LayoutParams(all))
++            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
++                val c = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
++                pad.clearOf(c.left, c.top, c.right, c.bottom)
++                menu.clearOf(c.left, c.top, c.right, c.bottom)
++                insets
++            }
++        })
++        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
++            override fun handleOnBackPressed() {
++                if (menu.open) menu.hide() else if (console != null) menu() else leave()
++            }
++        })
++        AlizeSounds.prepare()
++        open()
++    }
++
++    private fun bars() {
++        WindowInsetsControllerCompat(window, window.decorView).apply {
++            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
++            hide(WindowInsetsCompat.Type.systemBars())
++        }
++    }
++
++    override fun onWindowFocusChanged(hasFocus: Boolean) {
++        super.onWindowFocusChanged(hasFocus)
++        if (hasFocus) bars()
++    }
++
++    // Opening
++
++    private fun open() {
++        val file = intent.getStringExtra(FILE).orEmpty()
++        val path = intent.getStringExtra(PATH)
++        worker.execute {
++            var brought = false
++            var why = R.string.alize_ds_no_engine
++            var made: Long = 0L
++            var where: DsGames.Place? = null
++            try {
++                if (DsCore.ready) {
++                    where = DsGames.place(file)?.takeIf { it.prepare() }
++                        ?: DsGames.Place(filesDir, file).also { it.prepare() }
++                    brought = path != null && where.bring(path)
++                    AlizeBackup.beforePlaying(where.copies)
++                    val fd = DsGames.descriptor(this, intent.data, path)
++                    why = R.string.alize_ds_no_file
++                    fd?.use {
++                        made = DsCore.open(it.fd, where.save.path, getString(R.string.alize_ds_player), language())
++                        why = when (made) {
++                            0L -> R.string.alize_ds_no_game
++                            -2L -> R.string.alize_ds_no_memory
++                            else -> R.string.alize_ds_no_file
++                        }
++                    }
++                }
++            } catch (e: Throwable) {
++                Log.e("AlizeDS", "not opened", e)
++            }
++            main.post {
++                val ok = made != 0L && made != -1L && made != -2L
++                if (isDestroyed) {
++                    if (ok) DsConsole(made).close()
++                    return@post
++                }
++                if (!ok) {
++                    words.visibility = View.GONE
++                    return@post refuse(why)
++                }
++                words.visibility = View.GONE
++                place = where
++                val c = DsConsole(made)
++                console = c
++                c.volume(volume)
++                screen.console = c
++                if (brought) say(R.string.alize_ds_brought)
++                go()
++                main.postDelayed(watch, 3000L)
++            }
++        }
++    }
++
++    private fun language() = when (Locale.getDefault().language) {
++        "ja" -> 0
++        "fr" -> 2
++        "de" -> 3
++        "it" -> 4
++        "es" -> 5
++        else -> 1
++    }
++
++    private fun refuse(why: Int) {
++        dialog().setTitle(menu.title).setMessage(why).setPositiveButton(android.R.string.ok, null)
++            .setOnDismissListener { finish() }.show()
++    }
++
++    private fun dialog() = MaterialAlertDialogBuilder(this, R.style.StarsDialog)
++
++    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
++
++    /** Now and then: is the console still on, and its save on the disk? */
++    private val watch = object : Runnable {
++        override fun run() {
++            val news = console?.news() ?: return
++            if (news and 2 != 0 && !told) {
++                told = true
++                say(R.string.alize_ds_no_save)
++            }
++            if (news and 1 != 0 && front && !menu.open) {
++                say(R.string.alize_ds_off)
++                menu()
++            }
++            main.postDelayed(this, 2000L)
++        }
++    }
++
++    // Running and waiting
++
++    private fun go() {
++        val c = console ?: return
++        if (!front || menu.open || busy) return
++        if (since == 0L) since = SystemClock.elapsedRealtime()
++        screen.rest(false)
++        c.run(true)
++    }
++
++    private fun hold() {
++        pad.release()
++        pads = 0
++        sticks = 0
++        console?.keys(0)
++        console?.run(false)
++        screen.rest(true)
++        if (since != 0L) {
++            DsGames.addPlayed(this, titleId, (SystemClock.elapsedRealtime() - since) / 1000L)
++            since = 0L
++        }
++    }
++
++    override fun onResume() {
++        super.onResume()
++        front = true
++        screen.onResume()
++        go()
++    }
++
++    override fun onPause() {
++        front = false
++        hold() // and its save is on the disk
++        screen.onPause()
++        super.onPause()
++    }
++
++    override fun onDestroy() {
++        main.removeCallbacksAndMessages(null)
++        worker.shutdown()
++        console?.close()
++        console = null
++        super.onDestroy()
++    }
++
++    private fun leave() {
++        hold()
++        finish()
++    }
++
++    // The menu
++
++    override fun menu() {
++        if (console == null || menu.open || busy) return
++        hold()
++        menu.show()
++    }
++
++    private fun entries() = listOf(
++        DsMenu.Entry(getString(R.string.alize_ds_resume), DsMenu.GREEN) { menu.hide() },
++        DsMenu.Entry(getString(R.string.alize_ds_speed), value = { "×$speed" }) {
++            speed = if (speed >= 4) 1 else speed + 1
++            if (speed > 1) {
++                fastest = speed
++                prefs.edit().putInt("fastest", fastest).apply()
++            }
++            pace()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_keep)) { state(true) },
++        DsMenu.Entry(
++            getString(R.string.alize_ds_back), enabled = { place?.state?.exists() == true },
++            value = { place?.state?.takeIf { it.exists() }?.let { SHORT.format(Date(it.lastModified())) }.orEmpty() }
++        ) { askState() },
++        DsMenu.Entry(getString(R.string.alize_ds_screens), value = {
++            getString(
++                when (pad.mode) {
++                    DsLayout.Mode.MAIN -> R.string.alize_ds_mode_main
++                    DsLayout.Mode.BOTH -> R.string.alize_ds_mode_both
++                    DsLayout.Mode.ONE -> R.string.alize_ds_mode_one
++                }
++            )
++        }) {
++            pad.mode = DsLayout.Mode.entries[(pad.mode.ordinal + 1) % DsLayout.Mode.entries.size]
++            prefs.edit().putInt("mode", pad.mode.ordinal).apply()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_look), value = {
++            getString(
++                when (screen.look) {
++                    DsScreen.Look.HD -> R.string.alize_ds_look_hd
++                    DsScreen.Look.SHARP -> R.string.alize_ds_look_sharp
++                    DsScreen.Look.SOFT -> R.string.alize_ds_look_soft
++                    DsScreen.Look.GRID -> R.string.alize_ds_look_grid
++                }
++            )
++        }) {
++            screen.look = DsScreen.Look.entries[(screen.look.ordinal + 1) % DsScreen.Look.entries.size]
++            prefs.edit().putInt("look", screen.look.ordinal).apply()
++            screen.requestRender()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_buttons), value = { if (pad.strength < 0.05f) getString(R.string.alize_ds_none) else "${(pad.strength * 100).toInt()} %" }) {
++            pad.strength = when {
++                pad.strength > 0.9f -> 0f
++                pad.strength > 0.6f -> 1f
++                pad.strength > 0.4f -> 0.75f
++                pad.strength > 0.1f -> 0.5f
++                else -> 0.25f
++            }
++            prefs.edit().putFloat("strength", pad.strength).apply()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_sound), value = { "${(volume * 100).toInt()} %" }) {
++            volume = if (volume < 0.1f) 1f else ((volume - 0.25f) * 4f).toInt() / 4f
++            prefs.edit().putFloat("volume", volume).apply()
++            console?.volume(volume)
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_breath), value = { getString(if (pad.breathing) R.string.alize_ds_yes else R.string.alize_ds_no) }) {
++            pad.breathing = !pad.breathing
++            prefs.edit().putBoolean("breath", pad.breathing).apply()
++            if (pad.breathing) say(R.string.alize_ds_breath_note)
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_restart), DsMenu.GREY) {
++            dialog().setTitle(R.string.alize_ds_restart).setMessage(R.string.alize_ds_restart_sure)
++                .setNegativeButton(android.R.string.cancel, null)
++                .setPositiveButton(R.string.alize_ds_restart) { _, _ ->
++                    console?.reset()
++                    menu.hide()
++                }.show()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_about), DsMenu.GREY) {
++            dialog().setTitle(R.string.alize_ds_about).setMessage(R.string.alize_ds_about_text).setPositiveButton(android.R.string.ok, null).show()
++        },
++        DsMenu.Entry(getString(R.string.alize_ds_leave), DsMenu.RED) { leave() }
++    )
++
++    private fun askState() {
++        dialog().setTitle(R.string.alize_ds_back).setMessage(R.string.alize_ds_back_sure)
++            .setNegativeButton(android.R.string.cancel, null)
++            .setPositiveButton(R.string.alize_ds_back) { _, _ -> state(false) }.show()
++    }
++
++    /** A moment of the game, kept or taken back: off the main thread, for it is 20 MB. */
++    private fun state(keep: Boolean) {
++        val c = console ?: return
++        val where = place ?: return
++        if (busy) return
++        busy = true
++        worker.execute {
++            val ok = try {
++                if (keep) {
++                    c.saveState(where.state.path)
++                } else {
++                    AlizeBackup.beforePlaying(where.copies) // the game's own save goes back with it
++                    c.loadState(where.state.path)
++                }
++            } catch (e: Throwable) {
++                Log.e("AlizeDS", "state", e)
++                false
++            }
++            main.post {
++                busy = false
++                if (isDestroyed) return@post
++                say(
++                    if (keep) (if (ok) R.string.alize_ds_kept else R.string.alize_ds_not_kept)
++                    else (if (ok) R.string.alize_ds_is_back else R.string.alize_ds_not_back)
++                )
++                if (ok && !keep) menu.hide() else menu.invalidate()
++            }
++        }
++    }
++
++    private fun pace() {
++        console?.speed(speed.toFloat())
++        pad.speed = speed
++    }
++
++    // From the pad
++
++    override fun keys(pressed: Int) {
++        ours = pressed
++        send()
++    }
++
++    private fun send() {
++        console?.keys(ours or pads or sticks)
++    }
++
++    override fun stylus(x: Int, y: Int) {
++        console?.touch(x, y)
++    }
++
++    override fun breath(on: Boolean) {
++        console?.blow(on)
++    }
++
++    override fun swap() {
++        pad.swapped = !pad.swapped
++        prefs.edit().putBoolean("swapped", pad.swapped).apply()
++    }
++
++    override fun faster() {
++        speed = if (speed > 1) 1 else fastest
++        pace()
++    }
++
++    override fun placed(layout: DsLayout) = screen.show(layout.top, layout.bottom)
++
++    // A real controller, by the letters on it
++
++    private fun keyOf(code: Int) = when (code) {
++        KeyEvent.KEYCODE_BUTTON_A -> DsConsole.A
++        KeyEvent.KEYCODE_BUTTON_B -> DsConsole.B
++        KeyEvent.KEYCODE_BUTTON_X -> DsConsole.X
++        KeyEvent.KEYCODE_BUTTON_Y -> DsConsole.Y
++        KeyEvent.KEYCODE_BUTTON_L1 -> DsConsole.L
++        KeyEvent.KEYCODE_BUTTON_R1 -> DsConsole.R
++        KeyEvent.KEYCODE_BUTTON_START -> DsConsole.START
++        KeyEvent.KEYCODE_BUTTON_SELECT -> DsConsole.SELECT
++        KeyEvent.KEYCODE_DPAD_UP -> DsConsole.UP
++        KeyEvent.KEYCODE_DPAD_DOWN -> DsConsole.DOWN
++        KeyEvent.KEYCODE_DPAD_LEFT -> DsConsole.LEFT
++        KeyEvent.KEYCODE_DPAD_RIGHT -> DsConsole.RIGHT
++        else -> 0
++    }
++
++    private fun inMenu(key: Int) {
++        when (key) {
++            DsConsole.UP -> menu.move(0, -1)
++            DsConsole.DOWN -> menu.move(0, 1)
++            DsConsole.LEFT -> menu.move(-1, 0)
++            DsConsole.RIGHT -> menu.move(1, 0)
++            DsConsole.A -> menu.move(0, 0, ok = true)
++            DsConsole.B, DsConsole.START -> menu.hide()
++        }
++    }
++
++    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
++        val down = event.action == KeyEvent.ACTION_DOWN
++        val first = down && event.repeatCount == 0
++        when (event.keyCode) {
++            KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_THUMBL -> {
++                if (first) if (menu.open) menu.hide() else menu()
++                return true
++            }
++            KeyEvent.KEYCODE_BUTTON_L2 -> {
++                if (first && !menu.open) swap()
++                return true
++            }
++            KeyEvent.KEYCODE_BUTTON_R2 -> {
++                if (first && !menu.open) faster()
++                return true
++            }
++        }
++        val key = keyOf(event.keyCode)
++        if (key == 0) return super.dispatchKeyEvent(event)
++        pad.hidden = true
++        if (menu.open) {
++            if (first) inMenu(key)
++            return true
++        }
++        pads = if (down) pads or key else pads and key.inv()
++        send()
++        return true
++    }
++
++    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
++        if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK || event.action != MotionEvent.ACTION_MOVE) {
++            return super.dispatchGenericMotionEvent(event)
++        }
++        fun way(hat: Int, stick: Int): Int {
++            val h = event.getAxisValue(hat)
++            val s = event.getAxisValue(stick)
++            return if (h < -0.5f || s < -0.5f) -1 else if (h > 0.5f || s > 0.5f) 1 else 0
++        }
++        val x = way(MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_X)
++        val y = way(MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_Y)
++        val now = (if (x < 0) DsConsole.LEFT else if (x > 0) DsConsole.RIGHT else 0) or
++            (if (y < 0) DsConsole.UP else if (y > 0) DsConsole.DOWN else 0)
++        if (now != sticks) {
++            val new = now and sticks.inv()
++            sticks = now
++            if (now != 0) pad.hidden = true
++            if (menu.open) inMenu(new) else send()
++        }
++        return true
++    }
++
++    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
++        pad.hidden = false
++        return super.dispatchTouchEvent(ev)
++    }
++
++    companion object {
++        const val TITLE = "title"
++        const val FILE = "file"
++        const val PATH = "path"
++        const val ID = "id"
++        private val SHORT: DateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCore.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCore.kt
+new file mode 100644
+index 0000000..48c30d3
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsCore.kt
+@@ -0,0 +1,75 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import java.nio.ByteBuffer
++import java.util.concurrent.locks.ReentrantReadWriteLock
++import kotlin.concurrent.read
++import kotlin.concurrent.write
++
++/** The native side: ds/src/jni.cpp, which holds melonDS. Only for the DS's own process. */
++object DsCore {
++    val ready = try {
++        System.loadLibrary("alizeds")
++        true
++    } catch (e: UnsatisfiedLinkError) {
++        false
++    }
++
++    external fun open(fd: Int, save: String, name: String, language: Int): Long
++    external fun close(h: Long)
++    external fun run(h: Long, on: Boolean)
++    external fun keys(h: Long, pressed: Int)
++    external fun touch(h: Long, x: Int, y: Int)
++    external fun speed(h: Long, times: Float)
++    external fun volume(h: Long, v: Float)
++    external fun blow(h: Long, on: Boolean)
++    external fun reset(h: Long)
++    external fun saveState(h: Long, path: String): Boolean
++    external fun loadState(h: Long, path: String): Boolean
++    external fun fps(h: Long): Float
++    external fun news(h: Long): Int
++    external fun picture(h: Long, last: Int, out: ByteBuffer, larger: Int): Int
++}
++
++/** A console that is on: nothing can reach it once it is closed. */
++class DsConsole(private var handle: Long) {
++    private val lock = ReentrantReadWriteLock()
++
++    private inline fun <T> with(otherwise: T, what: (Long) -> T): T =
++        lock.read { if (handle == 0L) otherwise else what(handle) }
++
++    fun run(on: Boolean) = with(Unit) { DsCore.run(it, on) }
++    fun keys(pressed: Int) = with(Unit) { DsCore.keys(it, pressed) }
++    fun touch(x: Int, y: Int) = with(Unit) { DsCore.touch(it, x, y) }
++    fun speed(times: Float) = with(Unit) { DsCore.speed(it, times) }
++    fun volume(v: Float) = with(Unit) { DsCore.volume(it, v) }
++    fun blow(on: Boolean) = with(Unit) { DsCore.blow(it, on) }
++    fun reset() = with(Unit) { DsCore.reset(it) }
++    fun saveState(path: String) = with(false) { DsCore.saveState(it, path) }
++    fun loadState(path: String) = with(false) { DsCore.loadState(it, path) }
++    fun news() = with(0) { DsCore.news(it) }
++    fun picture(last: Int, out: ByteBuffer, larger: Int) = with(last) { DsCore.picture(it, last, out, larger) }
++
++    fun close() = lock.write {
++        if (handle != 0L) DsCore.close(handle)
++        handle = 0L
++    }
++
++    companion object {
++        // The buttons, as the console has them
++        const val A = 1
++        const val B = 2
++        const val SELECT = 4
++        const val START = 8
++        const val RIGHT = 16
++        const val LEFT = 32
++        const val UP = 64
++        const val DOWN = 128
++        const val R = 256
++        const val L = 512
++        const val X = 1024
++        const val Y = 2048
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsGames.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsGames.kt
+new file mode 100644
+index 0000000..b3ad0ed
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsGames.kt
+@@ -0,0 +1,237 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import android.os.ParcelFileDescriptor
++import java.io.File
++import java.io.FileInputStream
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++import java.nio.channels.FileChannel
++import java.util.Locale
++import org.citra.citra_emu.model.Game
++import org.citra.citra_emu.utils.AlizeBackup
++import org.citra.citra_emu.utils.FileUtil
++import org.citra.citra_emu.utils.Log
++
++/** The DS games in the library: what their file says of them, and where their saves are. */
++object DsGames {
++    const val TYPE = "Nintendo DS"
++    val extensions = setOf("nds", "srl")
++
++    // No 3DS game has such a number: "DS", then the file's name, then the game's own code
++    private const val MARK = 0x4453L
++
++    fun isDs(titleId: Long) = titleId ushr 48 == MARK
++    fun isDs(game: Game) = isDs(game.titleId)
++
++    private fun idOf(filename: String, code: Int): Long {
++        val name = filename.hashCode()
++        return (MARK shl 48) or (((name xor (name ushr 16)) and 0xFFFF).toLong() shl 32) or (code.toLong() and 0xFFFFFFFFL)
++    }
++
++    /** The game in [uri]; [path] is how the library calls it. Always one, though it may not be valid. */
++    fun read(context: Context, uri: Uri, path: String): Game {
++        val filename = FileUtil.getFilename(uri)
++        val said = try {
++            context.contentResolver.openFileDescriptor(uri, "r")?.use { fd -> FileInputStream(fd.fileDescriptor).channel.use(::about) }
++        } catch (e: Exception) {
++            Log.error("[DsGames] $filename: $e")
++            null
++        }
++        return Game(
++            valid = said != null,
++            title = said?.title?.ifBlank { null } ?: filename.substringBeforeLast('.'),
++            description = uri.toString(),
++            path = path,
++            titleId = idOf(filename, said?.code ?: 0),
++            company = said?.company.orEmpty(),
++            regions = said?.region.orEmpty(),
++            icon = said?.icon,
++            fileType = if (said != null) TYPE else "unknown",
++            filename = filename
++        )
++    }
++
++    class About(val title: String, val company: String, val code: Int, val region: String, val icon: IntArray)
++
++    private fun FileChannel.at(position: Long, size: Int): ByteBuffer? {
++        val b = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
++        while (b.hasRemaining()) if (read(b, position + b.position()) <= 0) return null
++        b.flip()
++        return b
++    }
++
++    /** Null when it isn't a DS game. */
++    fun about(file: FileChannel): About? {
++        val h = file.at(0L, 0x200) ?: return null
++        if (crc(h, 0x15E) != (h.getShort(0x15E).toInt() and 0xFFFF)) return null
++        val code = h.getInt(0x0C)
++        val banner = h.getInt(0x68).toLong() and 0xFFFFFFFFL
++        val b = if (banner >= 0x200) file.at(banner, 0x840) else null
++        var title = String(ByteArray(12) { h.get(it) }, Charsets.US_ASCII).trim { it <= ' ' }
++        var company = ""
++        if (b != null) {
++            // Its name in the phone's language, else in English
++            val mine = when (Locale.getDefault().language) {
++                "ja" -> 0
++                "fr" -> 2
++                "de" -> 3
++                "it" -> 4
++                "es" -> 5
++                else -> 1
++            }
++            val lines = listOf(mine, 1).firstNotNullOfOrNull { words(b, it).ifEmpty { null } }.orEmpty()
++            if (lines.isNotEmpty()) {
++                // The last line is who made it
++                company = if (lines.size > 1) lines.last() else ""
++                title = (if (lines.size > 1) lines.dropLast(1) else lines).joinToString(" ")
++            }
++        }
++        val region = when ((code ushr 24).toChar()) {
++            'J' -> "Japan"
++            'E' -> "North America"
++            'P', 'D', 'F', 'H', 'I', 'S', 'V', 'X', 'Y', 'Z' -> "Europe"
++            'U' -> "Australia"
++            'K' -> "Korea"
++            'C' -> "China"
++            'O' -> "North America|Europe"
++            else -> "Region free"
++        }
++        return About(title, company, code, region, icon(b))
++    }
++
++    private fun words(banner: ByteBuffer, language: Int): List<String> {
++        val s = StringBuilder()
++        for (i in 0 until 128) {
++            val c = banner.getShort(0x240 + language * 256 + i * 2).toInt().toChar()
++            if (c == '\u0000' || c == '\uFFFF') break
++            s.append(c)
++        }
++        return s.split('\n').map(String::trim).filter(String::isNotEmpty)
++    }
++
++    private fun crc(b: ByteBuffer, size: Int): Int {
++        var c = 0xFFFF
++        for (i in 0 until size) {
++            c = c xor (b.get(i).toInt() and 0xFF)
++            repeat(8) { c = (c ushr 1) xor (if (c and 1 != 0) 0xA001 else 0) }
++        }
++        return c
++    }
++
++    /** 48 x 48 in RGB565, two to a number, as the 3DS games have theirs; the DS's are 32 x 32. */
++    private fun icon(banner: ByteBuffer?): IntArray {
++        val from = IntArray(32 * 32) { GROUND }
++        if (banner != null) {
++            val colours = IntArray(16) {
++                val v = banner.getShort(0x220 + it * 2).toInt()
++                ((v and 31) * 255 / 31 shl 16) or ((v shr 5 and 31) * 255 / 31 shl 8) or ((v shr 10 and 31) * 255 / 31)
++            }
++            for (y in 0 until 32) for (x in 0 until 32) {
++                val at = 0x20 + (y / 8 * 4 + x / 8) * 32 + y % 8 * 4 + x % 8 / 2
++                val v = banner.get(at).toInt() shr (if (x and 1 != 0) 4 else 0) and 15
++                if (v != 0) from[y * 32 + x] = colours[v]
++            }
++        }
++        // Each of the 48 covers two thirds of one: as if drawn three times as large, then halved
++        fun one(x: Int, y: Int): Int {
++            var r = 0
++            var g = 0
++            var b = 0
++            for (dy in 0..1) for (dx in 0..1) {
++                val c = from[(y * 2 + dy) / 3 * 32 + (x * 2 + dx) / 3]
++                r += c shr 16 and 255
++                g += c shr 8 and 255
++                b += c and 255
++            }
++            return (r / 4 shr 3 shl 11) or (g / 4 shr 2 shl 5) or (b / 4 shr 3)
++        }
++        return IntArray(48 * 48 / 2) { one(it * 2 % 48, it * 2 / 48) or (one(it * 2 % 48 + 1, it * 2 / 48) shl 16) }
++    }
++
++    private const val GROUND = 0x14509C
++
++    fun intent(context: Context, game: Game) = Intent(context, DsActivity::class.java).apply {
++        action = Intent.ACTION_VIEW
++        data = Uri.parse(game.description)
++        putExtra(DsActivity.TITLE, game.title)
++        putExtra(DsActivity.FILE, game.filename)
++        putExtra(DsActivity.PATH, game.path.removePrefix("!"))
++        putExtra(DsActivity.ID, game.titleId)
++    }
++
++    // Saves: one folder for each game, by its file's name, in the user folder's "ds"
++
++    private fun clean(filename: String) =
++        filename.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim(' ', '.').ifEmpty { "jeu" }
++
++    class Place(root: File, filename: String) {
++        private val name = clean(filename)
++        private val home = File(root, "ds/$name")
++        val save = File(home, "save/$name.sav")
++        val state = File(home, "states/quick.state")
++        val copies = AlizeBackup.Place(save.parentFile!!, File(root, "alize-backups/DS-$name"))
++
++        /** False when nothing can be written there. */
++        fun prepare(): Boolean {
++            save.parentFile!!.mkdirs()
++            state.parentFile!!.mkdirs()
++            val try1 = File(home, "save/.try")
++            return try {
++                try1.writeText("")
++                try1.delete()
++            } catch (e: java.io.IOException) {
++                false
++            }
++        }
++
++        /** One from another emulator, beside the game: taken once, when there is none here yet. */
++        fun bring(game: String): Boolean {
++            if (save.length() > 0L || !game.startsWith("/")) return false
++            val base = game.substringBeforeLast('.')
++            for (end in listOf("sav", "dsv", "SAV")) {
++                val f = File("$base.$end")
++                if (!f.isFile || f.length() !in 1L..0x2000200L) continue
++                var data = f.readBytes()
++                // DeSmuME and DraStic put a few words of theirs at the end
++                if (data.size > 122 && String(data, data.size - 16, 16, Charsets.US_ASCII) == "|-DESMUME SAVE-|") {
++                    data = data.copyOf(data.size - 122)
++                }
++                save.writeBytes(data)
++                return true
++            }
++            return false
++        }
++    }
++
++    fun place(filename: String): Place? = AlizeBackup.root()?.let { Place(it, filename) }
++
++    // Time played: the DS's process writes it, the library reads it
++
++    private fun clock(context: Context, id: Long) = File(File(context.filesDir, "alize-ds-time").apply { mkdirs() }, "%016x".format(id))
++
++    fun played(context: Context, id: Long): Long = try {
++        clock(context, id).readText().trim().toLong()
++    } catch (e: Exception) {
++        0L
++    }
++
++    fun addPlayed(context: Context, id: Long, seconds: Long) {
++        if (seconds > 0L) runCatching { clock(context, id).writeText("${played(context, id) + seconds}") }
++    }
++
++    fun descriptor(context: Context, uri: Uri?, path: String?): ParcelFileDescriptor? = try {
++        uri?.let { context.contentResolver.openFileDescriptor(it, "r") }
++    } catch (e: Exception) {
++        null
++    } ?: try {
++        path?.let { ParcelFileDescriptor.open(File(it), ParcelFileDescriptor.MODE_READ_ONLY) }
++    } catch (e: Exception) {
++        null
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsMenu.kt
+new file mode 100644
+index 0000000..c10a8fe
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsMenu.kt
+@@ -0,0 +1,173 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.RectF
++import android.os.SystemClock
++import android.view.MotionEvent
++import android.view.View
++import kotlin.math.min
++import org.citra.citra_emu.R
++import org.citra.citra_emu.overlay.AlizeBattleMenu
++import org.citra.citra_emu.overlay.AlizeLook
++import org.citra.citra_emu.overlay.AlizeSounds
++
++/** What opens over a DS game while it waits: a title and, two by two, what can be done. */
++@SuppressLint("ViewConstructor")
++class DsMenu(context: Context, private val closed: () -> Unit) : View(context) {
++    /** [value] is read again each time it is drawn. */
++    class Entry(val name: String, val colour: Int = BLUE, val enabled: () -> Boolean = { true }, val value: () -> String = { "" }, val go: () -> Unit)
++
++    var title = ""
++    var entries: List<Entry> = emptyList()
++    private val menu = AlizeBattleMenu(context, { _, _ -> }, {})
++    private val beat = AlizeLook.Beat(this)
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val box = RectF()
++    private var inset = intArrayOf(0, 0, 0, 0)
++    private var at = 0 // where the cursor is
++    private var held = -1
++    private var openedAt = 0L
++
++    val open get() = visibility == VISIBLE
++
++    init {
++        visibility = GONE
++        isClickable = true
++    }
++
++    fun clearOf(l: Int, t: Int, r: Int, b: Int) {
++        inset = intArrayOf(l, t, r, b)
++        invalidate()
++    }
++
++    fun show() {
++        at = 0
++        held = -1
++        openedAt = SystemClock.uptimeMillis()
++        visibility = VISIBLE
++        AlizeSounds.play(AlizeSounds.OPEN)
++        invalidate()
++    }
++
++    fun hide(sound: Boolean = true) {
++        if (!open) return
++        visibility = GONE
++        if (sound) AlizeSounds.play(AlizeSounds.BACK)
++        closed()
++    }
++
++    private val u get() = min(width - inset[0] - inset[2], height - inset[1] - inset[3]) / 240f
++    private val w get() = (width - inset[0] - inset[2]) / u
++    private val h get() = (height - inset[1] - inset[3]) / u
++
++    private fun sheet(out: RectF) {
++        val wide = min(w - 12f, 360f)
++        val rows = (entries.size + 1) / 2
++        val each = min(29f, (h - 46f) / rows)
++        val high = 36f + rows * each + 6f
++        out.set((w - wide) / 2f, (h - high) / 2f, (w + wide) / 2f, (h + high) / 2f)
++    }
++
++    private fun cell(i: Int, out: RectF) {
++        sheet(out)
++        val rows = (entries.size + 1) / 2
++        val each = (out.height() - 42f) / rows
++        val half = (out.width() - 22f) / 2f
++        val x = out.left + 8f + i % 2 * (half + 6f)
++        val y = out.top + 35f + i / 2 * each
++        out.set(x, y, x + half, y + each - 5f)
++    }
++
++    override fun onDraw(c: Canvas) {
++        val age = ((SystemClock.uptimeMillis() - openedAt) / 160f).coerceIn(0f, 1f)
++        val k = 1f - (1f - age) * (1f - age)
++        c.drawColor(((0xB0 * k).toInt() shl 24) or 0x04102A)
++        c.save()
++        c.translate(inset[0].toFloat(), inset[1].toFloat())
++        c.scale(u, u)
++        c.scale(0.94f + 0.06f * k, 0.94f + 0.06f * k, w / 2f, h / 2f)
++        sheet(box)
++        AlizeLook.panel(c, box.left, box.top, box.right, box.bottom, 14f, gold = true, sea = true)
++        AlizeLook.jewel(c, box.left + 18f, box.top + 18f, 7f, 0xFF1B63D6.toInt())
++        menu.write(c, title, box.left + 31f, box.top + 23.5f, 14f, box.width() - 46f, 0xFF061A40.toInt())
++        entries.forEachIndexed { i, e ->
++            cell(i, box)
++            val can = e.enabled()
++            menu.pill(c, box, if (can) e.colour else 0xFF5A6A80.toInt(), i == held || i == at)
++            if (i == at) AlizeLook.cursor(c, box, box.height() / 2f)
++            val value = e.value()
++            val base = box.centerY() + 4.2f
++            val pad = box.height() * 0.5f
++            val tone = if (can) Color.WHITE else 0xB0FFFFFF.toInt()
++            val room = box.width() - pad * 2f
++            menu.write(c, e.name, box.left + pad, base, 11.5f, if (value.isEmpty()) room else room * 0.56f, 0xFF061A40.toInt(), tone)
++            if (value.isNotEmpty()) {
++                menu.write(c, value, box.right - pad, base, 11.5f, room * 0.41f, 0xFF061A40.toInt(), if (can) 0xFFFFE08A.toInt() else tone, Paint.Align.RIGHT)
++            }
++        }
++        c.restore()
++        if (open) beat.next(if (age < 1f) 16L else 40L)
++    }
++
++    private fun choose(i: Int) {
++        val e = entries.getOrNull(i) ?: return
++        at = i
++        if (e.enabled()) {
++            AlizeSounds.play(AlizeSounds.OK)
++            e.go()
++        } else {
++            AlizeSounds.play(AlizeSounds.BACK)
++        }
++        invalidate()
++    }
++
++    /** From a controller: -1 or 1 each way, or [ok]. */
++    fun move(dx: Int, dy: Int, ok: Boolean = false) {
++        if (ok) return choose(at)
++        val next = at + dx + dy * 2
++        if (next in entries.indices && (dx == 0 || next / 2 == at / 2)) {
++            at = next
++            AlizeSounds.play(AlizeSounds.MOVE)
++            invalidate()
++        }
++    }
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: MotionEvent): Boolean {
++        val x = (e.x - inset[0]) / u
++        val y = (e.y - inset[1]) / u
++        val on = entries.indices.firstOrNull {
++            cell(it, box)
++            box.contains(x, y)
++        } ?: -1
++        when (e.actionMasked) {
++            MotionEvent.ACTION_DOWN -> held = on
++            MotionEvent.ACTION_MOVE -> if (on != held) held = -1
++            MotionEvent.ACTION_CANCEL -> held = -1
++            MotionEvent.ACTION_UP -> {
++                val was = held
++                held = -1
++                sheet(box)
++                if (on >= 0 && on == was) choose(on) else if (on < 0 && !box.contains(x, y)) hide()
++            }
++        }
++        invalidate()
++        return true
++    }
++
++    override fun getContentDescription(): CharSequence = context.getString(R.string.alize_ds_menu)
++
++    companion object {
++        const val BLUE = 0xFF1B63C8.toInt()
++        const val GREEN = 0xFF1E9A6A.toInt()
++        const val RED = 0xFFC84848.toInt()
++        const val GREY = 0xFF3D5C86.toInt()
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsPad.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsPad.kt
+new file mode 100644
+index 0000000..71f1708
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsPad.kt
+@@ -0,0 +1,560 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RadialGradient
++import android.graphics.RectF
++import android.graphics.Shader
++import android.graphics.Typeface
++import android.view.HapticFeedbackConstants
++import android.view.MotionEvent
++import android.view.View
++import kotlin.math.PI
++import kotlin.math.atan2
++import kotlin.math.hypot
++import kotlin.math.min
++import kotlin.math.roundToInt
++import org.citra.citra_emu.R
++import org.citra.citra_emu.overlay.AlizeBattleMenu
++import org.citra.citra_emu.overlay.AlizeScenery
++import org.citra.citra_emu.utils.EmulationMenuSettings
++
++/**
++ * Where everything is, in pixels, for a view of [w] x [h] whose clear part is [room]. Nothing but
++ * numbers, so that it can be looked at without a phone.
++ */
++class DsLayout(val w: Float, val h: Float, val room: RectF, val mode: Mode, val swapped: Boolean) {
++    /** One large and one small; both the same; only one. */
++    enum class Mode { MAIN, BOTH, ONE }
++
++    val top = RectF()
++    val bottom = RectF()
++    val upright = room.height() > room.width()
++
++    /** A 240th of the shorter side: the buttons are as large on any phone. */
++    val u = min(room.width(), room.height()) / 240f
++
++    class Round(val x: Float, val y: Float, val r: Float)
++
++    val cross: Round
++    val faces: Round
++    val small: List<Round> // menu, swap, speed, breath
++    val l = RectF()
++    val r = RectF()
++    val select = RectF()
++    val start = RectF()
++
++    private fun screen(out: RectF, cx: Float, top: Float, width: Float) =
++        out.set((cx - width / 2).roundToInt().toFloat(), top.roundToInt().toFloat(), (cx + width / 2).roundToInt().toFloat(), (top + width * 0.75f).roundToInt().toFloat())
++
++    init {
++        val first = if (swapped) bottom else top
++        val second = if (swapped) top else bottom
++        if (upright) {
++            // The buttons under the screens need 150 of ours
++            val free = room.height() - 156f * u
++            val one = mode == Mode.ONE
++            val width = min(room.width(), free / (if (one) 1f else 2f) / 0.75f)
++            screen(first, room.centerX(), room.top, width)
++            if (!one) screen(second, room.centerX(), first.bottom + 2f * u, width)
++            val from = (if (one) first.bottom else second.bottom)
++            val mid = (from + room.bottom) / 2f + 4f * u
++            cross = Round(room.left + 52f * u, mid + 4f * u, 40f * u)
++            faces = Round(room.right - 52f * u, mid + 4f * u, 40f * u)
++            l.set(room.left + 8f * u, mid - 70f * u, room.left + 74f * u, mid - 48f * u)
++            r.set(room.right - 74f * u, mid - 70f * u, room.right - 8f * u, mid - 48f * u)
++            select.set(room.centerX() - 39f * u, mid + 54f * u, room.centerX() - 3f * u, mid + 69f * u)
++            start.set(room.centerX() + 3f * u, mid + 54f * u, room.centerX() + 39f * u, mid + 69f * u)
++            small = List(4) { Round(room.centerX() + (if (it == 3) 0f else (it - 1) * 26f * u), mid + (if (it == 3) -30f else -58f) * u, 10.5f * u) }
++        } else {
++            val side: Float
++            if (mode == Mode.BOTH) {
++                val width = min((room.width() - 2f * u) / 2f, room.height() / 0.75f)
++                val at = room.top + maxOf(0f, (room.height() - width * 0.75f) * 0.18f)
++                screen(first, room.centerX() - width / 2f - u, at, width)
++                screen(second, room.centerX() + width / 2f + u, at, width)
++                side = 100f * u
++            } else {
++                val width = min(room.height() / 0.75f, room.width() - 2f * 84f * u)
++                screen(first, room.centerX(), room.top + (room.height() - width * 0.75f) / 2f, width)
++                side = (room.width() - width) / 2f
++                if (mode == Mode.MAIN) {
++                    val little = min(side - 6f * u, 116f * u)
++                    screen(second, room.right - side / 2f, room.top + 3f * u, little)
++                }
++            }
++            val reach = min(side / 2f, 54f * u)
++            val round = min(36f * u, side / 2f - 4f * u)
++            cross = Round(room.left + reach, room.bottom - 92f * u, round)
++            faces = Round(room.right - reach, room.bottom - 92f * u, round)
++            val half = min(31f * u, side / 2f - 5f * u)
++            val high = if (mode == Mode.BOTH) room.bottom - 156f * u else room.top + 6f * u
++            l.set(cross.x - half, high, cross.x + half, high + 20f * u)
++            val right = if (mode == Mode.MAIN) second.bottom + 5f * u else high
++            r.set(faces.x - half, right, faces.x + half, right + 20f * u)
++            select.set(cross.x - 19f * u, room.bottom - 27f * u, cross.x + 19f * u, room.bottom - 12f * u)
++            start.set(faces.x - 19f * u, room.bottom - 27f * u, faces.x + 19f * u, room.bottom - 12f * u)
++            val step = min(27f * u, (side - 6f * u) / 3f)
++            val row = if (mode == Mode.BOTH) room.bottom - 14f * u else l.bottom + 20f * u
++            val mid = if (mode == Mode.BOTH) room.centerX() else cross.x
++            small = List(4) {
++                if (it == 3) Round(mid + (if (mode == Mode.BOTH) 2f * step else 0f), if (mode == Mode.BOTH) row else row + 25f * u, min(10.5f * u, step * 0.42f))
++                else Round(mid + (it - 1) * step, row, min(10.5f * u, step * 0.42f))
++            }
++        }
++    }
++
++    /** Where the stylus touches for [x], [y] on the glass; held inside once it has begun there. */
++    fun stylus(x: Float, y: Float): Pair<Int, Int> = Pair(
++        ((x - bottom.left) / bottom.width() * 256f).toInt().coerceIn(0, 255), ((y - bottom.top) / bottom.height() * 192f).toInt().coerceIn(0, 191)
++    )
++}
++
++/** The console's buttons over its screens, and the stylus. */
++@SuppressLint("ViewConstructor")
++class DsPad(context: Context, private val host: Host) : View(context) {
++    interface Host {
++        fun keys(pressed: Int)
++        fun stylus(x: Int, y: Int)
++        fun breath(on: Boolean)
++        fun menu()
++        fun swap()
++        fun faster()
++        fun placed(layout: DsLayout)
++    }
++
++    var mode = DsLayout.Mode.MAIN
++        set(value) {
++            field = value
++            arrange()
++        }
++    var swapped = false
++        set(value) {
++            field = value
++            arrange()
++        }
++    var speed = 1
++        set(value) {
++            field = value
++            invalidate()
++        }
++    var breathing = false // is there a button for it
++        set(value) {
++            field = value
++            invalidate()
++        }
++    var strength = 0.75f // how much the buttons show
++        set(value) {
++            field = value
++            invalidate()
++        }
++
++    /** With a real controller in hand, ours are in the way. */
++    var hidden = false
++        set(value) {
++            if (field == value) return
++            field = value
++            invalidate()
++        }
++
++    private val room = RectF()
++    private var inset = intArrayOf(0, 0, 0, 0)
++    private var layout: DsLayout? = null
++    private var ground: Bitmap? = null
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
++        textAlign = Paint.Align.CENTER
++    }
++    private val path = Path()
++    private val box = RectF()
++
++    private enum class Kind { CROSS, FACES, L, R, SELECT, START, SMALL, STYLUS, NONE }
++    private class Finger(val kind: Kind, val which: Int = 0) {
++        var keys = 0
++    }
++
++    private val fingers = HashMap<Int, Finger>()
++    private var pressed = 0
++    private var held = -1 // which small one
++
++    fun clearOf(l: Int, t: Int, r: Int, b: Int) {
++        inset = intArrayOf(l, t, r, b)
++        arrange()
++    }
++
++    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
++        ground = null
++        arrange()
++    }
++
++    private fun arrange() {
++        if (width == 0 || height == 0) return
++        room.set(inset[0].toFloat(), inset[1].toFloat(), (width - inset[2]).toFloat(), (height - inset[3]).toFloat())
++        release()
++        layout = DsLayout(width.toFloat(), height.toFloat(), RectF(room), mode, swapped).also(host::placed)
++        invalidate()
++    }
++
++    /** Nothing is held any more. */
++    fun release() {
++        if (fingers.isEmpty()) return
++        fingers.clear()
++        held = -1
++        pressed = 0
++        host.keys(0)
++        host.stylus(-1, 0)
++        host.breath(false)
++        invalidate()
++    }
++
++    // Fingers
++
++    private fun near(c: DsLayout.Round, x: Float, y: Float, more: Float) = hypot(x - c.x, y - c.y) <= c.r * more
++    private fun near(r: RectF, x: Float, y: Float, more: Float) = x >= r.left - more && x <= r.right + more && y >= r.top - more && y <= r.bottom + more
++
++    private fun finger(a: DsLayout, x: Float, y: Float): Finger {
++        val m = 5f * a.u
++        a.small.forEachIndexed { i, c -> if ((i < 3 || breathing) && near(c, x, y, 1.25f)) return Finger(Kind.SMALL, i) }
++        if (!hidden) {
++            when {
++                near(a.l, x, y, m) -> return Finger(Kind.L)
++                near(a.r, x, y, m) -> return Finger(Kind.R)
++                near(a.select, x, y, m) -> return Finger(Kind.SELECT)
++                near(a.start, x, y, m) -> return Finger(Kind.START)
++                near(a.cross, x, y, 1.12f) -> return Finger(Kind.CROSS)
++                near(a.faces, x, y, 1.12f) -> return Finger(Kind.FACES)
++            }
++        }
++        if (!a.bottom.isEmpty && a.bottom.contains(x, y)) return Finger(Kind.STYLUS)
++        if (!hidden) {
++            if (near(a.cross, x, y, 1.45f)) return Finger(Kind.CROSS)
++            if (near(a.faces, x, y, 1.45f)) return Finger(Kind.FACES)
++        }
++        return Finger(Kind.NONE)
++    }
++
++    private fun keysOf(a: DsLayout, f: Finger, x: Float, y: Float): Int = when (f.kind) {
++        Kind.L -> DsConsole.L
++        Kind.R -> DsConsole.R
++        Kind.SELECT -> DsConsole.SELECT
++        Kind.START -> DsConsole.START
++        Kind.CROSS -> {
++            val dx = x - a.cross.x
++            val dy = y - a.cross.y
++            if (hypot(dx, dy) < a.cross.r * 0.2f) 0
++            else {
++                // Eight ways, the four straight ones a little wider
++                val turn = (atan2(dy, dx) / PI * 180.0 + 360.0) % 360.0
++                var k = 0
++                if (turn < 64.0 || turn > 296.0) k = k or DsConsole.RIGHT
++                if (turn in 26.0..154.0) k = k or DsConsole.DOWN
++                if (turn in 116.0..244.0) k = k or DsConsole.LEFT
++                if (turn in 206.0..334.0) k = k or DsConsole.UP
++                k
++            }
++        }
++        Kind.FACES -> {
++            val far = FACES.map { hypot(x - a.faces.x - it.dx * a.faces.r * APART, y - a.faces.y - it.dy * a.faces.r * APART) }
++            val least = far.min()
++            var k = 0
++            // Between two of them, both
++            FACES.forEachIndexed { i, b -> if (far[i] <= least + a.faces.r * 0.16f) k = k or b.key }
++            if (hypot(x - a.faces.x, y - a.faces.y) < a.faces.r * 0.14f) 0 else k
++        }
++        else -> 0
++    }
++
++    @SuppressLint("ClickableViewAccessibility")
++    override fun onTouchEvent(e: MotionEvent): Boolean {
++        val a = layout ?: return true
++        when (e.actionMasked) {
++            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
++                val i = e.actionIndex
++                val x = e.getX(i)
++                val y = e.getY(i)
++                val f = finger(a, x, y)
++                if (f.kind == Kind.STYLUS && fingers.values.any { it.kind == Kind.STYLUS }) return true
++                fingers[e.getPointerId(i)] = f
++                if (f.kind == Kind.STYLUS) a.stylus(x, y).let { host.stylus(it.first, it.second) }
++                if (f.kind == Kind.SMALL) {
++                    held = f.which
++                    tick()
++                    if (f.which == 3) host.breath(true)
++                    invalidate()
++                }
++            }
++            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
++                val i = e.actionIndex
++                val f = fingers.remove(e.getPointerId(i))
++                if (f?.kind == Kind.STYLUS) host.stylus(-1, 0)
++                if (f?.kind == Kind.SMALL) {
++                    held = -1
++                    invalidate()
++                    val on = near(a.small[f.which], e.getX(i), e.getY(i), 1.6f)
++                    when (f.which) {
++                        0 -> if (on) host.menu()
++                        1 -> if (on) host.swap()
++                        2 -> if (on) host.faster()
++                        3 -> host.breath(false)
++                    }
++                }
++            }
++            MotionEvent.ACTION_CANCEL -> release()
++        }
++        // All of them, wherever they are now
++        for (i in 0 until e.pointerCount) {
++            val f = fingers[e.getPointerId(i)] ?: continue
++            if (f.kind == Kind.STYLUS) {
++                if (e.actionMasked == MotionEvent.ACTION_MOVE) a.stylus(e.getX(i), e.getY(i)).let { host.stylus(it.first, it.second) }
++            } else {
++                f.keys = keysOf(a, f, e.getX(i), e.getY(i))
++            }
++        }
++        val all = fingers.values.fold(0) { k, f -> k or f.keys }
++        if (all != pressed) {
++            if (all and pressed.inv() != 0) tick()
++            pressed = all
++            host.keys(all)
++            invalidate()
++        }
++        return true
++    }
++
++    private fun tick() {
++        if (EmulationMenuSettings.hapticFeedback) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
++    }
++
++    // Drawing
++
++    private fun groundOf(): Bitmap = ground ?: run {
++        val w = (width / 3).coerceAtLeast(1)
++        val h = (height / 3).coerceAtLeast(1)
++        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
++            val c = Canvas(it)
++            AlizeScenery(false).draw(c, w.toFloat(), h.toFloat(), 3.7f)
++            c.drawColor(0xA8061A40.toInt())
++            ground = it
++        }
++    }
++
++    override fun onDraw(c: Canvas) {
++        val a = layout ?: return
++        // The sea around the screens, never over them
++        c.save()
++        if (!a.top.isEmpty) c.clipOutRect(a.top)
++        if (!a.bottom.isEmpty) c.clipOutRect(a.bottom)
++        box.set(0f, 0f, width.toFloat(), height.toFloat())
++        paint.shader = null
++        paint.alpha = 255
++        c.drawBitmap(groundOf(), null, box, paint)
++        paint.style = Paint.Style.STROKE
++        for ((width, colour) in RIM) {
++            paint.strokeWidth = width * a.u
++            paint.color = colour
++            if (!a.top.isEmpty) c.drawRect(a.top, paint)
++            if (!a.bottom.isEmpty) c.drawRect(a.bottom, paint)
++        }
++        paint.style = Paint.Style.FILL
++        c.restore()
++
++        val s = strength
++        if (!hidden) {
++            cross(c, a, s)
++            FACES.forEach { b ->
++                disc(
++                    c, a.faces.x + b.dx * a.faces.r * APART, a.faces.y + b.dy * a.faces.r * APART, a.faces.r * 0.37f,
++                    b.colour, pressed and b.key != 0, s, b.name
++                )
++            }
++            bar(c, a.l, "L", pressed and DsConsole.L != 0, s)
++            bar(c, a.r, "R", pressed and DsConsole.R != 0, s)
++            bar(c, a.select, "SELECT", pressed and DsConsole.SELECT != 0, s)
++            bar(c, a.start, "START", pressed and DsConsole.START != 0, s)
++        }
++        a.small.forEachIndexed { i, b ->
++            if (i == 3 && !breathing) return@forEachIndexed
++            disc(c, b.x, b.y, b.r, SEA, held == i || i == 2 && speed > 1, s, if (i == 2) "×$speed" else "", 0.86f)
++            sign(c, i, b, s)
++        }
++    }
++
++    private fun tint(colour: Int, s: Float) = (((colour ushr 24) * s).toInt().coerceIn(0, 255) shl 24) or (colour and 0xFFFFFF)
++
++    private fun disc(c: Canvas, x: Float, y: Float, r: Float, colour: Int, on: Boolean, s: Float, word: String, size: Float = 1.05f) {
++        paint.style = Paint.Style.FILL
++        if (on) {
++            paint.shader = RadialGradient(x, y, r * 1.7f, intArrayOf(0xC0FFC93C.toInt(), 0x50FFC93C, 0x00FFC93C), floatArrayOf(0.5f, 0.72f, 1f), Shader.TileMode.CLAMP)
++            c.drawCircle(x, y, r * 1.7f, paint)
++        }
++        paint.shader = null
++        paint.color = tint(0xB0031030.toInt(), s)
++        c.drawCircle(x, y + r * 0.1f, r * 1.06f, paint)
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, y - r, 0f, y + r, intArrayOf(tint(mix(colour, Color.WHITE, if (on) 0.6f else 0.34f), s), tint(colour, s), tint(mix(colour, Color.BLACK, 0.34f), s)),
++            null, Shader.TileMode.CLAMP
++        )
++        c.drawCircle(x, y, r, paint)
++        paint.shader = LinearGradient(0f, y - r * 0.9f, 0f, y, tint(0x80FFFFFF.toInt(), s), 0x00FFFFFF, Shader.TileMode.CLAMP)
++        box.set(x - r * 0.72f, y - r * 0.9f, x + r * 0.72f, y)
++        c.drawOval(box, paint)
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = r * 0.09f
++        paint.color = if (on) AlizeBattleMenu.GOLD else tint(0xE0E6F6FF.toInt(), s)
++        c.drawCircle(x, y, r, paint)
++        paint.style = Paint.Style.FILL
++        if (word.isNotEmpty()) word(c, word, x, y, r * size, s)
++    }
++
++    private fun mix(a: Int, b: Int, k: Float) = androidx.core.graphics.ColorUtils.blendARGB(a, b, k)
++
++    private fun word(c: Canvas, w: String, x: Float, y: Float, size: Float, s: Float) {
++        letters.textSize = size
++        val base = y + size * 0.36f
++        letters.style = Paint.Style.STROKE
++        letters.strokeWidth = size * 0.16f
++        letters.color = tint(0xE0061A40.toInt(), s)
++        c.drawText(w, x, base, letters)
++        letters.style = Paint.Style.FILL
++        letters.color = tint(Color.WHITE, minOf(1f, s + 0.2f))
++        c.drawText(w, x, base, letters)
++    }
++
++    private fun bar(c: Canvas, r: RectF, w: String, on: Boolean, s: Float) {
++        val round = r.height() / 2f
++        paint.style = Paint.Style.FILL
++        paint.shader = null
++        paint.color = tint(0xB0031030.toInt(), s)
++        box.set(r)
++        box.offset(0f, r.height() * 0.07f)
++        c.drawRoundRect(box, round, round, paint)
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, r.top, 0f, r.bottom, intArrayOf(tint(mix(SEA, Color.WHITE, if (on) 0.6f else 0.3f), s), tint(SEA, s), tint(mix(SEA, Color.BLACK, 0.34f), s)),
++            null, Shader.TileMode.CLAMP
++        )
++        c.drawRoundRect(r, round, round, paint)
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = r.height() * 0.06f
++        paint.color = if (on) AlizeBattleMenu.GOLD else tint(0xE0E6F6FF.toInt(), s)
++        c.drawRoundRect(r, round, round, paint)
++        paint.style = Paint.Style.FILL
++        word(c, w, r.centerX(), r.centerY(), if (w.length > 1) min(r.height() * 0.5f, r.width() * 0.2f) else r.height() * 0.66f, s)
++    }
++
++    private fun cross(c: Canvas, a: DsLayout, s: Float) {
++        val x = a.cross.x
++        val y = a.cross.y
++        val r = a.cross.r
++        val t = r * 0.34f
++        val k = r * 0.12f
++        fun shape(dy: Float) {
++            path.rewind()
++            box.set(x - t, y - r + dy, x + t, y + r + dy)
++            path.addRoundRect(box, k, k, Path.Direction.CW)
++            val other = Path()
++            box.set(x - r, y - t + dy, x + r, y + t + dy)
++            other.addRoundRect(box, k, k, Path.Direction.CW)
++            path.op(other, Path.Op.UNION)
++        }
++        paint.style = Paint.Style.FILL
++        paint.shader = null
++        shape(r * 0.05f)
++        paint.color = tint(0xB0031030.toInt(), s)
++        c.drawPath(path, paint)
++        shape(0f)
++        paint.color = Color.WHITE
++        paint.shader = LinearGradient(
++            0f, y - r, 0f, y + r, intArrayOf(tint(mix(SEA, Color.WHITE, 0.3f), s), tint(SEA, s), tint(mix(SEA, Color.BLACK, 0.34f), s)), null, Shader.TileMode.CLAMP
++        )
++        c.drawPath(path, paint)
++        // The arm that is pushed
++        for ((key, dx, dy) in ARMS) {
++            val on = pressed and key != 0
++            if (on) {
++                paint.shader = RadialGradient(x + dx * r * 0.7f, y + dy * r * 0.7f, r * 0.62f, 0xD0FFC93C.toInt(), 0x00FFC93C, Shader.TileMode.CLAMP)
++                c.drawPath(path, paint)
++            }
++            paint.shader = null
++            paint.color = if (on) Color.WHITE else tint(0xD0E6F6FF.toInt(), s)
++            val px = x + dx * r * 0.72f
++            val py = y + dy * r * 0.72f
++            val g = r * 0.13f
++            val p = Path()
++            p.moveTo(px + dx * g, py + dy * g)
++            p.lineTo(px - dx * g * 0.6f - dy * g, py - dy * g * 0.6f - dx * g)
++            p.lineTo(px - dx * g * 0.6f + dy * g, py - dy * g * 0.6f + dx * g)
++            p.close()
++            c.drawPath(p, paint)
++        }
++        paint.shader = null
++        paint.style = Paint.Style.STROKE
++        paint.strokeWidth = r * 0.035f
++        paint.color = tint(0xE0E6F6FF.toInt(), s)
++        c.drawPath(path, paint)
++        paint.style = Paint.Style.FILL
++    }
++
++    /** What the small ones are for: three lines, two screens that change places, a breath. */
++    private fun sign(c: Canvas, i: Int, b: DsLayout.Round, s: Float) {
++        paint.shader = null
++        paint.color = tint(Color.WHITE, minOf(1f, s + 0.2f))
++        paint.strokeWidth = b.r * 0.17f
++        paint.strokeCap = Paint.Cap.ROUND
++        when (i) {
++            0 -> for (k in -1..1) c.drawLine(b.x - b.r * 0.42f, b.y + k * b.r * 0.32f, b.x + b.r * 0.42f, b.y + k * b.r * 0.32f, paint)
++            1 -> {
++                paint.style = Paint.Style.STROKE
++                paint.strokeWidth = b.r * 0.13f
++                box.set(b.x - b.r * 0.5f, b.y - b.r * 0.48f, b.x + b.r * 0.12f, b.y - b.r * 0.02f)
++                c.drawRect(box, paint)
++                paint.style = Paint.Style.FILL_AND_STROKE
++                box.set(b.x - b.r * 0.1f, b.y + b.r * 0.06f, b.x + b.r * 0.5f, b.y + b.r * 0.48f)
++                c.drawRect(box, paint)
++                paint.style = Paint.Style.FILL
++            }
++            3 -> {
++                paint.style = Paint.Style.STROKE
++                paint.strokeWidth = b.r * 0.13f
++                for (k in -1..1) {
++                    path.rewind()
++                    path.moveTo(b.x - b.r * 0.5f, b.y + k * b.r * 0.3f)
++                    path.quadTo(b.x - b.r * 0.1f, b.y + k * b.r * 0.3f - b.r * 0.22f, b.x + b.r * 0.1f, b.y + k * b.r * 0.3f)
++                    path.quadTo(b.x + b.r * 0.3f, b.y + k * b.r * 0.3f + b.r * 0.18f, b.x + b.r * 0.5f, b.y + k * b.r * 0.3f - b.r * 0.06f)
++                    c.drawPath(path, paint)
++                }
++                paint.style = Paint.Style.FILL
++            }
++        }
++        paint.strokeCap = Paint.Cap.BUTT
++    }
++
++    override fun getContentDescription(): CharSequence = context.getString(R.string.alize_ds_pad)
++
++    private class Face(val key: Int, val dx: Float, val dy: Float, val name: String, val colour: Int)
++
++    private companion object {
++        const val APART = 0.66f
++        const val SEA = 0xFF1B63C8.toInt()
++        val FACES = listOf(
++            Face(DsConsole.A, 1f, 0f, "A", 0xFFD84848.toInt()), Face(DsConsole.B, 0f, 1f, "B", 0xFFE0A020.toInt()),
++            Face(DsConsole.X, 0f, -1f, "X", 0xFF2F78E0.toInt()), Face(DsConsole.Y, -1f, 0f, "Y", 0xFF2FA860.toInt())
++        )
++        val ARMS = listOf(
++            Triple(DsConsole.RIGHT, 1f, 0f), Triple(DsConsole.LEFT, -1f, 0f), Triple(DsConsole.DOWN, 0f, 1f), Triple(DsConsole.UP, 0f, -1f)
++        )
++        val RIM = listOf(5f to 0x40030C24, 3f to 0x90030C24.toInt(), 1f to 0xC09FDCFF.toInt())
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt
+new file mode 100644
+index 0000000..f48e6c8
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt
+@@ -0,0 +1,181 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.RectF
++import android.opengl.GLES20
++import android.opengl.GLSurfaceView
++import android.os.Build
++import android.view.Surface
++import android.view.SurfaceHolder
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++import java.nio.FloatBuffer
++import javax.microedition.khronos.egl.EGLConfig
++import javax.microedition.khronos.opengles.GL10
++
++/** Draws the console's two screens where [places] says. */
++@SuppressLint("ViewConstructor")
++class DsScreen(context: Context) : GLSurfaceView(context), GLSurfaceView.Renderer {
++    /** How they are made larger. */
++    enum class Look(val larger: Int) { HD(4), SHARP(1), SOFT(1), GRID(1) }
++
++    @Volatile var console: DsConsole? = null
++    @Volatile var look = Look.HD
++    @Volatile private var places = listOf(RectF(), RectF()) // top, bottom; empty: not shown
++
++    private var program = 0
++    private var texture = 0
++    private var held = 0 // how large what the texture holds is
++    private var number = 0
++    private var wide = 1
++    private var high = 1
++    private val corners: FloatBuffer = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer()
++    private var pixels: ByteBuffer = room(1)
++
++    init {
++        setEGLContextClientVersion(2)
++        preserveEGLContextOnPause = true
++        setRenderer(this)
++        renderMode = RENDERMODE_CONTINUOUSLY
++    }
++
++    private fun room(larger: Int) = ByteBuffer.allocateDirect(256 * 384 * 4 * larger * larger).order(ByteOrder.nativeOrder())
++
++    fun show(top: RectF, bottom: RectF) {
++        places = listOf(RectF(top), RectF(bottom))
++        requestRender()
++    }
++
++    /** Still: what is there stays. */
++    fun rest(on: Boolean) {
++        renderMode = if (on) RENDERMODE_WHEN_DIRTY else RENDERMODE_CONTINUOUSLY
++        requestRender()
++    }
++
++    override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
++        super.surfaceChanged(holder, format, w, h)
++        if (Build.VERSION.SDK_INT >= 30) {
++            runCatching { holder.surface.setFrameRate(59.8261f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
++        }
++    }
++
++    private fun shader(type: Int, source: String): Int {
++        val s = GLES20.glCreateShader(type)
++        GLES20.glShaderSource(s, source)
++        GLES20.glCompileShader(s)
++        return s
++    }
++
++    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
++        program = GLES20.glCreateProgram()
++        GLES20.glAttachShader(program, shader(GLES20.GL_VERTEX_SHADER, VERTEX))
++        GLES20.glAttachShader(program, shader(GLES20.GL_FRAGMENT_SHADER, FRAGMENT))
++        GLES20.glLinkProgram(program)
++        val made = IntArray(1)
++        GLES20.glGenTextures(1, made, 0)
++        texture = made[0]
++        held = 0
++        number = 0
++    }
++
++    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
++        wide = width
++        high = height
++    }
++
++    override fun onDrawFrame(gl: GL10?) {
++        GLES20.glViewport(0, 0, wide, high)
++        GLES20.glClearColor(0.027f, 0.118f, 0.298f, 1f)
++        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
++        val now = look
++        val n = now.larger
++        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
++        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
++        if (held != n) {
++            if (pixels.capacity() != 256 * 384 * 4 * n * n) pixels = room(n)
++            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
++            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
++            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
++            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
++            GLES20.glTexImage2D(
++                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 256 * n, 384 * n, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null
++            )
++            held = n
++            number = 0
++        }
++        val newer = console?.picture(number, pixels, n) ?: number
++        if (newer != number) {
++            number = newer
++            pixels.position(0)
++            GLES20.glTexSubImage2D(
++                GLES20.GL_TEXTURE_2D, 0, 0, 0, 256 * n, 384 * n, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels
++            )
++        }
++        if (number == 0) return
++        GLES20.glUseProgram(program)
++        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "picture"), 0)
++        GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "size"), 256f * n, 384f * n)
++        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "cells"), if (now == Look.GRID) 1f else 0f)
++        places.forEachIndexed { i, r ->
++            if (r.isEmpty) return@forEachIndexed
++            val l = r.left / wide * 2f - 1f
++            val t = 1f - r.top / high * 2f
++            val e = r.right / wide * 2f - 1f
++            val b = 1f - r.bottom / high * 2f
++            val from = i * 0.5f
++            corners.position(0)
++            corners.put(floatArrayOf(l, t, 0f, from, e, t, 1f, from, l, b, 0f, from + 0.5f, e, b, 1f, from + 0.5f))
++            val scale = r.width() / (256f * n)
++            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "scale"), if (now == Look.SOFT) 1f else maxOf(scale, 1f))
++            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "span"), from * 384f * n, (from + 0.5f) * 384f * n)
++            val place = GLES20.glGetAttribLocation(program, "place")
++            val of = GLES20.glGetAttribLocation(program, "of")
++            corners.position(0)
++            GLES20.glVertexAttribPointer(place, 2, GLES20.GL_FLOAT, false, 16, corners)
++            corners.position(2)
++            GLES20.glVertexAttribPointer(of, 2, GLES20.GL_FLOAT, false, 16, corners)
++            GLES20.glEnableVertexAttribArray(place)
++            GLES20.glEnableVertexAttribArray(of)
++            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
++        }
++    }
++
++    private companion object {
++        const val VERTEX = """
++attribute vec2 place;
++attribute vec2 of;
++varying highp vec2 at;
++void main() {
++    at = of;
++    gl_Position = vec4(place, 0.0, 1.0);
++}"""
++
++        // Each pixel a clean square whose edge alone is soft, however much larger it gets
++        const val FRAGMENT = """
++precision highp float;
++varying highp vec2 at;
++uniform sampler2D picture;
++uniform vec2 size;
++uniform vec2 span;
++uniform float scale;
++uniform float cells;
++void main() {
++    vec2 p = at * size;
++    vec2 whole = floor(p);
++    vec2 part = fract(p) - 0.5;
++    float flat_ = 0.5 - 0.5 / scale;
++    vec2 q = whole + 0.5 + (part - clamp(part, -flat_, flat_)) * scale;
++    q.y = clamp(q.y, span.x + 0.5, span.y - 0.5);
++    vec3 c = texture2D(picture, q / size).bgr;
++    if (cells > 0.5) {
++        vec2 edge = smoothstep(0.5 - 1.2 / scale, 0.5, abs(part));
++        c *= 1.06 - 0.34 * max(edge.x, edge.y);
++    }
++    gl_FragColor = vec4(c, 1.0);
++}"""
++    }
++}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/features/hotkeys/HotkeyUtility.kt b/src/android/app/src/main/java/org/citra/citra_emu/features/hotkeys/HotkeyUtility.kt
 index 11cbe26..0bc115f 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/features/hotkeys/HotkeyUtility.kt
@@ -37998,6 +39836,26 @@ index f028f7c..17c3fd5 100644
                      R.string.welcome,
                      R.string.welcome_description,
                      0,
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/model/Game.kt b/src/android/app/src/main/java/org/citra/citra_emu/model/Game.kt
+index 4b476c1..a28ef70 100644
+--- a/src/android/app/src/main/java/org/citra/citra_emu/model/Game.kt
++++ b/src/android/app/src/main/java/org/citra/citra_emu/model/Game.kt
+@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
+ import org.citra.citra_emu.CitraApplication
+ import org.citra.citra_emu.NativeLibrary
+ import org.citra.citra_emu.activities.EmulationActivity
++import org.citra.citra_emu.ds.DsGames
+ import org.citra.citra_emu.utils.BuildUtil
+ 
+ @Parcelize
+@@ -43,6 +44,7 @@ class Game(
+ 
+     val launchIntent: Intent
+         get() {
++            if (DsGames.isDs(this)) return DsGames.intent(CitraApplication.appContext, this)
+             var appUri: Uri
+             if (isInstalled) {
+                 if (BuildUtil.isGooglePlayBuild) {
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeAttack.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeAttack.kt
 new file mode 100644
 index 0000000..6014a4d
@@ -52184,10 +54042,10 @@ index 8648a15..7dfaa44 100644
      val setupOpenCitraDirectory = registerForActivityResult(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeBackup.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeBackup.kt
 new file mode 100644
-index 0000000..25d8b96
+index 0000000..fa2a8b8
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeBackup.kt
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,151 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -52213,7 +54071,10 @@ index 0000000..25d8b96
 +        val bytes: Long get() = file.length()
 +    }
 +
-+    private fun root(): File? {
++    /** Where a game's save is, and its copies. */
++    class Place(val save: File, val copies: File)
++
++    fun root(): File? {
 +        if (BuildUtil.isGooglePlayBuild) return null
 +        val path = NativeLibrary.getUserDirectory()
 +        return if (path.isEmpty()) null else File(path)
@@ -52228,8 +54089,11 @@ index 0000000..25d8b96
 +        )
 +    }
 +
-+    private fun backupDir(root: File, titleId: Long) =
-+        File(root, "alize-backups/${String.format("%016X", titleId)}")
++    private fun place(titleId: Long): Place? {
++        val root = root() ?: return null
++        if (titleId == 0L) return null
++        return Place(saveDir(root, titleId), File(root, "alize-backups/${String.format("%016X", titleId)}"))
++    }
 +
 +    private fun saveFiles(dir: File): List<File> =
 +        dir.walkTopDown().filter { it.isFile }.sortedBy { it.path }.toList()
@@ -52243,32 +54107,36 @@ index 0000000..25d8b96
 +        return String.format("%08x", crc.value)
 +    }
 +
-+    fun list(titleId: Long): List<Backup> {
-+        val dir = root()?.let { backupDir(it, titleId) } ?: return emptyList()
-+        return dir.listFiles { f -> f.name.endsWith(".zip") }.orEmpty()
++    fun list(titleId: Long): List<Backup> = place(titleId)?.let { list(it) }.orEmpty()
++
++    fun list(place: Place): List<Backup> {
++        return place.copies.listFiles { f -> f.name.endsWith(".zip") }.orEmpty()
 +            .map { Backup(it) }.sortedByDescending { it.time }
 +    }
 +
 +    /** Never stops the game from starting: a failure is only logged. */
 +    fun beforePlaying(titleId: Long) {
++        place(titleId)?.let { beforePlaying(it) }
++    }
++
++    fun beforePlaying(place: Place) {
 +        try {
-+            create(titleId)
++            create(place)
 +        } catch (e: Exception) {
 +            Log.error("[AlizeBackup] no copy made: ${e.message}")
 +        }
 +    }
 +
 +    /** Copies the save as it is now. True when it is safely stored (also when it already was). */
-+    private fun create(titleId: Long, keep: File? = null): Boolean {
-+        val root = root() ?: return false
-+        val save = saveDir(root, titleId)
++    private fun create(place: Place, keep: File? = null): Boolean {
++        val save = place.save
 +        val files = saveFiles(save)
-+        if (titleId == 0L || files.isEmpty() || files.sumOf { it.length() } > MAX_BYTES) return false
++        if (files.isEmpty() || files.sumOf { it.length() } > MAX_BYTES) return false
 +        val sum = checksum(save, files)
-+        val existing = list(titleId)
++        val existing = list(place)
 +        if (existing.firstOrNull()?.file?.name?.contains("-$sum") == true) return true
 +
-+        val dir = backupDir(root, titleId)
++        val dir = place.copies
 +        if (!dir.isDirectory && !dir.mkdirs()) return false
 +        val done = File(dir, "${System.currentTimeMillis()}-$sum.zip")
 +        val part = File(dir, done.name + ".part")
@@ -52285,7 +54153,7 @@ index 0000000..25d8b96
 +            return false
 +        }
 +        Log.info("[AlizeBackup] ${files.size} save file(s) stored as ${done.name}")
-+        list(titleId).drop(KEEP).filter { it.file != keep }.forEach { it.file.delete() }
++        list(place).drop(KEEP).filter { it.file != keep }.forEach { it.file.delete() }
 +        return true
 +    }
 +
@@ -52293,11 +54161,12 @@ index 0000000..25d8b96
 +     * Puts [backup] in place of the current save, which is stored first. The new save is unpacked
 +     * beside the old one and then takes its place, so a failure half-way leaves the old one.
 +     */
-+    fun restore(titleId: Long, backup: Backup): Boolean {
-+        val root = root() ?: return false
-+        val save = saveDir(root, titleId)
++    fun restore(titleId: Long, backup: Backup): Boolean = place(titleId)?.let { restore(it, backup) } == true
++
++    fun restore(place: Place, backup: Backup): Boolean {
++        val save = place.save
 +        return try {
-+            if (saveFiles(save).isNotEmpty() && !create(titleId, keep = backup.file)) return false
++            if (saveFiles(save).isNotEmpty() && !create(place, keep = backup.file)) return false
 +            val fresh = File(save.parentFile, save.name + ".new")
 +            val old = File(save.parentFile, save.name + ".old")
 +            fresh.deleteRecursively()
@@ -52839,10 +54708,27 @@ index 4235071..1110bbc 100644
                          filePaths.add(file?.uri.toString())
                      }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
-index afc7e1b..7361f96 100644
+index afc7e1b..3dc5695 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
-@@ -49,6 +49,7 @@ object GameHelper {
+@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
+ import org.citra.citra_emu.CitraApplication
+ import org.citra.citra_emu.NativeLibrary
+ import org.citra.citra_emu.R
++import org.citra.citra_emu.ds.DsGames
+ import org.citra.citra_emu.model.CheapDocument
+ import org.citra.citra_emu.model.Game
+ import org.citra.citra_emu.model.GameInfo
+@@ -32,6 +33,8 @@ object GameHelper {
+         val gamesUri = Uri.parse(gamesDir)
+ 
+         addGamesRecursive(games, FileUtil.listFiles(gamesUri), 3)
++        val ds = games.filter { DsGames.isDs(it) }
++        Log.info("[Alizé] ${ds.size} DS game(s), ${ds.count { it.valid }} readable")
+         NativeLibrary.getInstalledGamePaths().forEach {
+             games.add(
+                 getGame(Uri.parse(it.path), isInstalled = true, addedToLibrary = true, it.mediaType)
+@@ -49,6 +52,7 @@ object GameHelper {
              .apply()
  
          cachedGameList = games.toMutableList()
@@ -52850,6 +54736,35 @@ index afc7e1b..7361f96 100644
          return games.toList()
      }
  
+@@ -65,7 +69,9 @@ object GameHelper {
+             if (it.isDirectory) {
+                 addGamesRecursive(games, FileUtil.listFiles(it.uri), depth - 1)
+             } else {
+-                if (Game.extensions.contains(FileUtil.getExtension(it.uri))) {
++                if (FileUtil.getExtension(it.uri) in DsGames.extensions) {
++                    games.add(dsGame(it.uri))
++                } else if (Game.extensions.contains(FileUtil.getExtension(it.uri))) {
+                     games.add(
+                         getGame(
+                             it.uri,
+@@ -79,6 +85,17 @@ object GameHelper {
+         }
+     }
+ 
++    private fun dsGame(uri: Uri): Game {
++        val native = !BuildUtil.isGooglePlayBuild && !FileUtil.isNativePath(uri.toString())
++        val game = DsGames.read(
++            CitraApplication.appContext, uri, if (native) "!" + NativeLibrary.getNativePath(uri) else uri.toString()
++        )
++        if (preferences.getLong(game.keyAddedToLibraryTime, 0L) == 0L) {
++            preferences.edit().putLong(game.keyAddedToLibraryTime, System.currentTimeMillis()).apply()
++        }
++        return game
++    }
++
+     fun getGame(
+         uri: Uri,
+         isInstalled: Boolean,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
 index 856452e..b586558 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
@@ -77995,10 +79910,10 @@ index 0cf3905..6906755 100644
  </resources>
 diff --git a/src/android/app/src/main/res/values-fr/alize_strings.xml b/src/android/app/src/main/res/values-fr/alize_strings.xml
 new file mode 100644
-index 0000000..d12dfdd
+index 0000000..9f133f1
 --- /dev/null
 +++ b/src/android/app/src/main/res/values-fr/alize_strings.xml
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,408 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Prêt à partir ?</string>
@@ -78364,6 +80279,48 @@ index 0000000..d12dfdd
 +    <string-array name="alize_box_words"><item>Déplacer</item><item>Résumé</item><item>Objet</item><item>Marquer</item><item>Relâcher</item><item>Quitter</item><item>Retour</item><item>Donner</item><item>Prendre</item><item>Placer</item><item>Échanger</item><item>Déposer</item><item>Retirer</item><item>Oui</item><item>Non</item><item>Regrouper</item></string-array>
 +    <string name="alize_box_list">Liste</string>
 +    <string name="alize_box_team">Équipe</string>
++    <string name="alize_ds">Nintendo DS</string>
++    <string name="alize_ds_opening">Ouverture du jeu…</string>
++    <string name="alize_ds_pad">Boutons de la DS</string>
++    <string name="alize_ds_menu">Menu du jeu DS</string>
++    <string name="alize_ds_player">Alizé</string>
++    <string name="alize_ds_resume">Reprendre</string>
++    <string name="alize_ds_speed">Vitesse</string>
++    <string name="alize_ds_keep">Sauvegarde rapide</string>
++    <string name="alize_ds_back">Charger la rapide</string>
++    <string name="alize_ds_back_sure">Revenir au moment de la sauvegarde rapide ? La sauvegarde faite dans le jeu redevient aussi celle de ce moment-là. Une copie de l’actuelle est gardée dans « Sauvegardes », sur la fiche du jeu.</string>
++    <string name="alize_ds_kept">Sauvegarde rapide faite</string>
++    <string name="alize_ds_not_kept">La sauvegarde rapide n’a pas pu être faite</string>
++    <string name="alize_ds_is_back">C’est reparti de là</string>
++    <string name="alize_ds_not_back">La sauvegarde rapide n’a pas pu être chargée : rien n’a changé</string>
++    <string name="alize_ds_screens">Écrans</string>
++    <string name="alize_ds_mode_main">Grand + petit</string>
++    <string name="alize_ds_mode_both">Égaux</string>
++    <string name="alize_ds_mode_one">Un seul</string>
++    <string name="alize_ds_look">Image</string>
++    <string name="alize_ds_look_hd">HD</string>
++    <string name="alize_ds_look_sharp">Pixels nets</string>
++    <string name="alize_ds_look_soft">Douce</string>
++    <string name="alize_ds_look_grid">Écran DS</string>
++    <string name="alize_ds_buttons">Boutons</string>
++    <string name="alize_ds_none">Cachés</string>
++    <string name="alize_ds_sound">Son</string>
++    <string name="alize_ds_breath">Bouton souffler</string>
++    <string name="alize_ds_breath_note">Garde-le appuyé quand le jeu demande de souffler dans le micro</string>
++    <string name="alize_ds_yes">Oui</string>
++    <string name="alize_ds_no">Non</string>
++    <string name="alize_ds_restart">Recommencer</string>
++    <string name="alize_ds_restart_sure">Éteindre et rallumer le jeu ? Ce que tu n’as pas sauvegardé dedans sera perdu.</string>
++    <string name="alize_ds_about">À propos</string>
++    <string name="alize_ds_about_text">Les jeux DS tournent avec melonDS 1.1, de Arisotura et l’équipe melonDS, un logiciel libre sous GPLv3 : melonds.kuribo64.net. Alizé n’y est pas affilié, et s’en sert sans le modifier. Ce qui l’entoure est dans le dossier ds du dépôt d’Alizé.\n\nL’image HD suit les règles de MMPX, de Morgan McGuire et Mara Gagiu (licence MIT).</string>
++    <string name="alize_ds_leave">Quitter le jeu</string>
++    <string name="alize_ds_off">Le jeu a éteint la console</string>
++    <string name="alize_ds_brought">La sauvegarde trouvée à côté du jeu a été reprise</string>
++    <string name="alize_ds_no_save">Attention : la sauvegarde n’a pas pu être écrite. Vérifie la place libre sur ton téléphone.</string>
++    <string name="alize_ds_no_engine">Le moteur DS n’a pas démarré sur ce téléphone.</string>
++    <string name="alize_ds_no_file">Le fichier du jeu n’a pas pu être lu. Il a peut-être été déplacé.</string>
++    <string name="alize_ds_no_game">Ce fichier n’est pas un jeu DS lisible.</string>
++    <string name="alize_ds_no_memory">Il n’y a pas assez de mémoire libre pour ce jeu. Ferme d’autres applis, puis réessaie.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values-fr/strings.xml b/src/android/app/src/main/res/values-fr/strings.xml
 index 676ed0b..2fa691e 100644
@@ -78450,10 +80407,10 @@ index 0000000..f237188
 +</resources>
 diff --git a/src/android/app/src/main/res/values/alize_strings.xml b/src/android/app/src/main/res/values/alize_strings.xml
 new file mode 100644
-index 0000000..603dce6
+index 0000000..143ee0f
 --- /dev/null
 +++ b/src/android/app/src/main/res/values/alize_strings.xml
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,408 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="alize_home_title">Ready to set off?</string>
@@ -78819,6 +80776,48 @@ index 0000000..603dce6
 +    <string-array name="alize_box_words"><item>Move</item><item>Summary</item><item>Item</item><item>Mark</item><item>Release</item><item>Cancel</item><item>Quit</item><item>Back</item><item>Give</item><item>Take</item><item>Place</item><item>Shift</item><item>Switch</item><item>Deposit</item><item>Withdraw</item><item>Yes</item><item>No</item></string-array>
 +    <string name="alize_box_list">List</string>
 +    <string name="alize_box_team">Party</string>
++    <string name="alize_ds">Nintendo DS</string>
++    <string name="alize_ds_opening">Opening the game…</string>
++    <string name="alize_ds_pad">DS buttons</string>
++    <string name="alize_ds_menu">DS game menu</string>
++    <string name="alize_ds_player">Alizé</string>
++    <string name="alize_ds_resume">Resume</string>
++    <string name="alize_ds_speed">Speed</string>
++    <string name="alize_ds_keep">Quick save</string>
++    <string name="alize_ds_back">Load quick save</string>
++    <string name="alize_ds_back_sure">Go back to the quick save? The save made in the game goes back to that moment too. A copy of the current one is kept under “Save backups”, on the game’s sheet.</string>
++    <string name="alize_ds_kept">Quick save made</string>
++    <string name="alize_ds_not_kept">The quick save could not be made</string>
++    <string name="alize_ds_is_back">Back to that moment</string>
++    <string name="alize_ds_not_back">The quick save could not be loaded: nothing has changed</string>
++    <string name="alize_ds_screens">Screens</string>
++    <string name="alize_ds_mode_main">Large + small</string>
++    <string name="alize_ds_mode_both">Equal</string>
++    <string name="alize_ds_mode_one">Only one</string>
++    <string name="alize_ds_look">Picture</string>
++    <string name="alize_ds_look_hd">HD</string>
++    <string name="alize_ds_look_sharp">Sharp pixels</string>
++    <string name="alize_ds_look_soft">Soft</string>
++    <string name="alize_ds_look_grid">DS screen</string>
++    <string name="alize_ds_buttons">Buttons</string>
++    <string name="alize_ds_none">Hidden</string>
++    <string name="alize_ds_sound">Sound</string>
++    <string name="alize_ds_breath">Blow button</string>
++    <string name="alize_ds_breath_note">Hold it when the game asks you to blow into the microphone</string>
++    <string name="alize_ds_yes">Yes</string>
++    <string name="alize_ds_no">No</string>
++    <string name="alize_ds_restart">Restart</string>
++    <string name="alize_ds_restart_sure">Turn the game off and on again? What you have not saved in it will be lost.</string>
++    <string name="alize_ds_about">About</string>
++    <string name="alize_ds_about_text">DS games run on melonDS 1.1, by Arisotura and the melonDS team, free software under the GPLv3: melonds.kuribo64.net. Alizé is not affiliated with it, and uses it unchanged. What surrounds it is in the ds folder of Alizé’s repository.\n\nThe HD picture follows the rules of MMPX, by Morgan McGuire and Mara Gagiu (MIT license).</string>
++    <string name="alize_ds_leave">Quit the game</string>
++    <string name="alize_ds_off">The game turned the console off</string>
++    <string name="alize_ds_brought">The save found beside the game was taken over</string>
++    <string name="alize_ds_no_save">Careful: the save could not be written. Check the free space on your phone.</string>
++    <string name="alize_ds_no_engine">The DS engine did not start on this phone.</string>
++    <string name="alize_ds_no_file">The game’s file could not be read. It may have been moved.</string>
++    <string name="alize_ds_no_game">This file is not a readable DS game.</string>
++    <string name="alize_ds_no_memory">There is not enough free memory for this game. Close other apps and try again.</string>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/ic_launcher_background.xml b/src/android/app/src/main/res/values/ic_launcher_background.xml
 index a36cf86..55c6788 100644
