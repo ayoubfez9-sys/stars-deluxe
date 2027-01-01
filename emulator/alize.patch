@@ -38421,10 +38421,10 @@ index 0000000..b3ad0ed
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsMenu.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsMenu.kt
 new file mode 100644
-index 0000000..c10a8fe
+index 0000000..f0e275f
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsMenu.kt
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,176 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -38445,7 +38445,7 @@ index 0000000..c10a8fe
 +import org.citra.citra_emu.overlay.AlizeLook
 +import org.citra.citra_emu.overlay.AlizeSounds
 +
-+/** What opens over a DS game while it waits: a title and, two by two, what can be done. */
++/** What opens over a DS game while it waits: a title and what can be done, two by two where there is room. */
 +@SuppressLint("ViewConstructor")
 +class DsMenu(context: Context, private val closed: () -> Unit) : View(context) {
 +    /** [value] is read again each time it is drawn. */
@@ -38494,9 +38494,11 @@ index 0000000..c10a8fe
 +    private val w get() = (width - inset[0] - inset[2]) / u
 +    private val h get() = (height - inset[1] - inset[3]) / u
 +
++    private val columns get() = if (w < 300f) 1 else 2
++    private val rows get() = (entries.size + columns - 1) / columns
++
 +    private fun sheet(out: RectF) {
-+        val wide = min(w - 12f, 360f)
-+        val rows = (entries.size + 1) / 2
++        val wide = min(w - 12f, if (columns == 1) 220f else 360f)
 +        val each = min(29f, (h - 46f) / rows)
 +        val high = 36f + rows * each + 6f
 +        out.set((w - wide) / 2f, (h - high) / 2f, (w + wide) / 2f, (h + high) / 2f)
@@ -38504,11 +38506,11 @@ index 0000000..c10a8fe
 +
 +    private fun cell(i: Int, out: RectF) {
 +        sheet(out)
-+        val rows = (entries.size + 1) / 2
++        val n = columns
 +        val each = (out.height() - 42f) / rows
-+        val half = (out.width() - 22f) / 2f
-+        val x = out.left + 8f + i % 2 * (half + 6f)
-+        val y = out.top + 35f + i / 2 * each
++        val half = (out.width() - 16f - (n - 1) * 6f) / n
++        val x = out.left + 8f + i % n * (half + 6f)
++        val y = out.top + 35f + i / n * each
 +        out.set(x, y, x + half, y + each - 5f)
 +    }
 +
@@ -38558,8 +38560,9 @@ index 0000000..c10a8fe
 +    /** From a controller: -1 or 1 each way, or [ok]. */
 +    fun move(dx: Int, dy: Int, ok: Boolean = false) {
 +        if (ok) return choose(at)
-+        val next = at + dx + dy * 2
-+        if (next in entries.indices && (dx == 0 || next / 2 == at / 2)) {
++        val n = columns
++        val next = at + dx + dy * n
++        if (next in entries.indices && (dx == 0 || next / n == at / n)) {
 +            at = next
 +            AlizeSounds.play(AlizeSounds.MOVE)
 +            invalidate()
