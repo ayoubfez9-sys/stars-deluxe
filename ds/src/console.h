@@ -52,8 +52,18 @@ public:
     ~Console();
 
     void Run(bool on);              ///< Runs or waits; waiting, the save is on the disk once this is back
-    void Keys(uint32_t pressed) { keys = pressed; } ///< A B Select Start Right Left Up Down R L X Y, from bit 0
-    void Touch(int x, int y) { touch = x < 0 ? -1 : (y << 16 | x); }
+    /// A B Select Start Right Left Up Down R L X Y, from bit 0. However short, a press lasts three pictures.
+    void Keys(uint32_t pressed) {
+        keys = pressed;
+        fresh |= pressed;
+    }
+    void Touch(int x, int y) {
+        const int t = x < 0 ? -1 : (y << 16 | x);
+        touch = t;
+        if (t >= 0) {
+            touched = t;
+        }
+    }
     void Speed(float times) { speed = times; }
     void Blow(bool on) { blowing = on; }
     void Reset();
@@ -93,8 +103,10 @@ private:
     std::function<bool()> asked;
     bool answer = false;
 
-    std::atomic<uint32_t> keys{0};
-    std::atomic<int> touch{-1};
+    std::atomic<uint32_t> keys{0}, fresh{0};
+    std::atomic<int> touch{-1}, touched{-1};
+    std::array<uint8_t, 12> keyLeft{}; // pictures it is still held for
+    int touchLeft = 0, touchLast = -1;
     std::atomic<float> speed{1.f}, fps{0.f};
     std::atomic<bool> blowing{false}, stopped{false}, trouble{false};
     uint32_t noise = 0x2545F491;

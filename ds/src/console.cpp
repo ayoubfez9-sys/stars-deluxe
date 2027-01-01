@@ -211,6 +211,7 @@ void Console::Run(bool on) {
     if (!on) {
         changed.wait(l, [this] { return idle || leaving; });
         l.unlock();
+        Platform::Log(Platform::LogLevel::Info, "waits; %.1f pictures a second\n", fps.load());
         Write();
     }
 }
@@ -285,8 +286,33 @@ void Console::Loop() {
 }
 
 void Console::Frame() {
-    nds->SetKeyMask(~keys.load() & 0xFFF);
-    if (const int t = touch; t >= 0) {
+    const uint32_t news = fresh.exchange(0), now = keys.load() | news;
+    uint32_t held = 0;
+    for (uint32_t i = 0; i < keyLeft.size(); i++) {
+        if (news >> i & 1) {
+            keyLeft[i] = 3;
+        }
+        if ((now >> i & 1) || keyLeft[i] > 0) {
+            held |= 1u << i;
+        }
+        keyLeft[i] -= keyLeft[i] > 0;
+    }
+    nds->SetKeyMask(~held & 0xFFF);
+    int t = touch;
+    if (const int seen = touched.exchange(-1); seen >= 0) {
+        if (touchLast < 0) {
+            touchLeft = 3;
+        }
+        touchLast = seen;
+    }
+    if (t < 0 && touchLeft > 0) {
+        t = touchLast;
+    }
+    touchLeft -= touchLeft > 0;
+    if (t < 0) {
+        touchLast = -1;
+    }
+    if (t >= 0) {
         nds->TouchScreen(static_cast<u16>(t & 0xFFFF), static_cast<u16>(t >> 16));
     } else {
         nds->ReleaseScreen();

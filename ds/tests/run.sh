@@ -8,7 +8,7 @@ cmake --build out/here --target ds_test -j"$(nproc)" > out/here.log 2>&1 || { ta
 T=out/try; rm -rf $T; mkdir -p $T
 python3 tests/rom/build.py $T/essai.nds
 out/here/ds_test $T/essai.nds $T/e.sav $T/a wempty t100,40 f6 t140,80 f6 t f4 wdrawn s$T/a.state b1 f8 wblown b0 k8 f6 k0 f6 x1:3 x3:2 2> /dev/null | tee $T/log
-out/here/ds_test $T/essai.nds $T/e.sav $T/b wagain k1 f30 l$T/a.state f1 wstate r f60 wreset 2> /dev/null | tee -a $T/log
+out/here/ds_test $T/essai.nds $T/e.sav $T/b wagain t20,150 t f4 wshort t k1 f30 l$T/a.state f1 wstate r f60 wreset 2> /dev/null | tee -a $T/log
 python3 - $T <<'P'
 import re, sys
 T = sys.argv[1]
@@ -24,6 +24,7 @@ ok('the stylus draws', dot('a-drawn', 101, 41) and dot('a-drawn', 141, 81))
 ok('the triangle turns', any(pic('a-empty')(x, 90) != pic('a-drawn')(x, 90) for x in range(256)))
 ok('breath is heard', pic('a-blown')(1, 194)[0] > 200 and pic('a-blown')(1, 194)[1] < 60)
 ok('the save is there again', dot('b-again', 101, 41) and dot('b-again', 141, 81))
+ok('a touch too short to be seen is seen', dot('b-short', 21, 149))
 ok('a state comes back', dot('b-state', 141, 81))
 ok('with the save of its time, seen after a reset', not dot('b-reset', 141, 81) and pic('b-reset')(100, 290)[2] > 60)
 log = open(T + '/log').read()
