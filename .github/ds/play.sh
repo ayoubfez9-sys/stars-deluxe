@@ -45,22 +45,25 @@ a shell cmd locale set-app-locales $P --user 0 --locales fr-FR; a logcat -c
 adb logcat > out/log.txt 2>/dev/null &
 M=$P/org.citra.citra_emu.ui.main.MainActivity
 a shell am start -n $M | tail -1; sleep 30; a shell am start -n $M | tail -1; sleep 15; see 0-library
-find_ "Programme d" && a shell input swipe $x $y $x $y 900 && sleep 4 && see 1-sheet && a shell input keyevent 4 && sleep 2
+key() { for k in "$@"; do a shell input keyevent $k; sleep 0.5; done; } # 19-22 the cross, 96 A, 97 B, 108 START
+state() { a shell "ls -la '/sdcard/Alize/ds/Essai DS/save' '/sdcard/Alize/ds/Essai DS/states'" | grep Essai\\\|quick; }
+find_ "Programme d" && a shell input swipe $x $y $x $y 2500; sleep 4; see 1-sheet; a shell input keyevent 4; sleep 3
 find_ "Programme d" && tap $x $y; sleep 12; see 2-upright
-echo "process: $(a shell pidof $P:ds)"; a shell dumpsys gfxinfo $P 2>/dev/null | head -3
-tap 400 1000; tap 700 1200; sleep 1; see 3-stylus
-. .github/ds/places.sh
-hold $START; sleep 3; a shell "ls -la '/sdcard/Alize/ds/Essai DS/save'"
-hold $A_ 1500 & sleep 1; see 4-pressed; wait $!
-tap $MENU; sleep 2; see 5-menu
-find_ "menu du jeu DS" ; tap $QUICK; sleep 8; see 6-quick; a shell "ls -la '/sdcard/Alize/ds/Essai DS/states'"
-a shell input keyevent 4; sleep 3
-a shell settings put system user_rotation 1; sleep 5; see 7-lying
-tap $SWAP_L; sleep 2; see 8-swapped; tap 1200 500; sleep 1; see 9-stylus
-tap $MENU_L; sleep 2; see 10-menu; a shell input keyevent 4; sleep 1
-a shell input keyevent 3; sleep 3; a shell am start -n $M | tail -1; sleep 4; see 11-back
-a shell input keyevent 4; sleep 2; tap $LEAVE_L; sleep 4; see 12-library
-a shell settings put system user_rotation 0; sleep 3
-find_ "Programme d" && tap $x $y; sleep 8; see 13-again
-a pull "/sdcard/Alize/ds/Essai DS/save/Essai DS.sav" after/e.sav; a shell "find /sdcard/Alize/alize-backups /sdcard/Alize/ds | head -20"
+tap 400 1000; sleep 1; tap 700 1400; sleep 1; see 3-stylus; state
+hold 629 2350 600; sleep 4; state
+hold 961 2086 2500 & sleep 1; see 4-pressed; wait $!
+tap 421 1809; sleep 3; see 5-menu
+key 20 20 96; sleep 8; see 6-quick; state
+key 97; sleep 2; tap 250 1600; sleep 1; see 7-after
+tap 421 1809; sleep 3; key 20 20 20 96; sleep 3; see 8-ask; a shell input keyevent 61 61 66; find_ "android:id/button1" && tap $x $y; sleep 8; see 9-back
+a shell settings put system user_rotation 1; sleep 6; see A-lying
+tap 335 207; sleep 2; tap 1200 500; sleep 1; see B-swapped
+tap 455 207; sleep 2; see C-fast; tap 455 207
+tap 213 207; sleep 3; see D-menu; key 20 20 96 96; see E-modes; key 97; sleep 2; see F-one
+a shell input keyevent 3; sleep 3; a shell am start -n $M | tail -1; sleep 5; see G-back
+a shell input keyevent 4; sleep 3; key 20 20 20 20 20 22 96; sleep 5; see H-library
+a shell settings put system user_rotation 0; sleep 4; see I-library
+echo "still there: $(a shell pidof $P:ds)"
+find_ "Programme d" && tap $x $y; sleep 10; see J-again
+a pull "/sdcard/Alize/ds/Essai DS/save/Essai DS.sav" after/e.sav; a shell "find /sdcard/Alize/alize-backups | head; cat /data/data/$P/files/alize-ds-time/*"
 exit 0
