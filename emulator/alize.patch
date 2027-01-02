@@ -44590,7 +44590,7 @@ index 0000000..35da24c
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 new file mode 100644
-index 0000000..052863b
+index 0000000..c8d0e21
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeBattleWatch.kt
 @@ -0,0 +1,446 @@
@@ -45029,7 +45029,7 @@ index 0000000..052863b
 +        sampling = false
 +    }
 +
-+    private companion object {
++    companion object {
 +        // Omega Ruby, Alpha Sapphire
 +        val HD_TITLES = setOf(0x000400000011C400L, 0x000400000011C500L)
 +        const val STRIDE = 20 // numbers for each Pokémon in battleHudNumbers
