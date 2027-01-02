@@ -12,7 +12,7 @@ index 194b968..8341e6a 100644
          targetSdk = 37
          versionCode = autoVersion
 diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
-index 3927a80..583e200 100644
+index 3927a80..360ccfb 100644
 --- a/src/android/app/src/main/AndroidManifest.xml
 +++ b/src/android/app/src/main/AndroidManifest.xml
 @@ -27,6 +27,10 @@
@@ -26,6 +26,15 @@ index 3927a80..583e200 100644
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
      <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+@@ -66,7 +70,7 @@
+         <activity
+             android:name="org.citra.citra_emu.activities.EmulationActivity"
+             android:exported="true"
+-            android:theme="@style/Theme.Citra.Main"
++            android:theme="@style/Theme.Alize.Game"
+             android:launchMode="singleTop">
+ 
+             <intent-filter>
 @@ -79,6 +83,27 @@
  
          </activity>
@@ -48,7 +57,7 @@ index 3927a80..583e200 100644
 +            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|keyboard|keyboardHidden|navigation"
 +            android:launchMode="singleTop"
 +            android:screenOrientation="fullUser"
-+            android:theme="@style/Theme.Citra.Main"
++            android:theme="@style/Theme.Alize.Game"
 +            android:label="@string/alize_ds"/>
 +
          <activity
@@ -35722,10 +35731,18 @@ index 8cb95dd..6540f57 100644
          hookLibDir: String?,
          customDriverDir: String?,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-index d1f7376..536f1e8 100644
+index d1f7376..e97b573 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-@@ -141,6 +141,11 @@ class EmulationActivity : AppCompatActivity() {
+@@ -117,6 +117,7 @@ class EmulationActivity : AppCompatActivity() {
+         RefreshRateUtil.enforceRefreshRate(this, sixtyHz = true)
+ 
+         ThemeUtil.setTheme(this)
++        window.setBackgroundDrawableResource(R.color.alize_deep) // no flash of white before its first picture
+ 
+         if (!ensureUserDirectoryReady()) {
+             super.onCreate(null) // null: don't restore fragments into an activity we're killing
+@@ -141,6 +142,11 @@ class EmulationActivity : AppCompatActivity() {
  
          super.onCreate(savedInstanceState)
  
@@ -35737,7 +35754,7 @@ index d1f7376..536f1e8 100644
          NativeLibrary.initMultiplayer()
  
          secondaryDisplayManager = SecondaryDisplay(this)
-@@ -149,6 +154,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -149,6 +155,7 @@ class EmulationActivity : AppCompatActivity() {
          binding = ActivityEmulationBinding.inflate(layoutInflater)
          hotkeyUtility = HotkeyUtility(screenAdjustmentUtil, this)
          setContentView(binding.root)
@@ -35745,7 +35762,7 @@ index d1f7376..536f1e8 100644
  
          val navHostFragment =
              supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
-@@ -268,6 +274,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -268,6 +275,7 @@ class EmulationActivity : AppCompatActivity() {
          secondaryDisplayManager.releaseVD()
  
          super.onDestroy()
@@ -35753,7 +35770,7 @@ index d1f7376..536f1e8 100644
      }
  
      override fun onRequestPermissionsResult(
-@@ -510,13 +517,13 @@ class EmulationActivity : AppCompatActivity() {
+@@ -510,13 +518,13 @@ class EmulationActivity : AppCompatActivity() {
          }
  
          // Circle-Pad and C-Stick status
@@ -35769,7 +35786,7 @@ index d1f7376..536f1e8 100644
              input.descriptor,
              NativeLibrary.ButtonType.STICK_C,
              axisValuesCStick[0],
-@@ -525,7 +532,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -525,7 +533,7 @@ class EmulationActivity : AppCompatActivity() {
  
          // Triggers L/R and ZL/ZR
          if (isTriggerPressedLMapped) {
@@ -35778,7 +35795,7 @@ index d1f7376..536f1e8 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.TRIGGER_L,
                  if (isTriggerPressedL) {
-@@ -536,7 +543,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -536,7 +544,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedRMapped) {
@@ -35787,7 +35804,7 @@ index d1f7376..536f1e8 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.TRIGGER_R,
                  if (isTriggerPressedR) {
-@@ -547,7 +554,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -547,7 +555,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedZLMapped) {
@@ -35796,7 +35813,7 @@ index d1f7376..536f1e8 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.BUTTON_ZL,
                  if (isTriggerPressedZL) {
-@@ -558,7 +565,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -558,7 +566,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedZRMapped) {
@@ -35805,7 +35822,7 @@ index d1f7376..536f1e8 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.BUTTON_ZR,
                  if (isTriggerPressedZR) {
-@@ -571,72 +578,72 @@ class EmulationActivity : AppCompatActivity() {
+@@ -571,72 +579,72 @@ class EmulationActivity : AppCompatActivity() {
  
          // Work-around to allow D-pad axis to be bound to emulated buttons
          if (axisValuesDPad[0] == 0f) {
@@ -39278,10 +39295,10 @@ index c7fb0d3..16238ef 100644
          NativeLibrary.swapScreens(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt
 new file mode 100644
-index 0000000..ad94b38
+index 0000000..f859790
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsActivity.kt
-@@ -0,0 +1,688 @@
+@@ -0,0 +1,693 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -39364,7 +39381,8 @@ index 0000000..ad94b38
 +    private var copied = false
 +
 +    override fun onCreate(savedInstanceState: Bundle?) {
-+        setTheme(R.style.Theme_Citra_Main)
++        setTheme(R.style.Theme_Alize_Game)
++        window.setBackgroundDrawableResource(R.color.alize_deep)
 +        super.onCreate(null)
 +        WindowCompat.setDecorFitsSystemWindows(window, false)
 +        window.attributes = window.attributes.apply {
@@ -39765,8 +39783,9 @@ index 0000000..ad94b38
 +        val list = all.list.toList()
 +        if (list.isEmpty()) return code(null)
 +        lateinit var shown: AlertDialog
++        val ticks = BooleanArray(list.size) { list[it].on } // the dialog's own, which it goes by when it scrolls
 +        shown = dialog().setTitle(if (all.doubtful) R.string.alize_ds_codes_doubt else R.string.alize_ds_codes)
-+            .setMultiChoiceItems(list.map(::named).toTypedArray(), BooleanArray(list.size) { list[it].on }) { _, i, on ->
++            .setMultiChoiceItems(list.map(::named).toTypedArray(), ticks) { _, i, on ->
 +                if (on && !copied) {
 +                    // The save as it is now, before any of them touches it
 +                    copied = true
@@ -39774,7 +39793,10 @@ index 0000000..ad94b38
 +                    say(R.string.alize_ds_codes_note)
 +                }
 +                all.set(list[i], on)
-+                list.forEachIndexed { k, c -> shown.listView.setItemChecked(k, c.on) }
++                list.forEachIndexed { k, c ->
++                    ticks[k] = c.on
++                    shown.listView.setItemChecked(k, c.on)
++                }
 +                console?.cheats(all.active())
 +            }
 +            .setNeutralButton(R.string.alize_ds_codes_add) { _, _ -> code(null) }
@@ -47308,7 +47330,7 @@ index 0000000..1801835
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 new file mode 100644
-index 0000000..f2156c9
+index 0000000..1b66b7c
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePages.kt
 @@ -0,0 +1,1792 @@
@@ -48390,7 +48412,7 @@ index 0000000..f2156c9
 +            menu.pill(c, box, colour, false)
 +            val dark = ColorUtils.blendARGB(colour, Color.BLACK, 0.62f)
 +            menu.typeIcon(c, type - 1, LEFT + 17f, y + 5.6f, 3.4f, Color.WHITE)
-+            menu.write(c, menu.moveName(move.id), LEFT + 24f, y + 8.6f, 8.2f, end - LEFT - (if (narrow) 46f else 62f), dark)
++            menu.write(c, menu.moveName(move.id), LEFT + 24f, y + 8.6f, 8.2f, end - LEFT - (if (narrow) 53f else 62f), dark)
 +            menu.write(c, if (narrow) "${move.pp}" else "PP ${move.pp}", end - 14f, y + 8.4f, 7f, 26f, dark, align = Paint.Align.RIGHT)
 +        }
 +        c.restore()
@@ -49106,10 +49128,10 @@ index 0000000..f2156c9
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
 new file mode 100644
-index 0000000..f646305
+index 0000000..1e6ece0
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlates.kt
-@@ -0,0 +1,1564 @@
+@@ -0,0 +1,1578 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -49230,6 +49252,8 @@ index 0000000..f646305
 +    private var pace = if (AlizeLook.light) 2 else 1 // the game itself draws every other time there
 +    private var late = 0f // how long after it was drawn a picture is read, in ms
 +    private var measuredAt = 0L
++    private var slow = 0 // times in a row that it was late
++    private var good = 0
 +
 +    /** On the reader's thread, for each picture. */
 +    private fun measure(lag: Float) {
@@ -49237,15 +49261,27 @@ index 0000000..f646305
 +        val now = SystemClock.uptimeMillis()
 +        if (now - measuredAt < 1500L) return
 +        measuredAt = now
-+        if (late < wait - 12f) return
++        if (late < wait - 12f) {
++            slow = 0
++            if (AlizeLook.calm && ++good >= 14) { // it has kept up for twenty seconds
++                AlizeLook.calm = false
++                good = 0
++                note("fast enough again")
++            }
++            return
++        }
++        good = 0
++        if (++slow < 3) return // a moment only: a game that loads, shaders being made
++        slow = 0
 +        if (pace == 1) {
 +            pace = 2 // half of them are enough
 +            NativeLibrary.eyesPace(pace)
 +        } else if (wait < MOST_DELAY) {
 +            wait = maxOf(late.toInt() + 24, wait + 8).coerceAtMost(MOST_DELAY)
 +            NativeLibrary.eyesOpen(true, wait)
++        } else {
++            AlizeLook.calm = true // the last thing to go
 +        }
-+        AlizeLook.calm = true
 +        note("a slow phone: ${late.toInt()} ms, one in $pace, held $wait ms")
 +        late = 0f
 +    }
@@ -51725,10 +51761,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScenery.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScenery.kt
 new file mode 100644
-index 0000000..1606d29
+index 0000000..62118c6
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScenery.kt
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,438 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -52145,14 +52181,26 @@ index 0000000..1606d29
 +
 +    override fun onDraw(canvas: Canvas) {
 +        val t = if (still) 3.7f else (SystemClock.uptimeMillis() % 3_600_000L) / 1000f
-+        scenery.draw(canvas, width.toFloat(), height.toFloat(), t)
++        if (still || !AlizeOcean.draw(canvas, width.toFloat(), height.toFloat(), sunny, SystemClock.uptimeMillis() - shownAt)) {
++            scenery.draw(canvas, width.toFloat(), height.toFloat(), t)
++        }
 +        // 30 pictures a second is plenty here; stops by itself when the view goes off screen
 +        if (!still && isAttachedToWindow && isShown) postInvalidateDelayed(33L)
 +    }
 +
 +    override fun onVisibilityAggregated(isVisible: Boolean) {
 +        super.onVisibilityAggregated(isVisible)
-+        if (isVisible) invalidate()
++        AlizeTilt.use(this, isVisible && !still)
++        if (!isVisible) return
++        shownAt = SystemClock.uptimeMillis()
++        invalidate()
++    }
++
++    private var shownAt = 0L
++
++    override fun onDetachedFromWindow() {
++        AlizeTilt.use(this, false)
++        super.onDetachedFromWindow()
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
@@ -84016,10 +84064,10 @@ index a36cf86..55c6788 100644
 +    <color name="ic_launcher_background">#0F4190</color>
 +</resources>
 diff --git a/src/android/app/src/main/res/values/stars_styles.xml b/src/android/app/src/main/res/values/stars_styles.xml
-index fb865c8..0334822 100644
+index fb865c8..b553fbb 100644
 --- a/src/android/app/src/main/res/values/stars_styles.xml
 +++ b/src/android/app/src/main/res/values/stars_styles.xml
-@@ -12,28 +12,28 @@
+@@ -12,28 +12,30 @@
  
      <!-- The app's own pages (settings, cheats...): the pause menu's navy and gold. -->
      <style name="ThemeOverlay.Stars" parent="">
@@ -84027,6 +84075,8 @@ index fb865c8..0334822 100644
 -        <item name="colorOnPrimary">#FF0E1B2E</item>
 -        <item name="colorPrimaryContainer">#FF2A3B5C</item>
 +        <item name="colorPrimary">#FFFFC857</item>
++        <item name="colorControlActivated">#FFFFC857</item>
++        <item name="colorControlNormal">#FF7FA6D8</item>
 +        <item name="colorOnPrimary">#FF0B1D44</item>
 +        <item name="colorPrimaryContainer">#FF1F4585</item>
          <item name="colorOnPrimaryContainer">#FFFFFFFF</item>
@@ -84064,7 +84114,7 @@ index fb865c8..0334822 100644
          <!-- No gold surface tint: Material blends colorPrimary into raised surfaces, which
               turned the navy dialogs grey-brown. -->
          <item name="elevationOverlayEnabled">false</item>
-@@ -41,18 +41,18 @@
+@@ -41,18 +43,18 @@
               (a raw value resolved to resource 0 and crashed the home screen's navigation rail). -->
          <item name="android:textColorPrimary">@color/stars_text_primary</item>
          <item name="android:textColorSecondary">@color/stars_text_secondary</item>
@@ -84088,7 +84138,21 @@ index fb865c8..0334822 100644
          <item name="android:textColorPrimary">#FFFFFFFF</item>
          <item name="materialAlertDialogTitleTextStyle">@style/StarsDialogTitle</item>
          <item name="materialAlertDialogBodyTextStyle">@style/StarsDialogBody</item>
-@@ -71,7 +71,7 @@
+@@ -61,6 +63,13 @@
+         <item name="buttonBarNeutralButtonStyle">@style/StarsDialogButton</item>
+         <item name="shapeAppearanceCornerExtraLarge">@style/StarsDialogShape</item>
+     </style>
++    <color name="alize_deep">#FF071E4C</color>
++    <!-- Alizé: a game's page. Until it has its first picture, what was there before stays: the water -->
++    <style name="Theme.Alize.Game" parent="Theme.Citra.Main">
++        <item name="android:windowDisablePreview">true</item>
++        <item name="android:windowBackground">@color/alize_deep</item>
++        <item name="android:windowAnimationStyle">@null</item>
++    </style>
+     <style name="StarsDialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+         <item name="android:fontFamily">@font/nunito</item>
+         <item name="android:textColor">#FFFFFFFF</item>
+@@ -71,7 +80,7 @@
      </style>
      <style name="StarsDialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
          <item name="android:fontFamily">@font/nunito</item>
