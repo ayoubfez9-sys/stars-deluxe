@@ -50772,10 +50772,10 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..021b77e
+index 0000000..67d9f78
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
-@@ -0,0 +1,575 @@
+@@ -0,0 +1,576 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -51109,7 +51109,8 @@ index 0000000..021b77e
 +                if (++drawn < 2 || ease >= PLAIN) return
 +                // One alone is nothing: the first comes with what it needs being made, a game loads
 +                slow = if (gap > 48L) slow + 1 else 0
-+                if (slow < (if (gap > 400L) 2 else if (gap > 150L) 3 else 7)) return
++                val enough = if (gap > 400L) 2 else if (gap > 150L) 3 else 7
++                if (slow < enough) return
 +                ease = if (gap > 400L) PLAIN else if (gap > 150L) maxOf(ease + 1, 2) else ease + 1
 +                Log.info("[AlizePlunge] a picture every $gap ms: step $ease")
 +                if (ease >= PLAIN) water = null
@@ -57559,10 +57560,10 @@ index 0000000..803d1bb
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt
 new file mode 100644
-index 0000000..5292f0d
+index 0000000..f25bc96
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/AlizeRooms.kt
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,232 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -57703,9 +57704,11 @@ index 0000000..5292f0d
 +    }
 +
 +    @Volatile private var answering = false
++    @Volatile private var told = ""
 +
 +    /** Tells who asks that there is a room here, for as long as there is one. */
 +    private fun answer(port: Int, owner: String) {
++        told = "$ANSWER|$port|$owner" // the thread of a room just left may still be there: it goes on with this one
 +        if (answering) return
 +        answering = true
 +        thread(name = "AlizeRooms", isDaemon = true) {
@@ -57723,7 +57726,7 @@ index 0000000..5292f0d
 +                            continue
 +                        }
 +                        if (String(packet.data, 0, packet.length) != QUESTION) continue
-+                        val text = "$ANSWER|$port|$owner".toByteArray()
++                        val text = told.toByteArray()
 +                        try {
 +                            socket.send(DatagramPacket(text, text.size, packet.socketAddress))
 +                        } catch (e: java.io.IOException) {
