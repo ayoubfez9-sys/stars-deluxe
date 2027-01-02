@@ -50772,10 +50772,10 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..67d9f78
+index 0000000..17bf134
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
-@@ -0,0 +1,576 @@
+@@ -0,0 +1,634 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -50816,6 +50816,7 @@ index 0000000..67d9f78
 +import android.view.SurfaceView
 +import android.view.View
 +import android.view.ViewGroup
++import android.view.ViewTreeObserver
 +import android.view.WindowManager
 +import androidx.annotation.RequiresApi
 +import androidx.core.content.res.ResourcesCompat
@@ -50843,11 +50844,25 @@ index 0000000..67d9f78
 +    private const val SINCE = "alize_plunge_since"
 +    private const val ICON = "alize_plunge_icon"
 +    private const val EASE = "alize_plunge_ease"
++    private const val HOLD = 900L // a game's page waits so long for its water before it is shown
 +
 +    // How much less than all of it this phone can draw in time: a smaller picture, then simpler strokes
 +    @Volatile private var ease = 0
 +    private val SIZES = floatArrayOf(1f, 0.6f, 0.34f, 0.6f)
 +    private const val PLAIN = 3
++
++    /** Kept for a day, and for the other process: it starts before this one knows. */
++    private fun eased(context: Context) {
++        val kept = context.applicationContext.getSharedPreferences(EASE, Context.MODE_PRIVATE)
++        if (System.currentTimeMillis() - kept.getLong("at", 0L) in 0L..86_400_000L) ease = maxOf(ease, kept.getInt("step", 0)).coerceIn(0, PLAIN)
++    }
++
++    @SuppressLint("ApplySharedPref")
++    private fun keepEase(context: Context) {
++        if (ease < 2) return
++        context.applicationContext.getSharedPreferences(EASE, Context.MODE_PRIVATE).edit()
++            .putInt("step", ease).putLong("at", System.currentTimeMillis()).commit()
++    }
 +
 +    private class Run(val since: Long, val icon: Bitmap?, val title: String, val x: Float, val y: Float, val before: Bitmap?)
 +
@@ -50893,6 +50908,7 @@ index 0000000..67d9f78
 +        val y = at[1] + from.height / 2f
 +        val first = Run(now, null, title, x, y, null)
 +        run = first
++        eased(activity)
 +        fun begin(before: Bitmap?) {
 +            if (activity.isDestroyed || activity.isFinishing) {
 +                run = null
@@ -50956,6 +50972,7 @@ index 0000000..67d9f78
 +            return
 +        }
 +        still(activity)
++        eased(activity)
 +        if (!Sea(activity, r, true).show(activity)) run = null
 +    }
 +
@@ -50980,6 +50997,8 @@ index 0000000..67d9f78
 +        @Volatile private var share = -1f
 +        @Volatile private var newsAt = SystemClock.uptimeMillis()
 +        private var gone = false
++        @Volatile private var painted = false
++        private var under: View? = null // the same blue, for a phone whose water comes late
 +
 +        val covering get() = !gone && opensAt.let { it == 0L || SystemClock.uptimeMillis() < it }
 +
@@ -50993,6 +51012,7 @@ index 0000000..67d9f78
 +
 +        fun show(activity: Activity): Boolean {
 +            return try { // the other activity's stays until this one is over it
++                if (arrived) hold(activity)
 +                activity.addContentView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 +                activity.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
 +                    override fun onActivityStopped(a: Activity) {
@@ -51014,6 +51034,39 @@ index 0000000..67d9f78
 +                Log.error("[AlizePlunge] not shown: ${e.message}")
 +                false
 +            }
++        }
++
++        /** The page isn't shown before its water is: until then the library's is still there. */
++        private fun hold(activity: Activity) {
++            val blue = View(activity)
++            blue.background = android.graphics.drawable.GradientDrawable(
++                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF2FA4EC.toInt(), 0xFF0F58B4.toInt(), 0xFF062058.toInt())
++            )
++            under = blue
++            activity.addContentView(blue, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
++            val all = activity.window.decorView
++            val from = SystemClock.uptimeMillis()
++            all.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
++                override fun onPreDraw(): Boolean {
++                    if (!painted && !gone && SystemClock.uptimeMillis() - from < HOLD) return false
++                    all.viewTreeObserver.removeOnPreDrawListener(this)
++                    return true
++                }
++            })
++        }
++
++        /** Its first picture is on its way. */
++        private fun shown() {
++            painted = true
++            if (arrived) main.post {
++                invalidate()
++                main.postDelayed(::bare, 120L)
++            }
++        }
++
++        private fun bare() {
++            under?.let { (it.parent as? ViewGroup)?.removeView(it) }
++            under = null
 +        }
 +
 +        private val waits = object : Runnable {
@@ -51043,6 +51096,7 @@ index 0000000..67d9f78
 +            AlizeTilt.use(this, false)
 +            if (view === this) view = null
 +            if (arrived && run === r) run = null
++            bare()
 +            (parent as? ViewGroup)?.removeView(this)
 +        }
 +
@@ -51117,6 +51171,7 @@ index 0000000..67d9f78
 +                slow = 0
 +                drawn = 0
 +                main.post { fit() }
++                keepEase(context)
 +            }
 +
 +            fun begin() {
@@ -51144,7 +51199,10 @@ index 0000000..67d9f78
 +                    main.post { leave() }
 +                } finally {
 +                    try {
-+                        if (c != null) holder.surface.unlockCanvasAndPost(c)
++                        if (c != null) {
++                            holder.surface.unlockCanvasAndPost(c)
++                            if (!painted) shown()
++                        }
 +                    } catch (e: Exception) {
 +                        on = false
 +                    }
@@ -51856,10 +51914,10 @@ index 0000000..c83cc35
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScenery.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScenery.kt
 new file mode 100644
-index 0000000..62118c6
+index 0000000..fa7f110
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScenery.kt
-@@ -0,0 +1,438 @@
+@@ -0,0 +1,439 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -52280,7 +52338,8 @@ index 0000000..62118c6
 +            scenery.draw(canvas, width.toFloat(), height.toFloat(), t)
 +        }
 +        // 30 pictures a second is plenty here; stops by itself when the view goes off screen
-+        if (!still && isAttachedToWindow && isShown) postInvalidateDelayed(33L)
++        // (and nobody sees it under the dive into a game, which needs the phone's strength)
++        if (!still && isAttachedToWindow && isShown) postInvalidateDelayed(if (AlizePlunge.covers) 300L else 33L)
 +    }
 +
 +    override fun onVisibilityAggregated(isVisible: Boolean) {
