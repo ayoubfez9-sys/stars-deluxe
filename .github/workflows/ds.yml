@@ -50,7 +50,7 @@ jobs:
           python3 -c "
           b = open('after/e.sav', 'rb').read(); print('SAVE', len(b), [(i * 8 + k) % 64 * 1000 + (i * 8 + k) // 64 for i in range(384) for k in range(8) if b[i] >> k & 1 and i // 8 != 24 and b[i] != 255])" || true
           grep -iE "Alizé|AlizeDS|alizeds|FATAL|AndroidRuntime|DEBUG   :|Fatal signal|DsActivity|has died|lowmemory|AAudio" out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync|AAudio|lowmemory|AndroidRuntime: |nativeloader|android.gms" | cut -c1-300 | head -120
-          [ -f .github/ds/only ] && grep -E "SEE|CitraNative|AndroidRuntime: |F DEBUG|libc *:|ActivityTaskManager: (START|Displayed|Activity pause)|Start proc.*alize|AlizePlunge|AlizeDS|BLASTSyncEngine|Sent Transition|Finish Transition|ANR in|finishDrawing|has died" out/log.txt | grep -vE "gms|searchbox|systemui" | cut -c1-240 | tail -260
+          [ -f .github/ds/only ] && grep -E "SEE|CitraNative|AndroidRuntime: |F DEBUG|libc *:|ActivityTaskManager: (START|Displayed|Activity pause)|Start proc.*alize|AlizePlunge|AlizeDS|BLASTSyncEngine|Sent Transition|Finish Transition|ANR in|finishDrawing|has died" out/log.txt | grep -vE "gms|searchbox|systemui|Config <Info>|libc  |Access denied|F DEBUG   :  |try handler|Checking filter" | cut -c1-240 | tail -330
           for i in out/*.png; do
             [ -s "$i" ] || continue
             case "$i" in *film*) R=100%;; *) R=720x720;; esac

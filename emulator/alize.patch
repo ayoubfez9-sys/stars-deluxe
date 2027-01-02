@@ -50836,10 +50836,10 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..84c88af
+index 0000000..3b1e8df
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
-@@ -0,0 +1,646 @@
+@@ -0,0 +1,664 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -51033,7 +51033,9 @@ index 0000000..84c88af
 +
 +    /** The game's page, as soon as it has its content: the same water over it. */
 +    fun arrive(activity: Activity) {
-+        val r = run ?: return
++        val r = run
++        android.util.Log.i("AlizePlunge", "${activity.javaClass.simpleName} is there, ${if (r == null) "no dive" else "${SystemClock.uptimeMillis() - r.since} ms"}")
++        if (r == null) return
 +        if (SystemClock.uptimeMillis() - r.since > LONGEST) {
 +            run = null
 +            return
@@ -51066,6 +51068,7 @@ index 0000000..84c88af
 +        private var gone = false
 +        @Volatile private var painted = false
 +        private val size = SIZES[ease]
++        private var page: View? = null // the game's own, until the water is there
 +        private var under: View? = null // the same blue, for a phone whose water comes late
 +
 +        val covering get() = !gone && opensAt.let { it == 0L || SystemClock.uptimeMillis() < it }
@@ -51085,7 +51088,8 @@ index 0000000..84c88af
 +                activity.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
 +                    override fun onActivityStopped(a: Activity) {
 +                        activity.unregisterActivityLifecycleCallbacks(this)
-+                        leave()
++                        // Made again at once, for another size or language: the dive goes on in the new one
++                        leave(activity.isChangingConfigurations)
 +                    }
 +                    override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
 +                    override fun onActivityStarted(a: Activity) = Unit
@@ -51099,13 +51103,17 @@ index 0000000..84c88af
 +                if (arrived) main.postDelayed(waits, 1000L)
 +                true
 +            } catch (e: Exception) {
-+                Log.error("[AlizePlunge] not shown: ${e.message}")
++                android.util.Log.e("AlizePlunge", "not shown", e)
 +                false
 +            }
 +        }
 +
 +        /** The page isn't shown before its water is: until then the library's is still there. */
 +        private fun hold(activity: Activity) {
++            if (activity is org.citra.citra_emu.ds.DsActivity) { // a process just begun: one thing at a time
++                page = activity.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0)?.also { it.visibility = INVISIBLE }
++                main.postDelayed(::reveal, HOLD)
++            }
 +            val blue = View(activity)
 +            blue.background = android.graphics.drawable.GradientDrawable(
 +                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF2FA4EC.toInt(), 0xFF0F58B4.toInt(), 0xFF062058.toInt())
@@ -51128,14 +51136,23 @@ index 0000000..84c88af
 +        private fun shown() {
 +            painted = true
 +            tell("its first picture")
-+            if (arrived) main.post { invalidate() }
++            if (arrived) main.post {
++                invalidate()
++                main.postDelayed(::reveal, 60L)
++            }
 +        }
 +
 +        private fun tell(what: String) {
 +            android.util.Log.i("AlizePlunge", "${if (arrived) "game" else "library"}, ${SystemClock.uptimeMillis() - r.since} ms: $what")
 +        }
 +
++        private fun reveal() {
++            page?.visibility = VISIBLE
++            page = null
++        }
++
 +        private fun bare() {
++            reveal()
 +            under?.let { (it.parent as? ViewGroup)?.removeView(it) }
 +            under = null
 +        }
@@ -51163,12 +51180,13 @@ index 0000000..84c88af
 +            newsAt = SystemClock.uptimeMillis()
 +        }
 +
-+        fun leave() {
++        fun leave(goesOn: Boolean = false) {
 +            if (gone) return
 +            gone = true
++            tell(if (goesOn) "goes on in another page" else "left")
 +            AlizeTilt.use(this, false)
 +            if (view === this) view = null
-+            if (arrived && run === r) run = null
++            if (arrived && run === r && !goesOn) run = null
 +            bare()
 +            (parent as? ViewGroup)?.removeView(this)
 +        }
