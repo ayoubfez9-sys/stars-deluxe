@@ -36143,10 +36143,10 @@ index 6303b0c..e828128 100644
              val originalBitmap = BitmapFactory.decodeStream(
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
 new file mode 100644
-index 0000000..1332b96
+index 0000000..757f139
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/HomeHeaderAdapter.kt
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,94 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -36236,6 +36236,9 @@ index 0000000..1332b96
 +            setText(if (played) R.string.alize_continue else R.string.alize_play)
 +            setOnClickListener { view -> target?.let { GameAdapter.launchGame(view, it) } }
 +        }
++        // The whole picture does what its button does
++        holder.itemView.setOnClickListener(if (target == null) null else android.view.View.OnClickListener { holder.binding.headerPlay.performClick() })
++        holder.itemView.isClickable = target != null
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/bank/BankActivity.kt
@@ -50772,7 +50775,7 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..8537b45
+index 0000000..84c88af
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 @@ -0,0 +1,646 @@
@@ -51086,9 +51089,9 @@ index 0000000..8537b45
 +        fun open() {
 +            if (opensAt != 0L || gone || !arrived) return
 +            val now = SystemClock.uptimeMillis()
-+            opensAt = maxOf(now, r.since + SOONEST)
++            opensAt = maxOf(now + 90L, r.since + SOONEST)
 +            tell("opens in ${opensAt - now} ms")
-+            main.postDelayed(::bare, opensAt - now)
++            bare() // before the bubble opens on it
 +            main.postDelayed({ AlizeSounds.play(AlizeSounds.POP) }, opensAt - now)
 +            main.postDelayed({ leave() }, opensAt - now + OPENING)
 +        }
