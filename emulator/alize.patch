@@ -12,7 +12,7 @@ index 194b968..8341e6a 100644
          targetSdk = 37
          versionCode = autoVersion
 diff --git a/src/android/app/src/main/AndroidManifest.xml b/src/android/app/src/main/AndroidManifest.xml
-index 3927a80..360ccfb 100644
+index 3927a80..2106d36 100644
 --- a/src/android/app/src/main/AndroidManifest.xml
 +++ b/src/android/app/src/main/AndroidManifest.xml
 @@ -27,6 +27,10 @@
@@ -35,7 +35,7 @@ index 3927a80..360ccfb 100644
              android:launchMode="singleTop">
  
              <intent-filter>
-@@ -79,6 +83,27 @@
+@@ -79,6 +83,32 @@
  
          </activity>
  
@@ -59,6 +59,11 @@ index 3927a80..360ccfb 100644
 +            android:screenOrientation="fullUser"
 +            android:theme="@style/Theme.Alize.Game"
 +            android:label="@string/alize_ds"/>
++
++        <service
++            android:name="org.citra.citra_emu.ds.DsReady"
++            android:process=":ds"
++            android:exported="false"/>
 +
          <activity
              android:name="org.citra.citra_emu.features.cheats.ui.CheatsActivity"
@@ -35908,7 +35913,7 @@ index d1f7376..e97b573 100644
                  NativeLibrary.ButtonType.DPAD_DOWN,
                  NativeLibrary.ButtonState.PRESSED
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
-index 6303b0c..e828128 100644
+index 6303b0c..9c12f97 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/adapters/GameAdapter.kt
 @@ -40,7 +40,6 @@ import androidx.recyclerview.widget.RecyclerView
@@ -35930,7 +35935,7 @@ index 6303b0c..e828128 100644
  import org.citra.citra_emu.utils.BuildUtil
  import org.citra.citra_emu.utils.FileUtil
  import org.citra.citra_emu.utils.GameIconUtils
-@@ -71,6 +73,37 @@ class GameAdapter(
+@@ -71,6 +73,38 @@ class GameAdapter(
  ) : ListAdapter<Game, GameViewHolder>(AsyncDifferConfig.Builder(DiffCallback()).build()),
      View.OnClickListener,
      View.OnLongClickListener {
@@ -35951,6 +35956,7 @@ index 6303b0c..e828128 100644
 +                .apply()
 +            if (DsGames.isDs(game)) {
 +                if (game.valid) {
++                    org.citra.citra_emu.ds.DsReady.begin(view.context)
 +                    AlizePlunge.start(view, game.icon, game.title) {
 +                        view.context.startActivity(DsGames.intent(view.context, game).also { AlizePlunge.give(it, game.icon) })
 +                    }
@@ -35968,7 +35974,7 @@ index 6303b0c..e828128 100644
      private var lastClickTime = 0L
      private var imagePath: String? = null
      private var dialogShortcutBinding: DialogShortcutBinding? = null
-@@ -118,17 +151,7 @@ class GameAdapter(
+@@ -118,17 +152,7 @@ class GameAdapter(
          val holder = view.tag as GameViewHolder
          gameExists(holder)
  
@@ -35987,7 +35993,7 @@ index 6303b0c..e828128 100644
      }
  
      /**
-@@ -213,6 +236,8 @@ class GameAdapter(
+@@ -213,6 +237,8 @@ class GameAdapter(
  
              binding.textGameTitle.text = if (game.fileType == "unknown") {
                  CitraApplication.appContext.getString(R.string.invalid_rom)
@@ -35996,7 +36002,7 @@ index 6303b0c..e828128 100644
              } else {
                  game.title
              }
-@@ -225,12 +250,9 @@ class GameAdapter(
+@@ -225,12 +251,9 @@ class GameAdapter(
                      View.VISIBLE
                  }
  
@@ -36012,7 +36018,7 @@ index 6303b0c..e828128 100644
  
              binding.textGameTitle.postDelayed(
                  {
-@@ -532,13 +554,16 @@ class GameAdapter(
+@@ -532,13 +555,16 @@ class GameAdapter(
          GameIconUtils.loadGameIcon(activity, game, bottomSheetView.findViewById(R.id.game_icon))
  
          bottomSheetView.findViewById<MaterialButton>(R.id.about_game_play).setOnClickListener {
@@ -36032,7 +36038,7 @@ index 6303b0c..e828128 100644
  
                  val hours = playTimeSeconds / 3600
                  val minutes = (playTimeSeconds % 3600) / 60
-@@ -634,6 +659,40 @@ class GameAdapter(
+@@ -634,6 +660,40 @@ class GameAdapter(
              bottomSheetDialog.dismiss()
          }
  
@@ -36073,7 +36079,7 @@ index 6303b0c..e828128 100644
          val compressDecompressButton = bottomSheetView.findViewById<MaterialButton>(
              R.id.compress_decompress
          )
-@@ -733,6 +792,14 @@ class GameAdapter(
+@@ -733,6 +793,14 @@ class GameAdapter(
              dialog.show()
          }
  
@@ -36088,7 +36094,7 @@ index 6303b0c..e828128 100644
          val bottomSheetBehavior = bottomSheetDialog.getBehavior()
          bottomSheetBehavior.skipCollapsed = true
          bottomSheetBehavior.state = BottomSheetBehavior.STATE_EXPANDED
-@@ -740,6 +807,52 @@ class GameAdapter(
+@@ -740,6 +808,52 @@ class GameAdapter(
          bottomSheetDialog.show()
      }
  
@@ -41300,6 +41306,61 @@ index 0000000..71f1708
 +            Triple(DsConsole.RIGHT, 1f, 0f), Triple(DsConsole.LEFT, -1f, 0f), Triple(DsConsole.DOWN, 0f, 1f), Triple(DsConsole.UP, 0f, -1f)
 +        )
 +        val RIM = listOf(5f to 0x40030C24, 3f to 0x90030C24.toInt(), 1f to 0xC09FDCFF.toInt())
++    }
++}
+diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsReady.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsReady.kt
+new file mode 100644
+index 0000000..0ab95f6
+--- /dev/null
++++ b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsReady.kt
+@@ -0,0 +1,49 @@
++// Copyright 2027 Alizé contributors
++// Licensed under GPLv2 or any later version
++
++package org.citra.citra_emu.ds
++
++import android.app.Service
++import android.content.ComponentName
++import android.content.Context
++import android.content.Intent
++import android.content.ServiceConnection
++import android.os.Binder
++import android.os.Handler
++import android.os.IBinder
++import android.os.Looper
++import android.util.Log
++import kotlin.concurrent.thread
++
++/** The DS's own process, begun as soon as a game is touched: it is there when the wave has closed. */
++class DsReady : Service() {
++    override fun onBind(intent: Intent?): IBinder = Binder()
++
++    override fun onCreate() {
++        super.onCreate()
++        thread(name = "DsReady") { Log.i("AlizeDS", "ready: ${DsCore.ready}") }
++    }
++
++    companion object {
++        fun begin(from: Context) {
++            val context = from.applicationContext
++            val tie = object : ServiceConnection {
++                override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
++                override fun onServiceDisconnected(name: ComponentName?) = Unit
++            }
++            try {
++                context.bindService(Intent(context, DsReady::class.java), tie, Context.BIND_AUTO_CREATE)
++                // The game's page holds the process by then
++                Handler(Looper.getMainLooper()).postDelayed({
++                    try {
++                        context.unbindService(tie)
++                    } catch (e: IllegalArgumentException) {
++                        Log.w("AlizeDS", "not tied: ${e.message}")
++                    }
++                }, 12_000L)
++            } catch (e: Exception) {
++                Log.w("AlizeDS", "not begun: ${e.message}")
++            }
++        }
 +    }
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt b/src/android/app/src/main/java/org/citra/citra_emu/ds/DsScreen.kt
@@ -58017,7 +58078,7 @@ index 4235071..1110bbc 100644
                          filePaths.add(file?.uri.toString())
                      }
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
-index afc7e1b..3dc5695 100644
+index afc7e1b..66548b2 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt
 @@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
@@ -58074,6 +58135,15 @@ index afc7e1b..3dc5695 100644
      fun getGame(
          uri: Uri,
          isInstalled: Boolean,
+@@ -111,7 +128,7 @@ object GameHelper {
+         val newGame = Game(
+             valid,
+             (
+-                gameInfo?.getTitle() ?: FileUtil.getFilename(
++                gameInfo?.getTitle()?.takeIf { it.isNotBlank() } ?: FileUtil.getFilename(
+                     uri
+                 )
+                 ).replace("[\\t\\n\\r]+".toRegex(), " "),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt b/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
 index 856452e..b586558 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/utils/NetPlayManager.kt
