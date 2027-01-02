@@ -45165,10 +45165,10 @@ index 0000000..13c7e2c
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDex.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDex.kt
 new file mode 100644
-index 0000000..94ad0fe
+index 0000000..d1b6bdb
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeDex.kt
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,230 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -45235,8 +45235,20 @@ index 0000000..94ad0fe
 +        }
 +    }
 +
-+    /** The Pokémon with that number in Hoenn's Pokédex, as in the national one. */
-+    fun nationalOf(number: Int) = hoenn.getOrElse(number - 1) { 0 }
++    /** The game's list is the national one (after the League), not Hoenn's: told by its names. */
++    @Volatile var national = false
++        private set
++
++    /** How many numbers the list there is now has. */
++    val count get() = sizeOf(national)
++
++    private fun sizeOf(all: Boolean) = if (all) species.size - 1 else hoenn.size
++
++    private fun speciesAt(number: Int, all: Boolean) =
++        if (all) number.takeIf { it in 1 until species.size } ?: 0 else hoenn.getOrElse(number - 1) { 0 }
++
++    /** The Pokémon with that number in the list there is, as in the national one. */
++    fun nationalOf(number: Int) = speciesAt(number, national)
 +
 +    /** [at]: a pixel of the bottom screen. */
 +    fun read(at: (Int, Int) -> Int): Seen? {
@@ -45311,8 +45323,8 @@ index 0000000..94ad0fe
 +            }
 +            if (steps.size < 2) continue
 +            most = maxOf(most, steps.size)
-+            for (n in 1..hoenn.size) {
-+                if (n + steps.first() < 1 || n + steps.last() > hoenn.size) continue
++            for (n in 1 until species.size) {
++                if (n + steps.first() < 1 || n + steps.last() >= species.size) continue
 +                var sum = 0f
 +                for (i in steps.indices) {
 +                    val v = n + steps[i]
@@ -45323,7 +45335,10 @@ index 0000000..94ad0fe
 +            }
 +        }
 +        if (best.isEmpty()) return null
-+        val top = best.entries.sortedByDescending { it.value.first }.take(8)
++        // The likeliest of each list
++        val sorted = best.entries.sortedByDescending { it.value.first }
++        val top = (sorted.filter { it.key <= hoenn.size }.take(8) + sorted.filter { it.key > hoenn.size }.take(8))
++            .sortedByDescending { it.value.first }
 +        val off = top[0].value.second
 +        val rows = ArrayList<Row>()
 +        for (k in -3..3) {
@@ -45353,16 +45368,23 @@ index 0000000..94ad0fe
 +     * numbers would do as well. [before]: the last one, likely near.
 +     */
 +    fun number(seen: Seen, before: Int, width: (String) -> Float): Int? {
-+        val all = seen.guesses.map { (n, score) ->
++        val last = seen.rows.lastOrNull()?.step ?: 0
++        fun inList(whole: Boolean) = seen.guesses.filter { it.first + last <= sizeOf(whole) }.map { (n, score) ->
 +            var s = score
 +            for (r in seen.rows) {
 +                if (r.state < 2 || r.name == 0) continue
-+                val w = width(species.getOrElse(nationalOf(n + r.step)) { "" })
++                val w = width(species.getOrElse(speciesAt(n + r.step, whole)) { "" })
 +                s += if (w > 0f && kotlin.math.abs(w - r.name) <= 5f + w * 0.07f) 0.06f else -0.12f
 +            }
 +            if (before > 0 && kotlin.math.abs(n - before) <= 1) s += 0.04f
 +            n to s
 +        }.sortedByDescending { it.second }
++        // Both lists count the same way: the names tell them apart, or a number Hoenn's doesn't have
++        val ours = inList(national)
++        val other = inList(!national)
++        val changes = (other.firstOrNull()?.second ?: 0f) - (ours.firstOrNull()?.second ?: 0f) > 0.08f
++        if (changes) national = !national
++        val all = if (changes) other else ours
 +        val first = all.firstOrNull() ?: return null
 +        val second = all.getOrNull(1)?.second ?: 0f
 +        return if (first.second > 0.5f && first.second - second > 0.03f) first.first else null
@@ -47290,10 +47312,10 @@ index 0000000..8405bf4
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeOcean.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeOcean.kt
 new file mode 100644
-index 0000000..1801835
+index 0000000..27e2125
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeOcean.kt
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,67 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -47312,6 +47334,22 @@ index 0000000..1801835
 +object AlizeOcean {
 +    private var broken = false
 +
++    // A phone that can't draw it in time gets the still one before anything waits for it
++    private var drawnAt = 0L
++    private var heavy = 0
++
++    /** Told by how far apart the pictures come: a few slow ones in a row, not one that loads. */
++    private fun keepsUp(): Boolean {
++        val now = SystemClock.uptimeMillis()
++        val gap = now - drawnAt
++        drawnAt = now
++        if (gap < 4000L) heavy = if (gap > 120L) heavy + (gap / 120L).toInt().coerceAtMost(5) else maxOf(heavy - 1, 0)
++        if (heavy <= 16) return true
++        Log.info("[AlizeOcean] too much for this phone: a still sea")
++        broken = true
++        return false
++    }
++
 +    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 +    private class Living {
 +        val shader = RuntimeShader(text("living"))
@@ -47327,7 +47365,7 @@ index 0000000..1801835
 +
 +    /** All of [w] x [h]; [since]: how long the page has been there. False when it can't be drawn here. */
 +    fun draw(c: Canvas, w: Float, h: Float, warm: Boolean, since: Long): Boolean {
-+        if (!works(c) || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
++        if (!works(c) || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !keepsUp()) return false
 +        try {
 +            val it = living as? Living ?: Living().also { made -> living = made }
 +            it.shader.setFloatUniform("size", w, h)
@@ -50734,10 +50772,10 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..8a39ccd
+index 0000000..021b77e
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
-@@ -0,0 +1,542 @@
+@@ -0,0 +1,575 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -50804,6 +50842,12 @@ index 0000000..8a39ccd
 +    private const val PATIENCE = 25_000L // nothing new for so long: what is under it is shown
 +    private const val SINCE = "alize_plunge_since"
 +    private const val ICON = "alize_plunge_icon"
++    private const val EASE = "alize_plunge_ease"
++
++    // How much less than all of it this phone can draw in time: a smaller picture, then simpler strokes
++    @Volatile private var ease = 0
++    private val SIZES = floatArrayOf(1f, 0.6f, 0.34f, 0.6f)
++    private const val PLAIN = 3
 +
 +    private class Run(val since: Long, val icon: Bitmap?, val title: String, val x: Float, val y: Float, val before: Bitmap?)
 +
@@ -50892,12 +50936,13 @@ index 0000000..8a39ccd
 +    /** For a game in another process. */
 +    fun give(intent: Intent, icon: IntArray?) {
 +        val r = run ?: return
-+        intent.putExtra(SINCE, r.since).putExtra(ICON, icon)
++        intent.putExtra(SINCE, r.since).putExtra(ICON, icon).putExtra(EASE, ease)
 +    }
 +
 +    fun take(intent: Intent, title: String) {
 +        val since = intent.getLongExtra(SINCE, 0L)
 +        intent.removeExtra(SINCE)
++        ease = maxOf(ease, intent.getIntExtra(EASE, 0)).coerceIn(0, PLAIN)
 +        if (since != 0L && SystemClock.uptimeMillis() - since in 0L..LONGEST) {
 +            run = Run(since, bitmapOf(intent.getIntArrayExtra(ICON)), title, 0f, 0f, null)
 +        }
@@ -51010,8 +51055,13 @@ index 0000000..8a39ccd
 +
 +        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
 +            super.onSizeChanged(w, h, ow, oh)
-+            // Water needs no more; the phone makes it as large as its screen by itself
-+            val k = min(1f, (if (AlizeLook.light) 620f else 1080f) / min(w, h).coerceAtLeast(1))
++            fit(w, h)
++        }
++
++        /** Water needs no more than that; the phone makes it as large as its screen by itself. */
++        private fun fit(w: Int = width, h: Int = height) {
++            if (w <= 0 || h <= 0 || gone) return
++            val k = min(1f, (if (AlizeLook.light) 620f else 1080f) / min(w, h)) * SIZES[ease]
 +            holder.setFixedSize((w * k).toInt().coerceAtLeast(2), (h * k).toInt().coerceAtLeast(2))
 +        }
 +
@@ -51047,9 +51097,29 @@ index 0000000..8a39ccd
 +            private val box = RectF()
 +            private val path = Path()
 +            private var water: Any? = null
++            private var drawnAt = 0L
++            private var drawn = 0
++            private var slow = 0 // pictures in a row that came late
++
++            /** Too slow for this phone: less of it, before the rest of the app waits for it. */
++            private fun pace() {
++                val now = SystemClock.uptimeMillis()
++                val gap = now - drawnAt
++                drawnAt = now
++                if (++drawn < 2 || ease >= PLAIN) return
++                // One alone is nothing: the first comes with what it needs being made, a game loads
++                slow = if (gap > 48L) slow + 1 else 0
++                if (slow < (if (gap > 400L) 2 else if (gap > 150L) 3 else 7)) return
++                ease = if (gap > 400L) PLAIN else if (gap > 150L) maxOf(ease + 1, 2) else ease + 1
++                Log.info("[AlizePlunge] a picture every $gap ms: step $ease")
++                if (ease >= PLAIN) water = null
++                slow = 0
++                drawn = 0
++                main.post { fit() }
++            }
 +
 +            fun begin() {
-+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ease < PLAIN) {
 +                    water = try {
 +                        Water(r.before, width.toFloat())
 +                    } catch (e: Exception) {
@@ -51062,6 +51132,7 @@ index 0000000..8a39ccd
 +
 +            override fun doFrame(t: Long) {
 +                if (!on) return
++                pace()
 +                var c: Canvas? = null
 +                try {
 +                    c = holder.surface.takeIf { it.isValid }?.lockHardwareCanvas()
@@ -54413,10 +54484,10 @@ index 0000000..6aa1730
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
 new file mode 100644
-index 0000000..a637212
+index 0000000..bad4065
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeSheets.kt
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,289 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -54447,8 +54518,14 @@ index 0000000..a637212
 +    private var target = 0f
 +    private var shown = 0f
 +    private val known = HashMap<Int, Int>()
++    private var whole = false
 +
 +    fun list(middle: Int, seen: AlizeDex.Seen) {
++        if (AlizeDex.national != whole) { // the other list: what was seen has other numbers there
++            whole = AlizeDex.national
++            known.clear()
++            number = 0
++        }
 +        val at = middle - seen.off / AlizeDex.STEP
 +        if (number == 0 || kotlin.math.abs(at - shown) > 4f) shown = at
 +        number = middle
@@ -54477,7 +54554,7 @@ index 0000000..a637212
 +        c.save()
 +        c.clipRect(LIST_LEFT - 8f, LIST_TOP, LIST_RIGHT + 10f, LIST_BOTTOM)
 +        for (n in sel - 4..sel + 4) {
-+            if (n !in 1..AlizeDex.hoenn.size) continue
++            if (n !in 1..AlizeDex.count) continue
 +            val y = AlizeDex.MIDDLE + (n - shown) * ROW
 +            val far = kotlin.math.abs(y - AlizeDex.MIDDLE) / (ROW * 3.4f)
 +            val s = known[n] ?: 1

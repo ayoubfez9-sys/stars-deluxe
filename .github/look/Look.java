@@ -233,6 +233,12 @@ public class Look {
 
     /** As on a phone: by the graphics card, which alone draws the living sea. */
     static Bitmap hard(View... views) throws Exception {
+        // This one is slow at it, and that is no reason to leave the sea out of its pictures
+        try {
+            Field at = menuClass.getClassLoader().loadClass("org.citra.citra_emu.overlay.AlizeOcean").getDeclaredField("drawnAt");
+            at.setAccessible(true);
+            at.setLong(null, 0L);
+        } catch (Exception e) { System.out.println("the sea's time: " + e); }
         if (card == null) {
             seen = android.media.ImageReader.newInstance(1200, 720, PixelFormat.RGBA_8888, 3,
                 android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT | android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | android.hardware.HardwareBuffer.USAGE_CPU_READ_OFTEN);
