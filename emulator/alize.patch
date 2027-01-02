@@ -50772,10 +50772,10 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..17bf134
+index 0000000..8537b45
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
-@@ -0,0 +1,634 @@
+@@ -0,0 +1,646 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -50844,6 +50844,7 @@ index 0000000..17bf134
 +    private const val SINCE = "alize_plunge_since"
 +    private const val ICON = "alize_plunge_icon"
 +    private const val EASE = "alize_plunge_ease"
++    private const val LIGHT = "alize_light"
 +    private const val HOLD = 900L // a game's page waits so long for its water before it is shown
 +
 +    // How much less than all of it this phone can draw in time: a smaller picture, then simpler strokes
@@ -50951,11 +50952,13 @@ index 0000000..17bf134
 +
 +    /** For a game in another process. */
 +    fun give(intent: Intent, icon: IntArray?) {
++        intent.putExtra(LIGHT, AlizeLook.light)
 +        val r = run ?: return
 +        intent.putExtra(SINCE, r.since).putExtra(ICON, icon).putExtra(EASE, ease)
 +    }
 +
 +    fun take(intent: Intent, title: String) {
++        AlizeLook.light = intent.getBooleanExtra(LIGHT, AlizeLook.light) // that process doesn't look at the card
 +        val since = intent.getLongExtra(SINCE, 0L)
 +        intent.removeExtra(SINCE)
 +        ease = maxOf(ease, intent.getIntExtra(EASE, 0)).coerceIn(0, PLAIN)
@@ -50998,6 +51001,7 @@ index 0000000..17bf134
 +        @Volatile private var newsAt = SystemClock.uptimeMillis()
 +        private var gone = false
 +        @Volatile private var painted = false
++        private val size = SIZES[ease]
 +        private var under: View? = null // the same blue, for a phone whose water comes late
 +
 +        val covering get() = !gone && opensAt.let { it == 0L || SystemClock.uptimeMillis() < it }
@@ -51050,6 +51054,7 @@ index 0000000..17bf134
 +                override fun onPreDraw(): Boolean {
 +                    if (!painted && !gone && SystemClock.uptimeMillis() - from < HOLD) return false
 +                    all.viewTreeObserver.removeOnPreDrawListener(this)
++                    tell("the page is shown")
 +                    return true
 +                }
 +            })
@@ -51058,10 +51063,12 @@ index 0000000..17bf134
 +        /** Its first picture is on its way. */
 +        private fun shown() {
 +            painted = true
-+            if (arrived) main.post {
-+                invalidate()
-+                main.postDelayed(::bare, 120L)
-+            }
++            tell("its first picture")
++            if (arrived) main.post { invalidate() }
++        }
++
++        private fun tell(what: String) {
++            android.util.Log.i("AlizePlunge", "${if (arrived) "game" else "library"}, ${SystemClock.uptimeMillis() - r.since} ms: $what")
 +        }
 +
 +        private fun bare() {
@@ -51080,6 +51087,8 @@ index 0000000..17bf134
 +            if (opensAt != 0L || gone || !arrived) return
 +            val now = SystemClock.uptimeMillis()
 +            opensAt = maxOf(now, r.since + SOONEST)
++            tell("opens in ${opensAt - now} ms")
++            main.postDelayed(::bare, opensAt - now)
 +            main.postDelayed({ AlizeSounds.play(AlizeSounds.POP) }, opensAt - now)
 +            main.postDelayed({ leave() }, opensAt - now + OPENING)
 +        }
@@ -51112,10 +51121,13 @@ index 0000000..17bf134
 +            fit(w, h)
 +        }
 +
-+        /** Water needs no more than that; the phone makes it as large as its screen by itself. */
++        /**
++         * Water needs no more than that; the phone makes it as large as its screen by itself. Never changed
++         * while it is seen: a picture of one size would be shown as if it had the other.
++         */
 +        private fun fit(w: Int = width, h: Int = height) {
 +            if (w <= 0 || h <= 0 || gone) return
-+            val k = min(1f, (if (AlizeLook.light) 620f else 1080f) / min(w, h)) * SIZES[ease]
++            val k = min(1f, (if (AlizeLook.light) 620f else 1080f) / min(w, h)) * size
 +            holder.setFixedSize((w * k).toInt().coerceAtLeast(2), (h * k).toInt().coerceAtLeast(2))
 +        }
 +
@@ -51166,11 +51178,11 @@ index 0000000..17bf134
 +                val enough = if (gap > 400L) 2 else if (gap > 150L) 3 else 7
 +                if (slow < enough) return
 +                ease = if (gap > 400L) PLAIN else if (gap > 150L) maxOf(ease + 1, 2) else ease + 1
-+                Log.info("[AlizePlunge] a picture every $gap ms: step $ease")
-+                if (ease >= PLAIN) water = null
++                tell("a picture every $gap ms: step $ease")
++                // At once the strokes or fewer details, a smaller picture from the next dive on
++                if (ease >= 2) water = null
 +                slow = 0
 +                drawn = 0
-+                main.post { fit() }
 +                keepEase(context)
 +            }
 +
@@ -51405,7 +51417,7 @@ index 0000000..17bf134
 +            shader.setFloatUniform("ball", x, y)
 +            shader.setFloatUniform("round_", large)
 +            shader.setFloatUniform("tilt", AlizeTilt.x, AlizeTilt.y)
-+            shader.setFloatUniform("fine", if (AlizeLook.light) 0f else 1f)
++            shader.setFloatUniform("fine", if (AlizeLook.light || ease > 0) 0f else 1f)
 +            c.drawRect(0f, 0f, w, h, paint)
 +        }
 +    }
