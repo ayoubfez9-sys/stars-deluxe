@@ -22,6 +22,7 @@ timeout 300 adb install -g app.apk 2>&1 | tail -1
 a shell "mkdir -p /sdcard/Alize/roms /sdcard/Alize/config /sdcard/Alize/nand/data/$ZERO/sysdata/00010017/00000000; echo '[Core]' > /sdcard/Alize/config/config.ini"
 a push essai.nds "/sdcard/Alize/roms/Essai DS.nds"; a push essai.sav "/sdcard/Alize/roms/Essai DS.sav"
 a push scenes.nds "/sdcard/Alize/roms/Scenes.nds"
+[ "$(cat .github/ds/only 2>/dev/null)" = 3ds ] && a push sleeper.elf "/sdcard/Alize/roms/Dormeur.elf"
 a shell "echo not a game > '/sdcard/Alize/roms/Faux.nds'"
 cat > prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -55,10 +56,20 @@ M=$P/org.citra.citra_emu.ui.main.MainActivity
 a shell am start -n $M | tail -1; sleep 30; a shell am start -n $M | tail -1; sleep 15; see 0-library
 key() { for k in "$@"; do a shell input keyevent $k; sleep 0.5; done; } # 19-22 the cross, 96 A, 97 B, 108 START
 state() { a shell "ls -la '/sdcard/Alize/ds/Essai DS/save' '/sdcard/Alize/ds/Essai DS/states'" | grep Essai\\\|quick; }
+if [ "$(cat .github/ds/only 2>/dev/null)" = 3ds ]; then # the page for 3DS games, with a program that only sleeps
+  a shell settings put global animator_duration_scale 1; a shell settings put global transition_animation_scale 1
+  find_ "Dormeur"; a shell screenrecord --size 540x1200 --time-limit 40 /sdcard/3ds.mp4 & sleep 1.5
+  a shell log -t SEE "tap"; tap $x $y; wait $!; sleep 1; a pull /sdcard/3ds.mp4 3ds.mp4; see "3ds-1"
+  ffmpeg -v error -i 3ds.mp4 -vf "fps=4,scale=180:-1,tile=14x10" -frames:v 1 "out/film-3ds.png"
+  echo "still there: $(a shell pidof $P)"; a shell dumpsys activity activities | grep -m3 "ResumedActivity"
+  a shell input keyevent 4; sleep 4; see "3ds-2"; sleep 20; see "3ds-3"; a shell input keyevent 3; sleep 5; a shell am start -n $M | tail -1; sleep 6; see "3ds-4"
+  echo "still there: $(a shell pidof $P)"
+  exit 0
+fi
 if [ "$(cat .github/ds/only 2>/dev/null)" = dive ]; then # only the way into a game, twice: cold, then warm
   a shell settings put global animator_duration_scale 1; a shell settings put global transition_animation_scale 1
   for t in cold warm; do
-    a shell am force-stop $P; sleep 1; a shell am start -n $M | tail -1; sleep 20; find_ "Scènes"
+    a shell am force-stop $P; sleep 1; a shell am start -n $M | tail -1; sleep 20; [ $t = cold ] && find_ "Scènes" # later the top of the page names it too
     a shell screenrecord --size 540x1200 --time-limit 14 /sdcard/$t.mp4 & sleep 1.5
     a shell log -t SEE "tap $t"; tap $x $y; wait $!; sleep 1; a pull /sdcard/$t.mp4 $t.mp4; see "after-$t"
     ffmpeg -v error -i $t.mp4 -vf "fps=10,scale=180:-1,tile=14x10" -frames:v 1 "out/film-$t.png"
