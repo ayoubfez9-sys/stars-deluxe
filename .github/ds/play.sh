@@ -75,7 +75,8 @@ echo "still there: $(a shell pidof $P:ds)"
 find_ "Programme d" && tap $x $y; sleep 10; see J-again
 a shell am force-stop $P; sleep 2; ds 2 false; a shell am start -n $M | tail -1; sleep 20
 # The 3D, finer and finer, and the codes
-find_ "Scènes" && tap $x $y; sleep 40; see K-scene
+a shell settings put global animator_duration_scale 1; a shell settings put global transition_animation_scale 1; a shell am force-stop $P; sleep 1; a shell am start -n $M | tail -1; sleep 20
+find_ "Scènes" && tap $x $y; for i in 1 2 3 4 5 6 7 8 9; do see Ka$i; done; sleep 30; see K-scene
 tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 96; see L-detail; key 97; sleep 20; see M-finer
 key 96; sleep 15; see N-outlines; for i in 1 2 3 4 5; do key 96; sleep 6; done; sleep 8; see O-letters
 tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 20 20 96; sleep 3; see P-codes

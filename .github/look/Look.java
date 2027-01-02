@@ -228,6 +228,36 @@ public class Look {
         }
     }
 
+    static HardwareRenderer card;
+    static android.media.ImageReader seen;
+
+    /** As on a phone: by the graphics card, which alone draws the living sea. */
+    static Bitmap hard(View... views) throws Exception {
+        if (card == null) {
+            seen = android.media.ImageReader.newInstance(1200, 720, PixelFormat.RGBA_8888, 3,
+                android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT | android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE | android.hardware.HardwareBuffer.USAGE_CPU_READ_OFTEN);
+            card = new HardwareRenderer();
+            card.setSurface(seen.getSurface());
+            card.start();
+        }
+        RenderNode n = new RenderNode("page");
+        n.setPosition(0, 0, 1200, 720);
+        RecordingCanvas c = n.beginRecording(1200, 720);
+        c.drawColor(0xFF17706A);
+        for (View v : views) v.draw(c);
+        n.endRecording();
+        card.setContentRoot(n);
+        card.createRenderRequest().setWaitForPresent(true).syncAndDraw();
+        android.media.Image im = null;
+        for (int i = 0; i < 100 && im == null; i++) { Thread.sleep(20); im = seen.acquireLatestImage(); }
+        if (im == null) return null;
+        android.media.Image.Plane p = im.getPlanes()[0];
+        Bitmap wide = Bitmap.createBitmap(p.getRowStride() / 4, 720, Bitmap.Config.ARGB_8888);
+        wide.copyPixelsFromBuffer(p.getBuffer());
+        im.close();
+        return Bitmap.createBitmap(wide, 0, 0, 1200, 720);
+    }
+
     static void page(String name, View... views) throws Exception {
         Bitmap b = Bitmap.createBitmap(1200, 720, Bitmap.Config.ARGB_8888);
         for (int pass = 0; pass < 6; pass++) {
@@ -235,8 +265,17 @@ public class Look {
             Canvas c = new Canvas(b);
             c.drawColor(0xFF17706A);
             for (View v : views) v.draw(c);
+            if (pass == 2) try { // while it comes in
+                Bitmap h = hard(views);
+                if (h != null && (name.contains("team") || name.contains("bag") || name.contains("x-"))) try (java.io.FileOutputStream o = new java.io.FileOutputStream("/data/local/tmp/look/" + name + "-in.png")) { h.compress(Bitmap.CompressFormat.PNG, 100, o); }
+            } catch (Throwable t) { System.out.println("HARD " + t); }
             Thread.sleep(60);
         }
+        Thread.sleep(500);
+        try {
+            Bitmap h = hard(views);
+            if (h != null) b = h;
+        } catch (Throwable t) { System.out.println("HARD " + t); }
         try (java.io.FileOutputStream o = new java.io.FileOutputStream("/data/local/tmp/look/" + name + ".png")) {
             b.compress(Bitmap.CompressFormat.PNG, 100, o);
         }
