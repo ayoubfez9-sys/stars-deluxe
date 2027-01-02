@@ -4,6 +4,7 @@
 #include "stage.h"
 
 #include <chrono>
+#include <cstring>
 
 #include "GPU.h"
 
@@ -188,13 +189,22 @@ void Stage::Compose(const melonDS::GPU& gpu, const gl::Texture& scene) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_STENCIL_TEST);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    gl::Bind(0, lines.id);
     for (int i = 0; i < 2; i++) {
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, i * 192, 769, 192, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, gpu.Framebuffer[back][i].get());
+        // A screen whose 2D is still, as most are most of the time, costs nothing again
+        constexpr size_t Size = 769 * 192;
+        const uint32_t* now = gpu.Framebuffer[back][i].get();
+        if (seen[i].size() != Size || std::memcmp(seen[i].data(), now, Size * 4) != 0) {
+            seen[i].assign(now, now + Size);
+            places[i] = nullptr;
+            gl::Bind(0, lines.id);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, i * 192, 769, 192, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, now);
+        }
     }
-    const gl::Texture* places[2]{};
     if (scale > 1) {
         for (int i = 0; i < 2; i++) {
+            if (places[i]) {
+                continue;
+            }
             keyTarget[i].Use(256, 192);
             glUseProgram(key);
             glUniform1i(keyFrom, i);

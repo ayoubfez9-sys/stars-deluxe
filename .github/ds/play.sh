@@ -28,7 +28,14 @@ cat > prefs.xml <<X
 <map><string name="CITRA_DIRECTORY">$TREE</string><string name="game_path">$TREE</string><boolean name="FirstApplicationLaunch" value="false" /></map>
 X
 a push prefs.xml /data/local/tmp/prefs.xml > /dev/null
+# The virtual phone's graphics are drawn by its processor: HD 3D is slow there, so it is tried apart
+ds() { # detail, steady
+  echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int name=\"detail\" value=\"$1\" /><boolean name=\"steady\" value=\"$2\" /></map>" > ds.xml
+  a push ds.xml /data/local/tmp/ds.xml > /dev/null
+  a shell "cp /data/local/tmp/ds.xml /data/data/$P/shared_prefs/alize-ds.xml; chown \$(stat -c %u:%g /data/data/$P) /data/data/$P/shared_prefs/alize-ds.xml; restorecon -R /data/data/$P/shared_prefs"
+}
 a shell "mkdir -p /data/data/$P/shared_prefs; cp /data/local/tmp/prefs.xml /data/data/$P/shared_prefs/${P}_preferences.xml; chown -R \$(stat -c %u:%g /data/data/$P) /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+ds 0 true
 cat > grants.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <uri-grants>
@@ -66,16 +73,16 @@ a shell input keyevent 4; sleep 3; key 20 20 20 20 20 20 20 20 96; sleep 5; see 
 a shell settings put system user_rotation 0; sleep 4; see I-library
 echo "still there: $(a shell pidof $P:ds)"
 find_ "Programme d" && tap $x $y; sleep 10; see J-again
-a shell input keyevent 4; sleep 3; key 19 19; for i in $(seq 1 15); do key 20; done; key 96; sleep 6
+a shell am force-stop $P; sleep 2; ds 2 false; a shell am start -n $M | tail -1; sleep 20
 # The 3D, finer and finer, and the codes
-find_ "Scènes" && tap $x $y; sleep 14; see K-scene
-tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 96; see L-detail; key 97; sleep 6; see M-finer
-key 96; sleep 6; see N-outlines; key 96 96 96 96 96; sleep 6; see O-letters
+find_ "Scènes" && tap $x $y; sleep 40; see K-scene
+tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 96; see L-detail; key 97; sleep 20; see M-finer
+key 96; sleep 15; see N-outlines; for i in 1 2 3 4 5; do key 96; sleep 6; done; sleep 8; see O-letters
 tap 421 1809; sleep 3; key 20 20 20 20 20 20 20 20 20 96; sleep 3; see P-codes
 find_ "Argent au max" && tap $x $y; sleep 2; find_ "×2" && tap $x $y; sleep 1; find_ "×4" && tap $x $y; sleep 2; see Q-ticked
 find_ "Ajouter" && tap $x $y; sleep 3; see R-own; a shell input keyevent 4; sleep 2; a shell input keyevent 4; sleep 2; see S-menu
 a shell input keyevent 4; sleep 2; a shell settings put system user_rotation 1; sleep 6; see T-lying; sleep 8
-tap 213 207; sleep 3; see U-menu; key 97; sleep 1; a shell settings put system user_rotation 0; sleep 2
+tap 213 207; sleep 3; see U-menu; key 97; sleep 1; a shell input keyevent 3; sleep 3; a shell am force-stop $P; sleep 1; ds 8 true; a shell am start -n $M | tail -1; sleep 20; find_ "Scènes" && tap $x $y; sleep 75; see V-lowered; a shell settings put system user_rotation 0; sleep 2
 a shell "cat /sdcard/Alize/ds/Scenes/codes.txt"
 a pull "/sdcard/Alize/ds/Essai DS/save/Essai DS.sav" after/e.sav; a shell "find /sdcard/Alize/alize-backups | head; cat /data/data/$P/files/alize-ds-time/*"
 exit 0

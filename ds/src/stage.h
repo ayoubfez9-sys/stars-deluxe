@@ -54,6 +54,8 @@ private:
     std::unique_ptr<gl::Context> context;
     std::unique_ptr<Larger> larger_;
     gl::Texture lines, keys[2];
+    std::vector<uint32_t> seen[2];          // what [lines] has of each screen
+    const gl::Texture* places[2]{};         // and where its parts go; none: not looked at yet
     gl::Target keyTarget[2];
     GLuint key = 0, whole = 0;
     GLint keyFrom = -1, wholeFrom = -1, wholeScale = -1;
