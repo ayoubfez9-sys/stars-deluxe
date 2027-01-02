@@ -35736,7 +35736,7 @@ index 8cb95dd..6540f57 100644
          hookLibDir: String?,
          customDriverDir: String?,
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
-index d1f7376..e97b573 100644
+index d1f7376..290aa15 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/activities/EmulationActivity.kt
 @@ -117,6 +117,7 @@ class EmulationActivity : AppCompatActivity() {
@@ -35767,7 +35767,20 @@ index d1f7376..e97b573 100644
  
          val navHostFragment =
              supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
-@@ -268,6 +275,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -158,6 +165,12 @@ class EmulationActivity : AppCompatActivity() {
+         isActivityRecreated = savedInstanceState != null
+ 
+         // Set these options now so that the SurfaceView the game renders into is the right size.
++        try {
++            intent.extras?.let { BundleCompat.getParcelable(it, "game", Game::class.java) }
++                ?.let { org.citra.citra_emu.overlay.AlizeScreens.expect(this, it.titleId) }
++        } catch (e: Exception) {
++            Log.warning("[Alizé] no game to expect: ${e.message}")
++        }
+         enableFullscreenImmersive()
+ 
+         // Override Citra core INI with the one set by our in game menu
+@@ -268,6 +281,7 @@ class EmulationActivity : AppCompatActivity() {
          secondaryDisplayManager.releaseVD()
  
          super.onDestroy()
@@ -35775,7 +35788,37 @@ index d1f7376..e97b573 100644
      }
  
      override fun onRequestPermissionsResult(
-@@ -510,13 +518,13 @@ class EmulationActivity : AppCompatActivity() {
+@@ -330,14 +344,21 @@ class EmulationActivity : AppCompatActivity() {
+     private fun enableFullscreenImmersive() {
+         val attributes = window.attributes
+ 
+-        attributes.layoutInDisplayCutoutMode =
+-            if (BooleanSetting.EXPAND_TO_CUTOUT_AREA.boolean) {
+-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+-            } else {
+-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+-            }
+-
+-        window.attributes = attributes
++        // Alizé: also for its "Full screen", which was lost here each time the page came back to the
++        // front; and upright, where only the dive into the game is seen
++        val upright = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
++        val whole = BooleanSetting.EXPAND_TO_CUTOUT_AREA.boolean ||
++            (if (upright) org.citra.citra_emu.overlay.AlizePlunge.covers else org.citra.citra_emu.overlay.AlizeScreens.stretched)
++        val mode = if (whole) {
++            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
++        } else {
++            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
++        }
++        // The same again would still be another layout
++        if (attributes.layoutInDisplayCutoutMode != mode) {
++            attributes.layoutInDisplayCutoutMode = mode
++            window.attributes = attributes
++        }
+ 
+         WindowCompat.setDecorFitsSystemWindows(window, false)
+ 
+@@ -510,13 +531,13 @@ class EmulationActivity : AppCompatActivity() {
          }
  
          // Circle-Pad and C-Stick status
@@ -35791,7 +35834,7 @@ index d1f7376..e97b573 100644
              input.descriptor,
              NativeLibrary.ButtonType.STICK_C,
              axisValuesCStick[0],
-@@ -525,7 +533,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -525,7 +546,7 @@ class EmulationActivity : AppCompatActivity() {
  
          // Triggers L/R and ZL/ZR
          if (isTriggerPressedLMapped) {
@@ -35800,7 +35843,7 @@ index d1f7376..e97b573 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.TRIGGER_L,
                  if (isTriggerPressedL) {
-@@ -536,7 +544,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -536,7 +557,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedRMapped) {
@@ -35809,7 +35852,7 @@ index d1f7376..e97b573 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.TRIGGER_R,
                  if (isTriggerPressedR) {
-@@ -547,7 +555,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -547,7 +568,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedZLMapped) {
@@ -35818,7 +35861,7 @@ index d1f7376..e97b573 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.BUTTON_ZL,
                  if (isTriggerPressedZL) {
-@@ -558,7 +566,7 @@ class EmulationActivity : AppCompatActivity() {
+@@ -558,7 +579,7 @@ class EmulationActivity : AppCompatActivity() {
              )
          }
          if (isTriggerPressedZRMapped) {
@@ -35827,7 +35870,7 @@ index d1f7376..e97b573 100644
                  NativeLibrary.TOUCHSCREEN_DEVICE,
                  NativeLibrary.ButtonType.BUTTON_ZR,
                  if (isTriggerPressedZR) {
-@@ -571,72 +579,72 @@ class EmulationActivity : AppCompatActivity() {
+@@ -571,72 +592,72 @@ class EmulationActivity : AppCompatActivity() {
  
          // Work-around to allow D-pad axis to be bound to emulated buttons
          if (axisValuesDPad[0] == 0f) {
@@ -41647,7 +41690,7 @@ index a0ff063..31e19dd 100644
      STEREOSCOPIC_3D_DEPTH(SettingKeys.factor_3d(), Settings.SECTION_RENDERER, 0),
      STEPS_PER_HOUR(SettingKeys.steps_per_hour(), Settings.SECTION_SYSTEM, 0),
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
-index 273a6eb..978a304 100644
+index 273a6eb..1d41a9a 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/fragments/EmulationFragment.kt
 @@ -111,6 +111,73 @@ class EmulationFragment :
@@ -41884,17 +41927,26 @@ index 273a6eb..978a304 100644
                              binding.loadingText.setText(R.string.loading)
                              binding.loadingProgressIndicator.isIndeterminate = true
                              binding.loadingProgressText.visibility = View.GONE
-@@ -525,6 +689,9 @@ class EmulationFragment :
+@@ -525,6 +689,18 @@ class EmulationFragment :
                      emulationViewModel.emulationStarted.collectLatest { started ->
                          // Stars Deluxe: the boot cover starts with the game's first picture.
                          _binding?.starsOverlay?.gameStarted = started
 +                        alizeScreens?.gameStarted = started
 +                        if (started) battleWatch?.start()
-+                        if (started) org.citra.citra_emu.overlay.AlizePlunge.open()
++                        if (started) {
++                            // Upright, the phone is about to turn, which makes this page anew: the
++                            // bubble opens there; and where a title comes, on it
++                            val upright = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
++                            if (upright || alizeScreens?.titleComes == true) {
++                                android.os.Handler(Looper.getMainLooper()).postDelayed({ org.citra.citra_emu.overlay.AlizePlunge.open() }, 3000L)
++                            } else {
++                                org.citra.citra_emu.overlay.AlizePlunge.open()
++                            }
++                        }
                          if (started) {
                              ViewUtils.hideView(binding.loadingIndicator)
                              ViewUtils.showView(binding.surfaceInputOverlay)
-@@ -555,6 +722,7 @@ class EmulationFragment :
+@@ -555,6 +731,7 @@ class EmulationFragment :
      override fun onResume() {
          super.onResume()
          Choreographer.getInstance().postFrameCallback(this)
@@ -41902,7 +41954,7 @@ index 273a6eb..978a304 100644
          if (NativeLibrary.isRunning()) {
              emulationState.unpause()
  
-@@ -585,10 +753,23 @@ class EmulationFragment :
+@@ -585,10 +762,23 @@ class EmulationFragment :
              emulationState.pause()
          }
          _binding?.starsOverlay?.setMusicPaused(true)   // Stars Deluxe title theme
@@ -41926,7 +41978,7 @@ index 273a6eb..978a304 100644
      override fun onDetach() {
          NativeLibrary.clearEmulationActivity()
          super.onDetach()
-@@ -629,6 +810,24 @@ class EmulationFragment :
+@@ -629,6 +819,24 @@ class EmulationFragment :
          }
      }
  
@@ -41951,7 +42003,7 @@ index 273a6eb..978a304 100644
      private fun showSavestateMenu() {
          val popupMenu = PopupMenu(
              requireContext(),
-@@ -801,6 +1000,10 @@ class EmulationFragment :
+@@ -801,6 +1009,10 @@ class EmulationFragment :
  
                  R.id.menu_haptic_feedback -> {
                      EmulationMenuSettings.hapticFeedback = !EmulationMenuSettings.hapticFeedback
@@ -41962,7 +42014,7 @@ index 273a6eb..978a304 100644
                      true
                  }
  
-@@ -1680,6 +1883,7 @@ class EmulationFragment :
+@@ -1680,6 +1892,7 @@ class EmulationFragment :
          NativeLibrary.doFrame()
          _binding?.starsOverlay?.setMusicPaused(::emulationState.isInitialized && emulationState.isPaused)
          _binding?.starsOverlay?.poll()
@@ -41970,7 +42022,7 @@ index 273a6eb..978a304 100644
      }
  
      private val applyCutoutInsets: (View, WindowInsetsCompat) -> WindowInsetsCompat = {
-@@ -1691,7 +1895,12 @@ class EmulationFragment :
+@@ -1691,7 +1904,12 @@ class EmulationFragment :
          // Stars Deluxe: the same margin on both sides, so the picture stays centred. With the
          // cutout's own insets, a punch-hole at one side left a black bar there only and pushed the
          // picture and buttons toward the other edge (Galaxy S24 Ultra, test.11.4).
@@ -41984,7 +42036,7 @@ index 273a6eb..978a304 100644
          mlp?.setMargins(
              side,
              cutout?.safeInsetTop ?: 0,
-@@ -1718,7 +1927,7 @@ class EmulationFragment :
+@@ -1718,7 +1936,7 @@ class EmulationFragment :
          ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
      }
  
@@ -41993,7 +42045,7 @@ index 273a6eb..978a304 100644
          private var state: State
          private var surface: Surface? = null
  
-@@ -1834,6 +2043,8 @@ class EmulationFragment :
+@@ -1834,6 +2052,8 @@ class EmulationFragment :
                  State.STOPPED -> {
                      Thread({
                          Log.debug("[EmulationFragment] Starting emulation thread.")
@@ -50836,10 +50888,10 @@ index 0000000..1e6ece0
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
 new file mode 100644
-index 0000000..3b1e8df
+index 0000000..db32940
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizePlunge.kt
-@@ -0,0 +1,664 @@
+@@ -0,0 +1,670 @@
 +// Copyright 2027 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -50932,6 +50984,7 @@ index 0000000..3b1e8df
 +    private class Run(val since: Long, val icon: Bitmap?, val title: String, val x: Float, val y: Float, val before: Bitmap?)
 +
 +    private var run: Run? = null
++    private var handedAt = 0L // one page of the game gave it to the next: the phone was turned
 +    private var view: Sea? = null
 +    private val main = Handler(Looper.getMainLooper())
 +
@@ -51000,7 +51053,7 @@ index 0000000..3b1e8df
 +            val picture = Bitmap.createBitmap(all.width / 2, all.height / 2, Bitmap.Config.ARGB_8888)
 +            PixelCopy.request(activity.window, picture, { begin(if (it == PixelCopy.SUCCESS) picture else null) }, main)
 +        } catch (e: Exception) {
-+            Log.error("[AlizePlunge] ${e.message}")
++            android.util.Log.e("AlizePlunge", "stopped: ${e.message}")
 +            begin(null)
 +        }
 +    }
@@ -51036,7 +51089,8 @@ index 0000000..3b1e8df
 +        val r = run
 +        android.util.Log.i("AlizePlunge", "${activity.javaClass.simpleName} is there, ${if (r == null) "no dive" else "${SystemClock.uptimeMillis() - r.since} ms"}")
 +        if (r == null) return
-+        if (SystemClock.uptimeMillis() - r.since > LONGEST) {
++        val now = SystemClock.uptimeMillis()
++        if (now - r.since > LONGEST && now - handedAt > 6000L) {
 +            run = null
 +            return
 +        }
@@ -51184,6 +51238,7 @@ index 0000000..3b1e8df
 +            if (gone) return
 +            gone = true
 +            tell(if (goesOn) "goes on in another page" else "left")
++            if (goesOn) handedAt = SystemClock.uptimeMillis()
 +            AlizeTilt.use(this, false)
 +            if (view === this) view = null
 +            if (arrived && run === r && !goesOn) run = null
@@ -51216,14 +51271,16 @@ index 0000000..3b1e8df
 +        override fun surfaceCreated(holder: SurfaceHolder) {
 +            val t = HandlerThread("AlizePlunge", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
 +            thread = t
++            tell("a surface of ${width}x$height")
 +            val p = Painter(holder)
 +            painter = p
 +            Handler(t.looper).post { p.begin() }
 +        }
 +
-+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
++        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = tell("now $width x $height")
 +
 +        override fun surfaceDestroyed(holder: SurfaceHolder) {
++            tell("its surface goes")
 +            painter?.on = false
 +            painter = null
 +            thread?.let {
@@ -51273,7 +51330,7 @@ index 0000000..3b1e8df
 +                    water = try {
 +                        Water(r.before, width.toFloat())
 +                    } catch (e: Exception) {
-+                        Log.error("[AlizePlunge] water: ${e.message}")
++                        android.util.Log.e("AlizePlunge", "water: ${e.message}")
 +                        null
 +                    }
 +                }
@@ -51288,7 +51345,7 @@ index 0000000..3b1e8df
 +                    c = holder.surface.takeIf { it.isValid }?.lockHardwareCanvas()
 +                    if (c != null) draw(c)
 +                } catch (e: Exception) {
-+                    Log.error("[AlizePlunge] ${e.message}")
++                    android.util.Log.e("AlizePlunge", "stopped: ${e.message}")
 +                    on = false
 +                    main.post { leave() }
 +                } finally {
@@ -51298,6 +51355,7 @@ index 0000000..3b1e8df
 +                            if (!painted) shown()
 +                        }
 +                    } catch (e: Exception) {
++                        android.util.Log.e("AlizePlunge", "not posted: ${e.message}")
 +                        on = false
 +                    }
 +                }
@@ -52453,10 +52511,10 @@ index 0000000..fa7f110
 +}
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
 new file mode 100644
-index 0000000..1b3c891
+index 0000000..eae7946
 --- /dev/null
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/overlay/AlizeScreens.kt
-@@ -0,0 +1,1721 @@
+@@ -0,0 +1,1730 @@
 +// Copyright 2026 Alizé contributors
 +// Licensed under GPLv2 or any later version
 +
@@ -53278,6 +53336,9 @@ index 0000000..1b3c891
 +        AlizePlunge.open() // on the star, which waits for it
 +        place()
 +    }
++
++    /** That page is still to come: it opens the dive's bubble itself. */
++    val titleComes get() = hdBattle && !titleDone && !detached
 +
 +    // The opening's music, decoded while the phone turns
 +    private var music: StarsTitleMusic? = null
@@ -54122,6 +54183,12 @@ index 0000000..1b3c891
 +
 +        /** The picture is as wide as the screen itself, and starts so far to the left of the pad. */
 +        @JvmStatic var stretched = false
++
++        /** The picture goes on beside the camera from the first layout on, not from the second. */
++        fun expect(context: Context, titleId: Long) {
++            val lying = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
++            stretched = lying && titleId in AlizeBattleWatch.HD_TITLES && AlizeSelect.shape(context) == 2
++        }
 +        @JvmStatic var shift = 0
 +            private set
 +

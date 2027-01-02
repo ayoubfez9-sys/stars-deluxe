@@ -67,10 +67,12 @@ if grep -q 3ds .github/ds/only 2>/dev/null; then # the page for 3DS games, with 
 fi
 if grep -q dive .github/ds/only 2>/dev/null; then # only the way into a game, twice: cold, then warm
   a shell settings put global animator_duration_scale 1; a shell settings put global transition_animation_scale 1
-  for t in cold warm; do
+  for t in cold warm again; do
     a shell am force-stop $P; sleep 1; a shell am start -n $M | tail -1; sleep 20; [ $t = cold ] && find_ "Scènes" # later the top of the page names it too
     a shell screenrecord --size 540x1200 --time-limit 14 /sdcard/$t.mp4 & sleep 1.5
-    a shell log -t SEE "tap $t"; tap $x $y; wait $!; sleep 1; a pull /sdcard/$t.mp4 $t.mp4; see "after-$t"
+    R=$!; a shell log -t SEE "tap $t"; tap $x $y
+    if [ $t = again ]; then sleep 4; a shell log -t SEE "another language"; a shell cmd locale set-app-locales $P --user 0 --locales en-US; fi # the page is made anew on the way
+    wait $R; sleep 1; a pull /sdcard/$t.mp4 $t.mp4; see "after-$t"
     ffmpeg -v error -i $t.mp4 -vf "fps=10,scale=180:-1,tile=14x10" -frames:v 1 "out/film-$t.png"
   done
   exit 0
