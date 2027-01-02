@@ -5,7 +5,7 @@ P=io.github.ayoubfez9.alize
 ZERO=00000000000000000000000000000000
 TREE=content://com.android.externalstorage.documents/tree/primary%3AAlize
 a() { timeout 60 adb "$@"; }
-see() { a exec-out screencap -p > "out/$1.png"; }
+see() { a shell log -t SEE "$1"; a exec-out screencap -p > "out/$1.png"; }
 find_() { # the middle of what says $1
   a shell uiautomator dump /sdcard/ui.xml > /dev/null
   a shell cat /sdcard/ui.xml | tr '>' '\n' | grep "$1" | head -1 | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/' > /tmp/b
@@ -55,6 +55,16 @@ M=$P/org.citra.citra_emu.ui.main.MainActivity
 a shell am start -n $M | tail -1; sleep 30; a shell am start -n $M | tail -1; sleep 15; see 0-library
 key() { for k in "$@"; do a shell input keyevent $k; sleep 0.5; done; } # 19-22 the cross, 96 A, 97 B, 108 START
 state() { a shell "ls -la '/sdcard/Alize/ds/Essai DS/save' '/sdcard/Alize/ds/Essai DS/states'" | grep Essai\\\|quick; }
+if [ "$(cat .github/ds/only 2>/dev/null)" = dive ]; then # only the way into a game, twice: cold, then warm
+  a shell settings put global animator_duration_scale 1; a shell settings put global transition_animation_scale 1
+  for t in cold warm; do
+    a shell am force-stop $P; sleep 1; a shell am start -n $M | tail -1; sleep 20; find_ "Scènes"
+    a shell screenrecord --size 540x1200 --time-limit 14 /sdcard/$t.mp4 & sleep 1.5
+    a shell log -t SEE "tap $t"; tap $x $y; wait $!; sleep 1; a pull /sdcard/$t.mp4 $t.mp4; see "after-$t"
+    ffmpeg -v error -i $t.mp4 -vf "fps=10,scale=180:-1,tile=14x10" -frames:v 1 "out/film-$t.png"
+  done
+  exit 0
+fi
 find_ "Programme d" && a shell input swipe $x $y $x $y 2500; sleep 4; see 1-sheet; a shell input keyevent 4; sleep 3
 find_ "Programme d" && tap $x $y; sleep 12; see 2-upright
 tap 400 1000; sleep 1; hold 700 1400 500; sleep 1; see 3-stylus; state

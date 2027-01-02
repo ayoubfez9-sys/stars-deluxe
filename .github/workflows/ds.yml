@@ -22,7 +22,7 @@ jobs:
         run: gh release download "$(cat .github/ds/release)" -p '*.apk' -O app.apk
       - name: Our program, and a save with a line drawn in it
         run: |
-          sudo apt-get update -y > /dev/null; sudo apt-get install -y clang lld llvm imagemagick > /dev/null
+          sudo apt-get update -y > /dev/null; sudo apt-get install -y clang lld llvm imagemagick ffmpeg > /dev/null
           python3 ds/tests/rom/build.py essai.nds
           python3 ds/tests/rom/build.py scenes.nds IREF scenes.c "Scènes d’essai" # the codes' page, without the game
           python3 -c "
@@ -49,7 +49,9 @@ jobs:
           python3 -c "
           b = open('after/e.sav', 'rb').read(); print('SAVE', len(b), [(i * 8 + k) % 64 * 1000 + (i * 8 + k) // 64 for i in range(384) for k in range(8) if b[i] >> k & 1 and i // 8 != 24 and b[i] != 255])" || true
           grep -iE "Alizé|AlizeDS|alizeds|FATAL|AndroidRuntime|DEBUG   :|Fatal signal|DsActivity|has died|lowmemory|AAudio" out/log.txt | grep -viE "WindowManager|InputManager|CoreBack|SurfaceSync|AAudio|lowmemory|AndroidRuntime: |nativeloader|android.gms" | cut -c1-300 | head -120
+          [ -f .github/ds/only ] && grep -A700 "SEE *: tap" out/log.txt | grep -E "SEE|ActivityTaskManager|ActivityManager: Start|WindowManager|ShellStart|ShellTrans|Transition|StartingSurface|SurfaceView|AlizePlunge|citra|CitraLog|BLAST" | cut -c1-260 | head -160
           for i in out/*.png; do
             [ -s "$i" ] || continue
-            convert "$i" -resize 720x720 -quality 70 "$i.jpg" && echo "PICTURE $(basename $i) $(base64 -w0 $i.jpg)"
+            case "$i" in *film*) R=100%;; *) R=720x720;; esac
+            convert "$i" -resize $R -quality 70 "$i.jpg" && echo "PICTURE $(basename $i) $(base64 -w0 $i.jpg)"
           done
