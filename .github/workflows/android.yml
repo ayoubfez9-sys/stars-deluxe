@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      STARS_VERSION: 0.1.${{ github.run_number }}
+      STARS_VERSION: 0.2.${{ github.run_number }} # 0.2: GitHub lists 0.1.100 under 0.1.99
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
