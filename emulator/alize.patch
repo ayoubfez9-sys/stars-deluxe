@@ -35550,13 +35550,16 @@ literal 0
 HcmV?d00001
 
 diff --git a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
-index abd7cd1..b9dc049 100644
+index abd7cd1..84e4928 100644
 --- a/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
 +++ b/src/android/app/src/main/java/org/citra/citra_emu/CitraApplication.kt
-@@ -49,6 +49,13 @@ class CitraApplication : Application() {
+@@ -49,6 +49,16 @@ class CitraApplication : Application() {
  
      override fun onCreate() {
          super.onCreate()
++        // Alizé: always dark, told before the first page: a page that says so itself is made twice
++        // on a phone whose theme is light
++        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES)
 +        // Alizé: the Bank's own process, and the DS's, need files and pictures, nothing of the emulator
 +        if (getProcessName().let { it.endsWith(":bank") || it.endsWith(":ds") }) {
 +            application = this
@@ -35567,7 +35570,7 @@ index abd7cd1..b9dc049 100644
          // Stars Deluxe: after a crash or ANR, write Download/StarsDeluxe-crash.txt (once per exit).
          org.citra.citra_emu.utils.StarsCrashReport.recordLastExit(this)
          application = this
-@@ -75,6 +82,7 @@ class CitraApplication : Application() {
+@@ -75,6 +85,7 @@ class CitraApplication : Application() {
          NativeLibrary.logDeviceInfo()
          logDeviceInfo()
          try {
